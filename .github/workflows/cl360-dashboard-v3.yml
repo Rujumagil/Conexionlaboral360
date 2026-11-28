@@ -1,0 +1,22 @@
+name: CL360 · Registro manual y centro de operaciones V3
+on:
+  pull_request:
+    paths:
+      - "crm/**"
+      - "tests/whatsapp-manual-candidate.test.cjs"
+      - "tests/dashboard-v3.test.cjs"
+      - "docs/cl360-whatsapp-manual-candidate.sql"
+      - ".github/workflows/cl360-dashboard-v3.yml"
+  workflow_dispatch:
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check crm/app.js
+      - run: node --test tests/whatsapp-manual-candidate.test.cjs tests/dashboard-v3.test.cjs
