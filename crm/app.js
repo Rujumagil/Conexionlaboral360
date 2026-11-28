@@ -47,7 +47,7 @@ function candidateIntakeSummary(candidate){
  if(!screened.preferred_zone)review.push("Zona preferida sin especificar.");
  review.push("Validar requisitos, sueldo, prestaciones y siguientes pasos con la persona reclutadora.");
  const fields=[
-  screened.source_channel==="facebook_messenger"?"RESUMEN DE PREENTREVISTA · MESSENGER":"RESUMEN DE PREENTREVISTA · ANDY",
+  screened.source_channel==="whatsapp_manual"?"RESUMEN DE REGISTRO MANUAL · WHATSAPP":screened.source_channel==="facebook_messenger"?"RESUMEN DE PREENTREVISTA · MESSENGER":"RESUMEN DE PREENTREVISTA · ANDY",
   "Estado: Pendiente de revisión humana",
   "Candidato: "+(candidate.full_name||"Por confirmar"),
   "Teléfono: "+(candidate.phone||"Por confirmar"),
@@ -72,7 +72,7 @@ function candidateIntakeSummary(candidate){
 const stageNames={new:"Sin contactar",contacted:"Contactado",screening:"Filtrado",interview:"Entrevista",qualified:"Calificado",hired:"Contratado",rejected:"No seleccionado",archived:"Archivado"};
 let user=null, staffRole=null, candidates=[], followups=[], jobs=[], selected=null, canLoad=false;
 const working=(msg)=>{if($("detail"))$("detail").innerHTML='<p class="loading">'+safe(msg)+'</p>'};
-function authScreen(show){if(show){window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
+function authScreen(show){if(show){$("manual-candidate-panel")?.remove();$("filter-candidate-source")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
 function err(error){alert(error?.message||"No se pudo completar la operación. Reintenta.");}
 async function checkFlyAvailability(){
  try{
@@ -119,7 +119,7 @@ async function load(){
  $("m-total").textContent=candidates.length;
  $("m-new").textContent=candidates.filter(x=>x.stage==="new").length;
  $("m-active").textContent=candidates.filter(x=>active.has(x.stage)).length;
- $("m-qualified").textContent=candidates.filter(x=>x.screening_data&&typeof x.screening_data==="object"&&Object.keys(x.screening_data).length>0).length;
+ $("m-qualified").textContent=candidates.filter(hasDeclaredIntake).length;
  $("m-overdue").textContent=followups.filter(x=>x.status==="pending"&&new Date(x.due_at).getTime()<now).length;
  $("last-updated").textContent="Actualizado "+new Date().toLocaleTimeString("es-MX");
  renderCandidates();renderFollowups();renderJobManagement();renderFlyAgents();
@@ -152,11 +152,84 @@ $("new-job-form").addEventListener("submit",async(e)=>{
  if(error){$("job-error").textContent="No se pudo guardar la vacante. Revisa si el nombre ya existe.";return;}
  e.target.reset();await load();
 });
+function whatsappManualPhone(value){
+ const raw=String(value??"").trim();
+ if(!/^[+0-9(). -]{10,30}$/.test(raw))return "";
+ let digits=raw.replace(/\D/g,"");
+ if(digits.length===13&&digits.startsWith("521"))digits=digits.slice(-10);
+ else if(digits.length===12&&digits.startsWith("52"))digits=digits.slice(-10);
+ return /^\d{10}$/.test(digits)?digits:"";
+}
+function manualCandidateSource(c){
+ return c.screening_data?.source_channel==="whatsapp_manual"?"WhatsApp · Registro manual":({whatsapp:"WhatsApp",facebook:"Facebook",landing:"Página web",manual:"Manual",fly:"Andy"})[c.source]||"Sin origen";
+}
+function mountManualCandidate(){
+ if(!$("manual-candidate-form")){
+  const intro=document.querySelector?.("#view-candidatos .page-intro");
+  if(!intro)return;
+  const panel=document.createElement("section");panel.className="panel form-block";panel.id="manual-candidate-panel";
+  panel.innerHTML='<div class="panel-head"><div><h2>Registro manual · WhatsApp</h2><p class="small">Agrega a quienes te escriben directamente. No se importan chats ni se envían mensajes automáticos.</p></div><button type="button" class="btn yellow" id="manual-candidate-toggle" aria-expanded="false">+ Registrar candidato</button></div><p id="manual-candidate-status" class="small" role="status" aria-live="polite"></p><form id="manual-candidate-form" class="hide">'+
+   '<div class="job-form-grid"><div><label class="label" for="manual-name">Nombre completo *</label><input class="field" id="manual-name" required minlength="3" maxlength="120" autocomplete="off"></div>'+
+   '<div><label class="label" for="manual-phone">WhatsApp (México) *</label><input class="field" id="manual-phone" type="tel" required maxlength="30" placeholder="33 1234 5678" autocomplete="off"></div>'+
+   '<div><label class="label" for="manual-job">Vacante activa *</label><select class="field" id="manual-job" required><option value="">Selecciona una vacante</option></select></div>'+
+   '<div><label class="label" for="manual-zone">Zona de interés</label><input class="field" id="manual-zone" maxlength="120"></div>'+
+   '<div><label class="label" for="manual-due">Próximo seguimiento (opcional)</label><input type="datetime-local" class="field" id="manual-due"></div></div>'+
+   '<label class="label" for="manual-experience">Experiencia declarada</label><textarea class="field" id="manual-experience" maxlength="1000"></textarea>'+
+   '<label class="label" for="manual-note">Nota de seguimiento</label><textarea class="field" id="manual-note" maxlength="1300" placeholder="Resumen de lo acordado, sin documentos ni datos sensibles"></textarea>'+
+   '<p><label><input type="checkbox" id="manual-contacted"> Ya respondí personalmente al candidato</label></p>'+
+   '<p><label><input type="checkbox" id="manual-consent" required> Confirmo que la persona autorizó el registro de sus datos y conoce el <a href="../aviso-candidatos.html" target="_blank" rel="noopener noreferrer">aviso de privacidad</a>.</label></p>'+
+   '<button class="btn yellow" id="manual-save" type="submit">Guardar candidato</button> <button class="btn ghost" id="manual-cancel" type="button">Cancelar</button><p id="manual-error" class="error" role="alert"></p></form>';
+  intro.after(panel);
+  const close=()=>{$("manual-candidate-form").reset();$("manual-candidate-form").classList.add("hide");$("manual-candidate-toggle").setAttribute("aria-expanded","false");$("manual-error").textContent="";};
+  $("manual-candidate-toggle").addEventListener("click",()=>{
+   const form=$("manual-candidate-form");
+   if(!form.classList.contains("hide")){close();return;}
+   $("manual-candidate-status").textContent="";form.classList.remove("hide");$("manual-candidate-toggle").setAttribute("aria-expanded","true");$("manual-name").focus();
+  });
+  $("manual-cancel").addEventListener("click",close);
+  $("manual-candidate-form").addEventListener("submit",async event=>{
+   event.preventDefault();
+   const save=$("manual-save");
+   if(!canLoad||!user||save.disabled)return;
+   const actor=user.id,feedback=$("manual-error"),phone=whatsappManualPhone($("manual-phone").value),name=$("manual-name").value.trim(),job=$("manual-job").value,due=$("manual-due").value;
+   feedback.textContent="";
+   if(name.length<3||!phone||!jobs.some(j=>j.slug===job&&j.status==="active")||!$("manual-consent").checked){feedback.textContent="Verifica nombre, teléfono mexicano, vacante activa y autorización.";return;}
+   const date=due?new Date(due):null;
+   if(date&&(!Number.isFinite(date.getTime())||date.getTime()<=Date.now()||date.getTime()>Date.now()+90*86400000)){feedback.textContent="Elige un seguimiento futuro dentro de los próximos 90 días.";return;}
+   save.disabled=true;
+   try{
+    const {data,error}=await db.rpc("cl360_register_whatsapp_candidate",{p_name:name,p_phone:phone,p_job_slug:job,p_zone:$("manual-zone").value.trim(),p_experience:$("manual-experience").value.trim(),p_note:$("manual-note").value.trim(),p_consent:true,p_contacted:$("manual-contacted").checked,p_due_at:date?date.toISOString():null});
+    if(!canLoad||user?.id!==actor)return;
+    if(error||!data?.candidate_id){feedback.textContent=error?.message==="job_not_active"?"La vacante ya no está activa. Actualiza el CRM.":"No se pudo guardar. Revisa los datos e inténtalo nuevamente.";return;}
+    close();
+    $("manual-candidate-status").textContent=data.already_exists?"Ya existe un expediente con ese teléfono y vacante. No se modificó.":"Candidato registrado desde WhatsApp.";
+    await load();
+    if(!canLoad||user?.id!==actor)return;
+    if(candidates.some(c=>c.id===data.candidate_id)){openCandidate(data.candidate_id);return;}
+    const result=await db.from("cl360_candidates").select("id,full_name,phone,job_slug,area,experience,screening_data,stage,source,campaign_attribution,consent_at,assigned_user_id,last_contact_at,next_followup_at,created_at,submission_count").eq("workspace_id",WS).eq("id",data.candidate_id).maybeSingle();
+    if(canLoad&&user?.id===actor&&result.data&&!result.error){candidates.push(result.data);openCandidate(result.data.id);}
+   }catch{if(canLoad&&user?.id===actor)feedback.textContent="No se pudo confirmar el registro. Reintenta; el servidor evita duplicados.";}
+   finally{save.disabled=false;}
+  });
+  const controls=document.querySelector?.("#candidates-section .controls");
+  if(controls){
+   const source=document.createElement("select");source.id="filter-candidate-source";source.setAttribute("aria-label","Filtrar por origen o responsable");source.innerHTML='<option value="">Todos los candidatos</option><option value="whatsapp_manual">WhatsApp manual</option><option value="mine">Mis candidatos</option>';controls.append(source);source.addEventListener("change",renderCandidates);
+  }
+ }
+ const select=$("manual-job");if(select){
+  const previous=select.value;
+  select.innerHTML='<option value="">Selecciona una vacante</option>'+jobs.filter(j=>j.status==="active").map(j=>'<option value="'+safe(j.slug)+'">'+safe(j.title)+'</option>').join("");
+  if(jobs.some(j=>j.status==="active"&&j.slug===previous))select.value=previous;
+ }
+}
+
 function renderCandidates(){
+ mountManualCandidate();
+ const sourceFilter=$("filter-candidate-source")?.value||"";
  const q=$("search").value.trim().toLocaleLowerCase("es-MX"), stage=$("filter-stage").value, turno=$("filter-turno").value;
- const matching=candidates.filter(x=>(!stage||x.stage===stage)&&(!turno||turno==="si"&&x.screening_data?.availability==="si"||turno==="revisar"&&["no","consultar"].includes(x.screening_data?.availability)||turno==="none"&&!x.screening_data?.availability)&&(!q||[x.full_name,x.phone,title(x.job_slug)].join(" ").toLocaleLowerCase("es-MX").includes(q)));
+ const matching=candidates.filter(x=>(!sourceFilter||sourceFilter==="whatsapp_manual"&&x.screening_data?.source_channel==="whatsapp_manual"||sourceFilter==="mine"&&x.assigned_user_id===user?.id)&&(!stage||x.stage===stage)&&(!turno||turno==="si"&&x.screening_data?.availability==="si"||turno==="revisar"&&["no","consultar"].includes(x.screening_data?.availability)||turno==="none"&&!x.screening_data?.availability)&&(!q||[x.full_name,x.phone,title(x.job_slug)].join(" ").toLocaleLowerCase("es-MX").includes(q)));
  $("result-count").textContent="("+matching.length+")";
- $("candidate-rows").innerHTML=matching.length?matching.map(x=>'<tr data-candidate="'+safe(x.id)+'" tabindex="0" role="button" aria-label="Abrir expediente de '+safe(x.full_name)+'"><td data-label="Candidato"><strong>'+safe(x.full_name)+'</strong><div class="small">'+safe(x.phone)+'</div></td><td data-label="Vacante">'+safe(title(x.job_slug))+'</td><td data-label="Etapa"><span class="pill '+safe(x.stage)+'">'+safe(stageNames[x.stage]||x.stage)+'</span></td><td data-label="Preentrevista"><span class="pill">'+safe(x.screening_data?.availability==="si"?"Turno disponible":["no","consultar"].includes(x.screening_data?.availability)?"Revisar turno":"Por confirmar")+'</span></td><td data-label="Registro">'+safe(fmt(x.created_at))+'</td></tr>').join(""):'<tr><td colspan="5" class="empty">'+(candidates.length?'No hay candidatos que coincidan con los filtros.':'Todavía no hay postulaciones. Los registros aparecerán aquí cuando una persona complete la preentrevista.')+'</td></tr>';
+ $("candidate-rows").innerHTML=matching.length?matching.map(x=>'<tr data-candidate="'+safe(x.id)+'" tabindex="0" role="button" aria-label="Abrir expediente de '+safe(x.full_name)+'"><td data-label="Candidato"><strong>'+safe(x.full_name)+'</strong><div class="small">'+safe(x.phone)+' · '+safe(manualCandidateSource(x))+'</div></td><td data-label="Vacante">'+safe(title(x.job_slug))+'</td><td data-label="Etapa"><span class="pill '+safe(x.stage)+'">'+safe(stageNames[x.stage]||x.stage)+'</span></td><td data-label="Preentrevista"><span class="pill">'+safe(x.screening_data?.availability==="si"?"Turno disponible":["no","consultar"].includes(x.screening_data?.availability)?"Revisar turno":"Por confirmar")+'</span></td><td data-label="Registro">'+safe(fmt(x.created_at))+'</td></tr>').join(""):'<tr><td colspan="5" class="empty">'+(candidates.length?'No hay candidatos que coincidan con los filtros.':'Todavía no hay postulaciones. Los registros aparecerán aquí cuando una persona complete la preentrevista.')+'</td></tr>';
  document.querySelectorAll("[data-candidate]").forEach(row=>{
   const open=()=>{selected=row.dataset.candidate;renderDetail(candidates.find(x=>x.id===selected));if(window.matchMedia("(max-width: 820px)").matches){$("detail").scrollIntoView({behavior:"smooth",block:"start"});}};
   row.addEventListener("click",open);
@@ -304,8 +377,9 @@ async function renderFlySupervisor(r){
  const items=document.createElement("div");panel.append(items);
  const add=(agent,detail,target)=>items.append(flyActionRow(agent,detail,()=>navigate(target),"Revisar"));
  if(r.overdue.length)add("P1 · Fly Operations",r.overdue.length+" seguimientos vencidos.","seguimientos");
- if(conversationsLoadError)add("P1 · Andy","Bandeja no disponible; actualiza antes de evaluar pendientes.","conversaciones");
- else {const waiting=threads.filter(t=>t.status==="waiting").length;const human=threads.filter(t=>t.status==="human").length;add(waiting?"P1 · Andy":"Andy",waiting+" conversaciones en espera; "+human+" tomadas por una persona (bandeja cargada).","conversaciones");}
+ const inbox=currentInboxStats();
+ if(inbox.waiting===null)add("P1 · Andy","Bandeja no disponible o parcial; actualiza antes de evaluar pendientes.","conversaciones");
+ else {const waiting=inbox.waiting;const human=inbox.human;add(waiting?"P1 · Andy":"Andy",waiting+" conversaciones en espera; "+human+" tomadas por una persona (bandeja cargada).","conversaciones");}
  add(r.newCandidates.length?"P2 · Fly Recruitment":"Fly Recruitment",r.newCandidates.length+" expedientes nuevos sin contactar.","candidatos");
  add("P2 · Fly Operations",r.dueSoon.length+" seguimientos próximos en 24 horas.","seguimientos");
  const status=document.createElement("p");status.className="small";status.textContent="Fly Marketing: consultando sincronización…";items.append(status);
@@ -428,7 +502,7 @@ function mountAndyExecutive(){
  if(result.error||!result.data?.length)answer="No tengo estadísticas publicitarias disponibles. Revisa sincronización y permisos en Marketing.";
  else answer=result.data.map(x=>x.campaign_name+" · "+x.period_start+" a "+x.period_end+"\nInversión: "+(x.spend==null?"No disponible":x.spend+" "+(x.currency||""))+" · Impresiones: "+(x.impressions??"No disponible")+" · Clics: "+(x.clicks??"No disponible")+"\n"+(Date.now()-Date.parse(x.synced_at)>3*3600000?"Sincronización desactualizada; revisa Compás Evolution.":"Consulta el embudo en Marketing.")).join("\n\n");
  }else if(/semana|resultados|rendimiento/.test(q)){target="fly";answer="Últimos siete días: "+r.registered7+" postulaciones registradas. Actualmente hay "+r.activeCount+" candidatos en proceso y "+r.hiredCount+" contrataciones registradas en total (no necesariamente de esta semana).";}
- else if(/conversacion|mensaje|bandeja/.test(q)){target="conversaciones";answer=conversationsLoadError?"No puedo consultar la bandeja actualmente.":"En la bandeja cargada hay "+threads.filter(t=>t.status==="waiting").length+" conversaciones en espera y "+threads.filter(t=>t.status==="human").length+" tomadas por una persona.";}
+ else if(/conversacion|mensaje|bandeja/.test(q)){target="conversaciones";const stats=currentInboxStats();answer=stats.waiting===null?"No puedo consultar ambos canales actualmente.":"En la bandeja cargada hay "+stats.waiting+" conversaciones en espera y "+stats.human+" tomadas por una persona.";}
  else if(/atrasad|vencid/.test(q)){target="seguimientos";answer="Hay "+r.overdue.length+" seguimientos vencidos. Revisa primero los más antiguos en la agenda.";}
  else if(/candidato|contactad|contacto/.test(q)){target="candidatos";answer="Hay "+r.newCandidates.length+" expedientes en etapa nueva. Revisa el primer contacto antes de cambiar su estado.";}
  else if(/pendiente|hoy|agenda|prioridad|seguimiento|entrevista/.test(q)){target="seguimientos";answer="Prioridades de hoy: "+r.overdue.length+" seguimientos vencidos, "+today+" tareas pendientes para el resto del día y "+r.newCandidates.length+" expedientes nuevos. Revisa primero los vencimientos y luego las conversaciones en espera.";}
@@ -637,12 +711,13 @@ async function renderDetail(candidate){
  if(!candidate)return;
  $("detail").classList.remove("hide");
  $("detail").scrollIntoView({behavior:"smooth",block:"start"});
- const phone=String(candidate.phone).replace(/[^+0-9]/g,"");
+ const rawPhone=String(candidate.phone).replace(/[^+0-9]/g,"");
+ const phone=/^[0-9]{10}$/.test(rawPhone)?"+52"+rawPhone:rawPhone;
  const dateOptions=Object.entries(stageNames).map(([v,t])=>'<option value="'+v+'" '+(candidate.stage===v?"selected":"")+'>'+safe(t)+'</option>').join("");
  $("detail").innerHTML='<h3>'+safe(candidate.full_name)+'</h3><p class="detail-sub">'+safe(title(candidate.job_slug))+' · '+safe(candidate.area)+' · Registrado '+safe(fmt(candidate.created_at))+'</p>'+
  '<div class="detail-actions"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+encodeURIComponent(phone.replace(/^\+/,""))+'">Abrir WhatsApp</a><a class="btn ghost" href="tel:'+encodeURIComponent(phone)+'">Llamar</a></div>'+
  '<label class="label">Teléfono</label><div>'+safe(candidate.phone)+'</div><label class="label">Experiencia declarada</label><div style="white-space:pre-wrap">'+safe(candidate.experience||"Sin información")+'</div>'+
- '<div class="section-divider"></div><b>Origen publicitario</b>'+
+ '<div class="section-divider"></div><b>Origen del registro</b><div>'+safe(manualCandidateSource(candidate))+'</div><div class="section-divider"></div><b>Origen publicitario</b>'+
  '<label class="label">Canal</label><div>'+safe(candidate.campaign_attribution?.utm_source||"Sin atribución registrada")+'</div>'+
  '<label class="label">Campaña</label><div>'+safe(candidate.campaign_attribution?.utm_campaign||candidate.campaign_attribution?.campana||"—")+'</div>'+
  '<label class="label">Anuncio</label><div>'+safe(candidate.campaign_attribution?.utm_content||"—")+'</div>'+
@@ -1007,15 +1082,77 @@ $("crm-enable-notifications").addEventListener("click",async()=>{
 
 $("inbox-filter").addEventListener("change",renderInbox);
 $("settings-signout").addEventListener("click",()=> $("signout").click());
+function dashboardInboxStats(external,internal,people,ready,partial){
+ const linked=new Set(external.map(x=>x.candidate_id).filter(Boolean));
+ const manual=new Set(people.filter(c=>c.screening_data?.source_channel==="whatsapp_manual").map(c=>c.id));
+ const visible=internal.filter(t=>t.live_chat_enabled||(!linked.has(t.candidate_id)&&!manual.has(t.candidate_id)));
+ const waiting=visible.filter(t=>t.status==="waiting").length+external.filter(x=>messengerState(x)==="waiting").length;
+ const human=visible.filter(t=>t.status==="human").length+external.filter(x=>messengerState(x)==="human").length;
+ return {waiting:ready&&!partial?waiting:null,human:ready&&!partial?human:null,visible,messenger:ready&&!partial?external.length:null};
+}
+function dashboardCandidateSources(people){
+ const result={whatsapp:0,messenger:0,web:0,other:0};
+ for(const c of people){
+  if(c.source==="whatsapp"||c.screening_data?.source_channel==="whatsapp_manual")result.whatsapp++;
+  else if(c.screening_data?.source_channel==="facebook_messenger"||c.source==="facebook")result.messenger++;
+  else if(c.source==="landing")result.web++;
+  else result.other++;
+ }
+ return result;
+}
+function hasDeclaredIntake(c){
+ const s=c.screening_data||{};
+ return ["experience_level","availability","preferred_zone","declared_shift"].some(k=>typeof s[k]==="string"&&s[k].trim()!=="")||Boolean(c.experience?.trim());
+}
+function currentInboxStats(){
+ return dashboardInboxStats(messengerContacts,threads,candidates,operationsLoaded,messengerUnavailable||conversationsLoadError);
+}
+function mountHomeV3(){
+ const banner=document.querySelector?.("#view-inicio .welcome-banner");
+ if(!banner)return;
+ banner.classList.add("home-v3-banner");
+ const actions=banner.querySelector(".crm-quick-actions");
+ if(actions&&!$("home-register-candidate")){
+  const register=document.createElement("button");register.id="home-register-candidate";register.type="button";register.className="btn yellow";register.textContent="+ Registrar candidato";
+  register.onclick=()=>{navigate("candidatos");mountManualCandidate();const form=$("manual-candidate-form");if(form?.classList.contains("hide"))$("manual-candidate-toggle")?.click();$("manual-candidate-panel")?.scrollIntoView({block:"start",behavior:"smooth"});};
+  actions.prepend(register);
+  const messages=actions.querySelector('[data-go="conversaciones"]');if(messages){messages.classList.remove("yellow");messages.classList.add("ghost");}
+  const agenda=document.createElement("button");agenda.type="button";agenda.className="btn ghost";agenda.textContent="Ver agenda";agenda.onclick=()=>navigate("seguimientos");actions.append(agenda);
+ }
+ const h=banner.querySelector("h2");if(h)h.textContent="Centro de reclutamiento";
+ const copy=banner.querySelector("p");if(copy)copy.textContent="Registra candidatos, atiende conversaciones y organiza tus seguimientos.";
+ const view=$("view-inicio");if(!view)return;
+ view.classList.add("home-v3");
+ if(!$("home-v3-sources")){
+  const grid=document.createElement("div");grid.id="home-v3-sources";grid.className="home-v3-sources";
+  const channel=document.createElement("section");channel.className="panel";channel.innerHTML='<div class="section-title"><div><span class="tag">CAPTACIÓN</span><h2>Origen de los expedientes</h2></div></div><div id="home-source-rows"></div><p class="small">Expedientes registrados, no conversaciones ni atribución de anuncios.</p>';
+  const ops=document.createElement("section");ops.className="panel";ops.innerHTML='<div class="section-title"><div><span class="tag">BANDEJA Y AGENDA</span><h2>Actividad operativa</h2></div></div><div id="home-v3-activity"></div><p id="home-v3-freshness" class="small"></p>';
+  grid.append(channel,ops);
+  const after=view.querySelector(".dashboard-secondary-kpis");if(after)after.after(grid);else view.append(grid);
+ }
+ const src=$("home-source-rows"),act=$("home-v3-activity"),fresh=$("home-v3-freshness");
+ if(!src||!act||!fresh)return;
+ const counts=dashboardCandidateSources(candidates),stats=currentInboxStats();
+ const put=(target,rows)=>{target.replaceChildren();for(const [label,value,go] of rows){const item=document.createElement("button");item.type="button";item.className="home-v3-row";const name=document.createElement("span");name.textContent=label;const n=document.createElement("strong");n.textContent=value===null?"—":String(value);item.append(name,n);item.onclick=go;target.append(item);}};
+ const openCandidates=(filter="")=>{navigate("candidatos");const select=$("filter-candidate-source");if(select){select.value=filter;renderCandidates();}};
+ put(src,[["WhatsApp · expedientes",counts.whatsapp,()=>openCandidates()],["Facebook · expedientes",counts.messenger,()=>openCandidates()],["Página web",counts.web,()=>openCandidates()],["Otros orígenes",counts.other,()=>openCandidates()]]);
+ const futureInterviews=followups.filter(f=>f.status==="pending"&&Date.parse(f.due_at)>=Date.now()&&/\bentrevista(s)?\b/i.test(f.title||"")).length;
+ put(act,[["Conversaciones Messenger cargadas",stats.messenger,()=>navigate("conversaciones")],["Mis expedientes asignados",candidates.filter(c=>c.assigned_user_id===user?.id).length,()=>openCandidates("mine")],["Entrevistas próximas programadas",futureInterviews,()=>navigate("seguimientos")],["Andy Executive","Abrir",()=>navigate("executive")]]);
+ fresh.textContent=!operationsLoaded?"Consultando bandejas…":stats.waiting===null?"Consulta parcial: actualiza para verificar ambos canales.":"Recuentos de registros cargados: hasta 500 expedientes/tareas y 300 chats por canal. No equivalen a resultados históricos.";
+}
+
 function renderHome(){
+ mountHomeV3();
+ const inbox=currentInboxStats();
+ const inboxValue=v=>v===null?"—":String(v);
  renderOperationsCenter();
  $("kpi-open-jobs").textContent=jobs.filter(j=>j.status==="active").length;
- $("kpi-waiting").textContent=threads.filter(t=>t.status==="waiting").length;
- $("kpi-human").textContent=threads.filter(t=>t.status==="human").length;
+ $("kpi-waiting").textContent=inboxValue(inbox.waiting);
+ $("kpi-human").textContent=inboxValue(inbox.human);
  $("kpi-hired").textContent=candidates.filter(c=>c.stage==="hired").length;
  $("home-open-jobs").textContent=jobs.filter(j=>j.status==="active").length;
- $("home-waiting").textContent=threads.filter(t=>t.status==="waiting").length;
- $("home-human").textContent=threads.filter(t=>t.status==="human").length;
+ $("home-waiting").textContent=inboxValue(inbox.waiting);
+ $("home-human").textContent=inboxValue(inbox.human);
  const pending=followups.filter(f=>f.status==="pending")
   .sort((a,b)=>new Date(a.due_at).getTime()-new Date(b.due_at).getTime()).slice(0,5);
  const box=$("home-followups");box.replaceChildren();
@@ -1081,7 +1218,7 @@ function buildOperationsGroups(external,internal,people,tasks,now,scope,actor){
  }
  for(const t of internal){
   if(t.status!=="waiting"||!owned(t.handler_id)||restricted.has(t.candidate_id)||(linked.has(t.candidate_id)&&!t.live_chat_enabled))continue;
-  const c=person(t.candidate_id);if(!c)continue;
+  const c=person(t.candidate_id);if(!c||(!t.live_chat_enabled&&c.screening_data?.source_channel==="whatsapp_manual"))continue;
   add("chats",{kind:"internal",id:t.id,label:c.full_name,description:"Chat interno · pendiente de atención",when:t.last_message_at});
  }
  const pending=tasks.filter(f=>f.status==="pending");
@@ -1272,15 +1409,14 @@ async function loadConversations(){
  conversationsLoadError=!!internal.error||!Array.isArray(internal.data);threads=conversationsLoadError?[]:internal.data;
  messengerUnavailable=!!external.error||!Array.isArray(external.data);messengerContacts=messengerUnavailable?[]:external.data;operationsLoaded=true;
  if(!messengerUnavailable)window.CL360Sound?.observe(messengerContacts,actor);
- const linked=new Set(messengerContacts.map(x=>x.candidate_id).filter(Boolean));
- $("nav-inbox-count").textContent=threads.filter(t=>t.status==="waiting"&&(!linked.has(t.candidate_id)||t.live_chat_enabled)).length+messengerContacts.filter(x=>messengerState(x)==="waiting").length;
+ const stats=currentInboxStats();
+ $("nav-inbox-count").textContent=stats.waiting===null?"—":String(stats.waiting);
  renderHome();renderInbox();renderFlyAgents();renderPipeline();if(activeView==="marketing")renderRecruitmentConversion();renderCrmAlerts();maybeNotifyOverdue();
 }
 function renderInbox(){
  const list=$("inbox-threads");
  const filter=$("inbox-filter").value;
- const linked=new Set(messengerContacts.map(x=>x.candidate_id).filter(Boolean));
- const matched=threads.filter(t=>(filter==="all"||t.status===filter)&&(!linked.has(t.candidate_id)||t.live_chat_enabled));
+ const matched=currentInboxStats().visible.filter(t=>filter==="all"||t.status===filter);
  const external=messengerContacts.filter(x=>filter==="all"||messengerState(x)===filter);
  list.replaceChildren();
  if(conversationsLoadError||messengerUnavailable){const warning=document.createElement("p");warning.className="empty";warning.textContent="No pudimos cargar uno de los canales. Intenta actualizar.";list.append(warning);}
