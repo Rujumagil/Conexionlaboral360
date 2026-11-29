@@ -530,6 +530,38 @@ function andyIntakeStep(d,answer,availableJobs){
  return {done:true,text:"No pude continuar el borrador. Inicia un nuevo registro."};
 }
 
+
+function andyEditStep(d,answer,people,selection){
+ const q=String(answer||"").trim(),norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim(),n=norm(q);
+ if(/^(cancelar|cancela|cancelar cambio|salir)$/.test(n))return {done:true,text:"Cancelé el cambio. No modifiqué el expediente."};
+ if(d.step==="candidate"){
+  const matches=people.filter(c=>norm(c.full_name)===n);
+  const c=n==="seleccionado"&&selection?.kind==="candidate"?people.find(c=>c.id===selection.id):matches.length===1?matches[0]:null;
+  if(!c)return {text:"Necesito identificar un solo expediente. Escribe el nombre completo o elige uno en el selector y escribe «seleccionado»."};
+  d.id=c.id;d.name=c.full_name;d.step="field";return {text:"Encontré a "+c.full_name+". ¿Quieres cambiar su etapa o agregar una nota de seguimiento? Escribe «etapa» o «nota»."};
+ }
+ if(d.step==="field"){
+  if(!/^(etapa|estado|nota|observacion)$/.test(n))return {text:"Por ahora puedo cambiar la etapa o agregar una nota. ¿Cuál necesitas?"};
+  d.field=/etapa|estado/.test(n)?"stage":"note";d.step="value";
+  return {text:d.field==="stage"?"¿A qué etapa lo cambiamos? "+Object.values(stageNames).join(", ")+".":"¿Qué nota quieres agregar a su historial?"};
+ }
+ if(d.step==="value"){
+  const c=people.find(c=>c.id===d.id);if(!c)return {done:true,text:"El expediente ya no está disponible. No hice cambios."};
+  if(d.field==="stage"){
+   const match=Object.entries(stageNames).find(([k,v])=>norm(k)===n||norm(v)===n);
+   if(!match)return {text:"Elige una etapa válida: "+Object.values(stageNames).join(", ")+"."};
+   d.value=match[0];d.before=c.stage;
+   if(d.value===d.before)return {done:true,text:"El expediente ya se encuentra en esa etapa. No hice cambios."};
+  }else{if(q.length<3||q.length>1500)return {text:"Escribe una nota de entre 3 y 1500 caracteres."};d.value=q;}
+  d.step="confirm";return {text:"Voy a actualizar el expediente de "+d.name+".\n"+(d.field==="stage"?"Etapa actual: "+(stageNames[d.before]||d.before)+"\nNueva etapa: "+stageNames[d.value]:"Nota que agregaré: "+d.value)+"\n\nEscribe «confirmo» para guardar o «cancelar» para descartar."};
+ }
+ if(d.step==="confirm"){
+  if(n!=="confirmo")return {text:"Escribe «confirmo» para autorizar el cambio o «cancelar»."};
+  return {save:true};
+ }
+ return {done:true,text:"No pude continuar el cambio."};
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -544,7 +576,26 @@ function mountPrivateAndy(){
  const log=el("div","andy-private-log");log.setAttribute("role","log");log.setAttribute("aria-live","polite");
  const form=el("form","andy-private-form"),input=el("input","field");input.placeholder="Pregunta a Andy…";input.maxLength=500;input.required=true;input.setAttribute("aria-label","Pregunta privada");const send=el("button","btn yellow","Enviar");send.type="submit";form.append(input,send);
  const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
- let previousTopic=null;let intake=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const corrected=q.replace(/\bpendinetes?\b/gi,"pendientes").replace(/\bpendietnes?\b/gi,"pendientes").replace(/\bpendintes?\b/gi,"pendientes");const contextual=andyContextQuestion(corrected,previousTopic);const intent=contextual.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();const wantsRegistration=/\b(registrar|dar de alta|agregar|capturar|crear|inscribir)\b/.test(intent)&&/candidat|postulante|expediente/.test(intent)&&!/cuant|total/.test(intent);if(intake||wantsRegistration){
+ let previousTopic=null;let intake=null;let edit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const corrected=q.replace(/\bpendinetes?\b/gi,"pendientes").replace(/\bpendietnes?\b/gi,"pendientes").replace(/\bpendintes?\b/gi,"pendientes");const contextual=andyContextQuestion(corrected,previousTopic);const intent=contextual.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();const wantsRegistration=/\b(registrar|dar de alta|agregar|capturar|crear|inscribir)\b/.test(intent)&&/candidat|postulante|expediente/.test(intent)&&!/cuant|total/.test(intent);const wantsEdit=/\b(actualizar|modificar|cambiar|editar|agregar|anotar)\b/.test(intent)&&/candidat|expediente|etapa|estado|nota|observacion/.test(intent)&&!wantsRegistration;
+ if(edit||(!intake&&wantsEdit)){
+  if(!edit){edit={step:"candidate"};a={text:"Claro. ¿Qué expediente quieres actualizar? Escribe el nombre completo o elige uno arriba y escribe «seleccionado»."};}
+  else{a=andyEditStep(edit,q,candidates,selected);if(a.done)edit=null;if(a.save){
+   const draft=edit;const check=await db.from("cl360_candidates").select("id,stage,full_name").eq("workspace_id",WS).eq("id",draft.id).maybeSingle();
+   if(check.error||!check.data){edit=null;a={text:"No pude verificar el expediente. No hice cambios. Actualiza el CRM e inténtalo nuevamente."};}
+   else if(check.data.full_name!==draft.name||(draft.field==="stage"&&check.data.stage!==draft.before)){edit=null;a={text:"El expediente cambió desde que lo revisamos. Inicia otra consulta para confirmar los datos actuales."};}
+   else if(!canLoad||user?.id!==owner||!pane.isConnected){edit=null;a={text:"La sesión terminó. No hice cambios."};}
+   else{
+    let result;
+    if(draft.field==="stage")result=await db.rpc("cl360_set_stage",{p_candidate:draft.id,p_stage:draft.value});
+    else result=await db.from("cl360_events").insert({workspace_id:WS,candidate_id:draft.id,kind:"note",origin:"human",actor_user_id:owner,note:draft.value}).select("id").single();
+    edit=null;
+    if(result.error||(draft.field==="note"&&!result.data?.id))a={text:"No pude confirmar el cambio. Revisa el historial antes de intentar de nuevo."};
+    else if(draft.field==="stage"){const verify=await db.from("cl360_candidates").select("stage").eq("workspace_id",WS).eq("id",draft.id).maybeSingle();a={text:!verify.error&&verify.data?.stage===draft.value?"Listo. Actualicé la etapa de "+draft.name+" a "+stageNames[draft.value]+".":"La operación respondió, pero no pude verificar la etapa final. Revisa el expediente.",links:[{kind:"candidate",id:draft.id,name:"Abrir expediente"}]};}
+    else a={text:"Listo. Agregué la nota al historial de "+draft.name+".",links:[{kind:"candidate",id:draft.id,name:"Abrir expediente"}]};
+    if(canLoad&&user?.id===owner&&pane.isConnected){try{await load();}catch{a.text+=" Actualiza el CRM para consultar los datos recientes.";}}
+   }
+  }}
+ }else if(intake||wantsRegistration){
  if(!intake){intake={step:"source"};a={text:"¡Claro! ¿La persona llegó por WhatsApp o por Messenger? Puedes escribir «cancelar» en cualquier momento."};}
  else{a=andyIntakeStep(intake,q,jobs);if(a.done)intake=null;if(a.save){
  const draft=intake;const result=await db.rpc("cl360_register_whatsapp_candidate",{p_name:draft.name,p_phone:draft.phone,p_job_slug:draft.job,p_zone:"",p_experience:draft.experience,p_note:"Alta conversacional mediante Andy; revisión explícita del reclutador.",p_consent:draft.consent===true,p_contacted:false,p_due_at:null});
