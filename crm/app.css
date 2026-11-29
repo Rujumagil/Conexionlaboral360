@@ -428,3 +428,23 @@ body{background:#edf2f8}
 @media(min-width:901px){.app-sidebar{position:sticky;top:0;max-height:100vh;overflow-y:auto;align-self:start}}
 @media(max-width:1250px){#view-inicio.dashboard-v4 .analytics-period-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}#view-inicio.dashboard-v4 .analytics-layout{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){#view-inicio.dashboard-v4 .analytics-period-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#view-inicio.dashboard-v4 .analytics-layout,#view-inicio.dashboard-v4 .home-grid{grid-template-columns:1fr}}
+
+/* Andy private workspace chat */
+.andy-private-launch{position:fixed;right:20px;bottom:22px;z-index:49;background:#7446a6;color:#fff;box-shadow:0 5px 20px #30205244;border-radius:24px;padding:13px 20px;font-weight:750}
+.andy-private-pane{position:fixed;z-index:50;right:20px;bottom:80px;width:min(440px,calc(100vw - 30px));height:min(680px,calc(100dvh - 105px));background:#fff;border:1px solid #d5c5e7;border-radius:16px;box-shadow:0 12px 42px #14233b40;display:flex;flex-direction:column;gap:9px;padding:12px;overflow:hidden}
+.andy-private-pane.hide{display:none}
+.andy-private-head{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#53317e;color:#fff;padding:11px;border-radius:9px;font-weight:750}
+.andy-private-head .btn{font-size:.72rem;padding:6px 10px}
+.andy-private-pane>.small{margin:0;font-size:.72rem}
+.andy-private-pane select{width:100%;min-height:38px;font-size:.79rem}
+.andy-private-log{flex:1;min-height:0;overflow:auto;background:#f4f2f8;border-radius:9px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.andy-private-bubble{align-self:flex-start;background:white;border:1px solid #e4dceb;border-radius:10px;padding:9px;max-width:95%;font-size:.8rem;overflow-wrap:anywhere;color:#24384e}
+.andy-private-bubble.mine{align-self:flex-end;background:#ece3f9}
+.andy-private-bubble>strong{display:block;color:#633b90;margin-bottom:5px}
+.andy-private-bubble>div{white-space:pre-wrap;line-height:1.5}
+.andy-private-bubble .btn{font-size:.7rem;margin:5px 3px 0 0;padding:5px 8px}
+.andy-private-shortcuts{display:flex;flex-wrap:wrap;gap:4px}
+.andy-private-shortcuts .btn{font-size:.7rem;padding:5px 7px}
+.andy-private-form{display:flex;gap:6px}
+.andy-private-form input{min-width:0;flex:1;font-size:.82rem}
+@media(max-width:900px){.andy-private-launch{bottom:82px;right:12px}.andy-private-pane{bottom:136px;right:10px;height:min(650px,calc(100dvh - 150px))}}
