@@ -23,7 +23,8 @@ const labelSource=c=>{
 };
 function snapshot(people,external,allJobs,tasks,range,now){
  const days=range==="all"?null:Number(range);
- const start=days===null?null:now-days*86400000;
+ const today=new Date(now);today.setHours(0,0,0,0);
+ const start=days===null?null:today.getTime()-(days-1)*86400000;
  const registered=unique(people);
  const chats=unique(external);
  const cohort=registered.filter(c=>start===null||within(c.created_at,start,now));
