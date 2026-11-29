@@ -709,12 +709,13 @@ function mountPrivateAndy(){
  const auto=el("input","");auto.type="checkbox";auto.disabled=voice.disabled;
  const autoLabel=el("label","small");autoLabel.style.cssText="display:flex;align-items:center;gap:6px";autoLabel.append(auto,document.createTextNode("Leer respuestas en voz alta"));
  const voiceControls=el("div","");voiceControls.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap";voiceControls.append(voice,autoLabel);
- form.insertBefore(mic,send);
- let recognition=null,lastSpeech="",speaking=false,listening=false,utterance=null;
+ const live=el("button","btn ghost","Iniciar voz");live.type="button";live.disabled=mic.disabled||voice.disabled;live.setAttribute("aria-pressed","false");voiceControls.append(live);form.insertBefore(mic,send);
+ let recognition=null,lastSpeech="",speaking=false,listening=false,utterance=null,liveActive=false,liveTimer=null;
  const validVoice=()=>canLoad&&user?.id===owner&&pane.isConnected&&!pane.classList.contains("hide");
  const syncState=()=>{const next=listening?"listening":speaking?"speaking":asking?"thinking":"ready";pane.dataset.voiceState=next;state.textContent=({ready:"Disponible",listening:"Escuchando",thinking:"Procesando",speaking:"Hablando"})[next];};
  const setListening=active=>{listening=active;syncState();mic.setAttribute("aria-pressed",String(active));mic.textContent=active?"■":"🎙";mic.title=active?"Detener dictado":"Dictar mensaje";mic.setAttribute("aria-label",mic.title);};
- function stopVoice(){if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(synth&&utterance){utterance=null;speaking=false;synth.cancel();}syncState();voice.textContent="🔊";voice.setAttribute("aria-label","Leer última respuesta");voice.title="Leer última respuesta";voiceStatus.textContent="";}
+ function endLive(){liveActive=false;if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}live.textContent="Iniciar voz";live.setAttribute("aria-pressed","false");}
+ function stopVoice(){endLive();if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(synth&&utterance){utterance=null;speaking=false;synth.cancel();}syncState();voice.textContent="🔊";voice.setAttribute("aria-label","Leer última respuesta");voice.title="Leer última respuesta";voiceStatus.textContent="";}
  function playVoice(value){
   if(!validVoice()||!synth||!window.SpeechSynthesisUtterance||!value)return;
   if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}
@@ -725,23 +726,25 @@ function mountPrivateAndy(){
   if(chosen){u.voice=chosen;u.lang=chosen.lang;}
   utterance=u;voice.textContent="■";voice.title="Detener lectura";voice.setAttribute("aria-label",voice.title);voiceStatus.textContent="Preparando voz…";u.onstart=()=>{if(utterance!==u)return;speaking=true;syncState();voiceStatus.textContent="Andy está hablando…";};
   const finish=()=>{if(utterance!==u)return;utterance=null;speaking=false;syncState();voice.textContent="🔊";voice.title="Leer última respuesta";voice.setAttribute("aria-label",voice.title);voiceStatus.textContent="";};
-  u.onend=finish;u.onerror=()=>{finish();if(validVoice())voiceStatus.textContent="No se pudo reproducir la voz. Puedes seguir leyendo el chat.";};
-  try{synth.speak(u);}catch{finish();voiceStatus.textContent="No se pudo iniciar la voz."; }
+  u.onend=()=>{if(utterance!==u)return;finish();if(liveActive&&validVoice()&&!asking){liveTimer=setTimeout(()=>{liveTimer=null;if(liveActive&&validVoice()&&!asking)startDictation(true);},350);}};u.onerror=()=>{if(utterance!==u)return;endLive();finish();if(validVoice())voiceStatus.textContent="No se pudo reproducir la voz. Puedes seguir leyendo el chat.";};
+  try{synth.speak(u);}catch{endLive();finish();voiceStatus.textContent="No se pudo iniciar la voz."; }
  }
  voice.onclick=()=>{if(utterance){stopVoice();return;}if(!lastSpeech){voiceStatus.textContent="Todavía no hay una respuesta para leer.";return;}playVoice(lastSpeech);};
  auto.onchange=()=>{if(!auto.checked&&utterance)stopVoice();};
- mic.onclick=()=>{
+ function startDictation(inLive=false){
   if(!validVoice()||!SpeechRecognition)return;
   if(recognition){const current=recognition;try{current.stop();}catch{stopVoice();}return;}
   if(asking)return;
-  if(!confirm("El dictado utiliza el servicio de reconocimiento de voz de tu navegador, que puede procesar audio en servidores externos. No dictes datos personales de candidatos. El texto quedará en el campo para revisarlo antes de enviar. ¿Activar micrófono?"))return;
-  stopVoice();const rec=new SpeechRecognition();recognition=rec;rec.lang="es-MX";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
+  if(!inLive&&!confirm("El dictado utiliza el servicio de reconocimiento de voz de tu navegador, que puede procesar audio en servidores externos. No dictes datos personales de candidatos. El texto quedará en el campo para revisarlo antes de enviar. ¿Activar micrófono?"))return;
+  if(!inLive)stopVoice();const rec=new SpeechRecognition();let heard=false;recognition=rec;rec.lang="es-MX";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
   rec.onstart=()=>{if(recognition!==rec||!validVoice()){try{rec.abort();}catch{}return;}setListening(true);voiceStatus.textContent="Escuchando…";};
-  rec.onresult=e=>{if(recognition!==rec||!validVoice())return;const transcript=Array.from(e.results).filter(x=>x.isFinal).map(x=>x[0].transcript).join(" ").trim();if(transcript){input.value=(input.value+" "+transcript).trim().slice(0,500);voiceStatus.textContent="Revisa el texto y pulsa Enviar.";input.focus();}};
-  rec.onerror=e=>{if(recognition!==rec)return;recognition=null;setListening(false);voiceStatus.textContent=e.error==="not-allowed"?"Permiso de micrófono denegado.":"No se pudo reconocer la voz. Puedes escribir tu mensaje.";};
-  rec.onend=()=>{if(recognition!==rec)return;recognition=null;setListening(false);if(voiceStatus.textContent==="Escuchando…")voiceStatus.textContent="Dictado terminado.";};
-  try{rec.start();}catch{recognition=null;setListening(false);voiceStatus.textContent="No se pudo iniciar el micrófono.";}
- };
+  rec.onresult=e=>{if(recognition!==rec||!validVoice())return;const transcript=Array.from(e.results).filter(x=>x.isFinal).map(x=>x[0].transcript).join(" ").trim();if(transcript){heard=true;input.value=(input.value+" "+transcript).trim().slice(0,500);voiceStatus.textContent="Revisa el texto y pulsa Enviar.";input.focus();}};
+  rec.onerror=e=>{if(recognition!==rec)return;endLive();recognition=null;setListening(false);voiceStatus.textContent=e.error==="not-allowed"?"Permiso de micrófono denegado.":"No se pudo reconocer la voz. Puedes escribir tu mensaje.";};
+  rec.onend=()=>{if(recognition!==rec)return;recognition=null;setListening(false);if(!heard){endLive();voiceStatus.textContent="No escuché una respuesta. Pulsa el micrófono para continuar.";}};
+  try{rec.start();}catch{endLive();recognition=null;setListening(false);voiceStatus.textContent="No se pudo iniciar el micrófono.";}
+ }
+ mic.onclick=()=>{if(liveActive){stopVoice();return;}startDictation(false);};
+ live.onclick=()=>{if(liveActive){stopVoice();return;}if(!validVoice()||asking||live.disabled)return;if(!confirm("El modo voz utiliza servicios del navegador que pueden procesar audio externamente. No dictes datos personales. Cada mensaje se revisa y se envía manualmente. ¿Iniciar conversación por voz?"))return;stopVoice();liveActive=true;live.textContent="Terminar voz";live.setAttribute("aria-pressed","true");startDictation(true);};
  pane._andyStopVoice=stopVoice;
  const voiceObserver=new MutationObserver(()=>{if(!pane.isConnected){stopVoice();voiceObserver.disconnect();}else if(pane.classList.contains("hide"))stopVoice();});
  voiceObserver.observe(pane,{attributes:true,attributeFilter:["class"]});voiceObserver.observe(root,{childList:true});
@@ -815,9 +818,9 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   try{a=await andyGeneralAI(topic,()=>canLoad&&user?.id===owner&&pane.isConnected&&aiToggle.checked);}catch{a=null;}
   if(a){lastGeneralTopic=topic;}else{a=await andyOperationalAnswer(contextual)||privateAndyAnswer(contextual,selected);a.text="La IA generativa no está disponible ahora. "+a.text;}
  }else a=andySmallTalk(q)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);
- }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;if(auto.checked&&validVoice())playVoice(lastSpeech);if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
+ }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;if((auto.checked||liveActive)&&validVoice()){if(liveActive){const safeTopic=andyGeneralTopic(q);const safeGreeting=andySmallTalk(q);if(a.generated&&safeTopic||safeGreeting){playVoice(lastSpeech);}else{endLive();voiceStatus.textContent="Respuesta disponible en texto. El modo continuo se pausó para proteger los datos del CRM.";}}else playVoice(lastSpeech);}if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
 
- form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;stopVoice();input.value="";ask(q);};
+ form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;const keepLive=liveActive; if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(utterance){utterance=null;speaking=false;synth.cancel();}if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}if(!keepLive)stopVoice();input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
  bubble("Andy","¡Hola! Soy Andy. Estoy aquí para ayudarte con el reclutamiento. Podemos revisar tus pendientes, hablar de un candidato o consultar cómo van los resultados. ¿Por dónde empezamos?");
  pane.append(head,note,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
