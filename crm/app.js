@@ -633,6 +633,34 @@ function andyManageAgendaStep(d,answer,people,tasks,selection,actor,now=Date.now
  return {done:true,text:"No pude continuar. No hice cambios."};
 }
 
+
+function andyUnderstand(question){
+ const raw=String(question||"").trim();
+ let q=raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[¿?¡!]/g," ").replace(/\s+/g," ").trim();
+ q=q.replace(/\bpendinetes?\b|\bpendietnes?\b|\bpendintes?\b/g,"pendientes").replace(/\bcondidatos?\b|\bcandidados?\b|\bcanditatos?\b/g,"candidatos").replace(/\bs\s*emana\b/g,"semana");
+ const negated=/\b(no quiero|no necesito|no hagas|no debes|no cambies|no canceles|no registres|no programes|no agendes|no actualices|no guardes|no vayas a|sin (?:registrar|guardar|cancelar|cambiar))\b/.test(q);
+ const hypothetical=/\b(como (?:puedo|podria|se puede|funciona)|que pasa si|que sucederia|si quisiera|es posible|podria (?:yo|hacer))\b/.test(q);
+ const count=/\b(cuant[oa]s?|numero|total|cantidad)\b/.test(q);
+ const person=/\b(candidatos?|postulantes?|postulaciones?|expedientes?|aspirantes?)\b/.test(q);
+ const task=/\b(entrevistas?|seguimientos?|llamadas?|tareas?|citas?|actividades?)\b/.test(q);
+ const agendaEdit=/\b(reprogram(?:ar|a|ame|emos)|posponer|pospone|mover|mueve|recorrer|recorre|aplazar|aplaza|cambi(?:ar|a|ame) (?:la |el )?(?:fecha|hora)|cancel(?:ar|a|ame|emos)|complet(?:ar|a|ame|amos)|finalizar|dar por (?:hech[oa]|terminad[oa])|marcar como completad[oa]|ya (?:termine|realice|hice))\b/.test(q);
+ const addTask=/\b(agend(?:ar|a|ame|emos)|program(?:ar|a|ame|emos)|organiz(?:ar|a)|reserv(?:ar|a)|anot(?:ar|a|ame)|cre(?:ar|a)|registr(?:ar|a|ame)|poner|ponme|dejame|concertar)\b/.test(q);
+ const edit=/\b(actualiz(?:ar|a|ame|emos)|modific(?:ar|a)|cambi(?:ar|a|ame)|edit(?:ar|a)|agreg(?:ar|a)|anot(?:ar|a)|correg(?:ir|i)|corrige|pasar|pasa|pon|poner)\b/.test(q);
+ const addPerson=/\b(registr(?:ar|a|ame|emos)|dar de alta|da de alta|dame de alta|alta nueva|agreg(?:ar|a|ame)|captur(?:ar|a)|cre(?:ar|a)|inscrib(?:ir|e)|incorporar|nuevo candidato|nueva postulacion)\b/.test(q);
+ let action=null;
+ if(!negated&&!hypothetical&&!count){
+  if(task&&agendaEdit)action="agendaEdit";
+  else if(task&&addTask&&!/\b(nota|observacion)\b/.test(q))action="agenda";
+  else if(edit&&(/\b(etapa|estado|nota|observacion|historial)\b/.test(q)||person&&/\b(actualiz|modific|cambi|edit|correg)\w*/.test(q)))action="edit";
+  else if(person&&addPerson)action="registration";
+ }
+ let read=q;
+ if(/\b(que tengo por hacer|que me falta hacer|que tengo que hacer|que hay por hacer|que me toca hacer|que tengo para hoy|como esta mi agenda|que sigue hoy|que me falta atender)\b/.test(q))read="que pendientes tengo";
+ else if(/\b(como (?:vamos|va el reclutamiento|van los resultados)|dame un resumen|como va todo|como estamos)\b/.test(q)&&!/\b(publicidad|campana|candidato|entrevista)\b/.test(q))read="como van las conversaciones y resultados";
+ else if(count&&person&&!/\b(contactad|contrat|entrevist|calific|pendiente|rechaz|seleccion)\w*/.test(q))read=q.replace(/\b(aspirantes?|postulaciones?|postulantes?)\b/g,"candidatos");
+ return {q,read,action,negated,hypothetical,count,kind:/entrevista/.test(q)?"interview":/llamada/.test(q)?"call":null,agendaAction:/cancel/.test(q)?"cancel":/complet|finalizar|dar por|ya (?:termine|realice|hice)/.test(q)?"done":"move"};
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -647,11 +675,10 @@ function mountPrivateAndy(){
  const log=el("div","andy-private-log");log.setAttribute("role","log");log.setAttribute("aria-live","polite");
  const form=el("form","andy-private-form"),input=el("input","field");input.placeholder="Pregunta a Andy…";input.maxLength=500;input.required=true;input.setAttribute("aria-label","Pregunta privada");const send=el("button","btn yellow","Enviar");send.type="submit";form.append(input,send);
  const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
- let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const corrected=q.replace(/\bpendinetes?\b/gi,"pendientes").replace(/\bpendietnes?\b/gi,"pendientes").replace(/\bpendintes?\b/gi,"pendientes");const contextual=andyContextQuestion(corrected,previousTopic);const intent=contextual.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();const wantsRegistration=/\b(registrar|dar de alta|agregar|capturar|crear|inscribir)\b/.test(intent)&&/candidat|postulante|expediente/.test(intent)&&!/cuant|total/.test(intent);const wantsEdit=/\b(actualizar|modificar|cambiar|editar|agregar|anotar)\b/.test(intent)&&/candidat|expediente|etapa|estado|nota|observacion/.test(intent)&&!wantsRegistration;
- const wantsAgenda=/\b(agendar|agenda|programar|programa|organizar|crear|registrar)\b/.test(intent)&&/entrevista|seguimiento|llamada|tarea/.test(intent)&&!/cuant|total|que pendientes/.test(intent);
- const wantsAgendaEdit=/\b(reprogramar|reprograma|posponer|mover|cancelar|cancela|completar|completa|finalizar|marcar como completad[oa])\b/.test(intent)&&/entrevista|seguimiento|llamada|tarea|cita|actividad/.test(intent)&&!/cuant|total/.test(intent);
- if(agendaEdit||(!agenda&&!edit&&!intake&&wantsAgendaEdit)){
-  if(!agendaEdit){agendaEdit={step:"candidate",action:/cancel/.test(intent)?"cancel":/complet|finalizar/.test(intent)?"done":"move",kind:/entrevista/.test(intent)?"interview":/llamada/.test(intent)?"call":null};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
+ let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
+ if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
+ else if(agendaEdit||(!agenda&&!edit&&!intake&&wantsAgendaEdit)){
+  if(!agendaEdit){agendaEdit={step:"candidate",action:understood.agendaAction,kind:understood.kind};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
   else{a=andyManageAgendaStep(agendaEdit,q,candidates,followups,selected,owner);if(a.done)agendaEdit=null;if(a.save){
    const draft=agendaEdit,t=draft.task;agendaEdit=null;
    if(!canLoad||user?.id!==owner||!pane.isConnected){a={text:"La sesión terminó. No hice cambios."};}
@@ -668,7 +695,7 @@ function mountPrivateAndy(){
    }
   }}
  }else if(agenda||(!edit&&!intake&&wantsAgenda)){
-  if(!agenda){agenda={step:"candidate",kind:/entrevista/.test(intent)?"interview":"other"};a={text:"¡Claro! ¿Para qué candidato? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado»."};}
+  if(!agenda){agenda={step:"candidate",kind:understood.kind==="interview"?"interview":"other"};a={text:"¡Claro! ¿Para qué candidato? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado»."};}
   else{a=andyAgendaStep(agenda,q,candidates,selected);if(a.done)agenda=null;if(a.save){
    const draft=agenda;
    const check=await db.from("cl360_candidates").select("id,full_name").eq("workspace_id",WS).eq("id",draft.id).maybeSingle();
@@ -710,7 +737,7 @@ function mountPrivateAndy(){
  if(result.error||!result.data?.candidate_id){a={text:"No pude confirmar el guardado. No voy a afirmar que se registró. Puedes escribir «confirmo» para reintentar o «cancelar»."};}
  else{intake=null;const id=result.data.candidate_id;a={text:result.data.already_exists?"Ya existe un expediente con ese teléfono y vacante. No creé otro ni modifiqué el anterior.":"¡Listo! Guardé el expediente de "+draft.name+" en el CRM. Quedó sin contactar y asignado a tu cuenta.",links:[{kind:"candidate",id,name:"Abrir expediente"}]};try{await load();}catch{a.text+=" Actualiza el CRM para ver los datos recientes.";}if(canLoad&&user?.id===owner&&pane.isConnected)refreshSelect();}
  }}
- }else a=andySmallTalk(corrected)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
+ }else a=andySmallTalk(q)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
 
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
