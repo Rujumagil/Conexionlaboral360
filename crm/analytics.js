@@ -175,17 +175,11 @@ function render(props){
  if(vacancies)horizontal(vacancies,data.vacancies.map(j=>({label:j.name+(j.active?" · activa":""),count:j.count,items:data.cohort.filter(c=>(c.job_slug||"")===j.slug)})),Math.max(1,...data.vacancies.map(x=>x.count)),"candidate","Postulaciones agrupadas por cl360_candidates.job_slug. Las vacantes sin coincidencia en el catálogo se muestran por separado.");
  const meta=byId("analytics-quality");
  if(meta)meta.textContent="Vista global actual: "+data.jobsActive+" vacantes activas · "+data.overdue.length+" seguimientos vencidos · "+(ready?data.chats.length+" conversaciones Messenger cargadas y "+data.linked+" con expediente vinculado":"Messenger pendiente o no disponible")+" · "+data.withAttribution+" postulaciones de la cohorte con atribución registrada. No se suman conversaciones y postulaciones para evitar duplicados.";
- if(lastDetail) {
-  const chosen=lastDetail;
-  if(chosen.type==="messenger"&&!ready){empty(byId("analytics-evidence"),"No se puede mostrar la evidencia de Messenger ahora.");}
-  else {
-   const rows=chosen.type==="messenger"?data.activeChats:chosen.type==="tasks"?data.overdue:data.cohort;
-   evidence(chosen.title,rows,chosen.type,chosen.sourceNote);
-  }
- }else{
-  const evidenceBox=byId("analytics-evidence");
-  if(evidenceBox)empty(evidenceBox,"Selecciona un indicador, etapa, origen o vacante para revisar los registros que lo respaldan.");
- }
+ // Al actualizar o cambiar el periodo se borra la selección anterior:
+ // nunca mostrar evidencia de una cohorte distinta a la que expresa el indicador.
+ lastDetail=null;
+ const evidenceBox=byId("analytics-evidence");
+ if(evidenceBox)empty(evidenceBox,"Selecciona un indicador, etapa, origen o vacante para revisar los registros que lo respaldan.");
 }
 window.CL360Analytics={render,snapshot};
 })();
