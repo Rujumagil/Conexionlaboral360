@@ -446,6 +446,37 @@ function privateAndyAnswer(question,selected){
  if(/candidato|postulante|expediente/.test(q))return {text:"Hay "+candidates.length+" expedientes cargados. Para consultar uno, selecciónalo arriba o escribe su nombre completo.",target:"candidatos"};
  return {text:"Puedo consultar expedientes, contactos preliminares, vacantes y pendientes del CRM. Selecciona un registro para preguntar por su estado, experiencia o seguimiento. No puedo inferir datos que no estén registrados."};
 }
+
+function andyContextQuestion(question,previous){
+ const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ if(previous&&/^(y\s+)?(hoy|ayer|esta semana|la semana pasada|este mes|el mes pasado|los ultimos (7|30|90) dias)[?!. ]*$/.test(q.replace(/^¿/,"")))return "Cuantos "+previous+" "+q.replace(/^¿/,"").replace(/^y\s+/,"");
+ return question;
+}
+async function andyOperationalAnswer(question){
+ const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ if(/publicidad|campana|marketing|meta ads|inversion|impresiones|clics/.test(q)&&!/candidato seleccionado|su campaña/.test(q)){
+  const result=await db.from("evolution_meta_assigned_metrics").select("campaign_name,period_start,period_end,spend,currency,impressions,clicks,synced_at").eq("workspace_id",WS);
+  if(result.error||!result.data?.length)return {text:"No tengo estadísticas publicitarias disponibles en esta sesión. Revisa la sincronización en Marketing.",target:"marketing"};
+  return {text:result.data.slice(0,8).map(x=>x.campaign_name+" ("+x.period_start+" a "+x.period_end+")\nInversión: "+(x.spend==null?"No disponible":x.spend+" "+(x.currency||""))+" · Impresiones: "+(x.impressions??"No disponible")+" · Clics: "+(x.clicks??"No disponible")).join("\n\n"),target:"marketing"};
+ }
+ if(/cuant|total|tasa|porcentaje|rendimiento|conversion/.test(q)&&/messenger|conversacion|mensaje|andy|derivacion/.test(q)){
+  if(!operationsLoaded||messengerUnavailable)return {text:"Messenger no está disponible en esta consulta.",target:"conversaciones"};
+  const period=andyRegistrationPeriod("cuantos candidatos "+q), rows=[...new Map(messengerContacts.map(x=>[x.id,x])).values()].filter(x=>!period||(Date.parse(x.last_message_at)>=Date.parse(period.from)&&Date.parse(x.last_message_at)<Date.parse(period.until)));
+  const linked=rows.filter(x=>x.candidate_id),answered=rows.filter(x=>Number(x.andy?.sent_count)>0),waiting=rows.filter(x=>!["closed","archived"].includes(x.status)&&!x.assigned_user_id);
+  return {text:"Messenger "+(period?period.label:"en los registros cargados")+":\n• Conversaciones: "+rows.length+"\n• Con respuesta de Andy: "+answered.length+"\n• Sin asignar: "+waiting.length+"\n• Vinculadas a expediente: "+linked.length+"\n• Vinculación: "+(rows.length?(100*linked.length/rows.length).toFixed(1)+"%":"No calculable")+"\n\nEl periodo se basa en la última actividad, no en la fecha de creación. Las respuestas son acumuladas.",target:"conversaciones"};
+ }
+ if(/cuant|total/.test(q)&&/contactad/.test(q)&&/candidat|postul/.test(q)){
+  const p=andyRegistrationPeriod("cuantos candidatos "+q.replace(/contactad[oa]s?/g,""));if(!p)return null;
+  const result=await db.from("cl360_candidates").select("id",{count:"exact",head:true}).eq("workspace_id",WS).gte("last_contact_at",p.from).lt("last_contact_at",p.until);
+  return {text:result.error||!Number.isInteger(result.count)?"No pude consultar los contactos.":result.count+" expedientes tienen su último contacto registrado "+p.label+". No equivale a primeros contactos.",target:"candidatos"};
+ }
+ if(/que (puedo|debo) hacer|como (mejor|aument|organiz)|recomienda|prioriz|estrategia|diagnostico/.test(q)){
+  const groups=buildOperationsGroups(messengerContacts,threads,candidates,followups,Date.now(),"mine",user?.id);
+  return {text:(!operationsLoaded||messengerUnavailable||conversationsLoadError?"La consulta es parcial. ":"")+"Te sugiero revisar primero las tareas vencidas y las solicitudes de llamada, después las derivaciones pendientes y los expedientes sin seguimiento. En tus casos y los no asignados:\n"+groups.filter(g=>g.items.length).map(g=>"• "+g.label+": "+g.items.length).join("\n")+"\nConfirma interés y consentimiento antes de crear expedientes.",target:"seguimientos"};
+ }
+ return null;
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -453,15 +484,15 @@ function mountPrivateAndy(){
  const launch=el("button","btn andy-private-launch","Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
  const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
  const head=el("div","andy-private-head"),h=el("div","","Andy · Asistente interno"),close=el("button","btn ghost","Cerrar");close.type="button";head.append(h,close);
- const note=el("p","small","Consulta privada de solo lectura. Los datos personales no se envían a Gemini.");
+ const note=el("p","small","Consulta privada de solo lectura · contexto durante esta sesión. No se envían preguntas ni datos personales a Gemini.");
  const select=el("select","field");select.setAttribute("aria-label","Seleccionar candidato o conversación");let selected=null;
  function refreshSelect(){select.replaceChildren();const o=el("option","","Selecciona un candidato o conversación");o.value="";select.append(o);for(const [kind,rows] of [["candidate",candidates],["messenger",messengerContacts.filter(x=>!x.candidate_id)]])for(const row of rows){const op=el("option","",(row.full_name||row.display_name||"Sin nombre")+" · "+(kind==="candidate"?"Expediente":"Messenger"));op.value=kind+":"+row.id;select.append(op);}select.value=selected?selected.kind+":"+selected.id:"";}
  select.onchange=()=>{const [kind,id]=select.value.split(":");selected=id?{kind,id}:null;};
  const log=el("div","andy-private-log");log.setAttribute("role","log");log.setAttribute("aria-live","polite");
  const form=el("form","andy-private-form"),input=el("input","field");input.placeholder="Pregunta a Andy…";input.maxLength=500;input.required=true;input.setAttribute("aria-label","Pregunta privada");const send=el("button","btn yellow","Enviar");send.type="submit";form.append(input,send);
  const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
- let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{a=await andyRegistrationAnswer(q)||privateAndyAnswer(q,selected);}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
- const shortcuts=el("div","andy-private-shortcuts");for(const q of ["¿Qué pendientes tengo?","¿Cuántos candidatos registramos esta semana?","¿Qué vacantes hay?","¿Cómo van las conversaciones?","Estado del candidato seleccionado"]){const b=el("button","btn ghost",q);b.type="button";b.onclick=()=>ask(q);shortcuts.append(b);}
+ let previousTopic=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const contextual=andyContextQuestion(q,previousTopic);a=await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
+ const shortcuts=el("div","andy-private-shortcuts");for(const q of ["¿Qué pendientes tengo?","¿Cuántos candidatos registramos esta semana?","¿Qué vacantes hay?","¿Cómo van las conversaciones?","¿Cómo va mi publicidad?","¿Qué debo priorizar?","Estado del candidato seleccionado"]){const b=el("button","btn ghost",q);b.type="button";b.onclick=()=>ask(q);shortcuts.append(b);}
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
  bubble("Andy","Hola, soy Andy. Puedo ayudarte a consultar un candidato, revisar conversaciones y saber qué pendientes tienes.");
