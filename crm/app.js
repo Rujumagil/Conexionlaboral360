@@ -426,7 +426,7 @@ function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
  const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls||"";if(text)x.textContent=text;return x;};
- const launch=el("button","btn andy-private-launch","✦ Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
+ const launch=el("button","btn andy-private-launch","Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
  const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
  const head=el("div","andy-private-head"),h=el("div","","Andy · Asistente interno"),close=el("button","btn ghost","Cerrar");close.type="button";head.append(h,close);
  const note=el("p","small","Consulta privada de solo lectura. Los datos personales no se envían a Gemini.");
