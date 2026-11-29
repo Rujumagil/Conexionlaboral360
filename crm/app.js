@@ -600,6 +600,39 @@ function andyAgendaStep(d,answer,people,selection,now=Date.now()){
  return {done:true,text:"No pude continuar la programación."};
 }
 
+
+function andyManageAgendaStep(d,answer,people,tasks,selection,actor,now=Date.now()){
+ const q=String(answer||"").trim(),norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim(),n=norm(q);
+ const date=v=>Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}).format(new Date(v)):"Fecha sin registrar";
+ if(/^(abortar|salir|descartar|cancelar borrador)$/.test(n))return {done:true,text:"Descarté el borrador. No modifiqué ninguna actividad."};
+ if(d.step==="candidate"){
+  const matches=people.filter(c=>norm(c.full_name)===n);
+  const c=n==="seleccionado"&&selection?.kind==="candidate"?people.find(c=>c.id===selection.id):matches.length===1?matches[0]:null;
+  if(!c)return {text:"Escribe el nombre completo o elige un expediente arriba y escribe «seleccionado»."};
+  d.name=c.full_name;d.candidate=c.id;
+  d.options=tasks.filter(t=>t.candidate_id===c.id&&t.status==="pending"&&(!t.assigned_user_id||t.assigned_user_id===actor)&&(!d.kind||followupKind(t.title)===d.kind)).sort((a,b)=>String(a.due_at).localeCompare(String(b.due_at))).slice(0,20).map(t=>({...t}));
+  if(!d.options.length)return {done:true,text:"No encontré actividades pendientes de ese tipo en tus tareas o las que están sin asignar, dentro de los registros cargados.",target:"seguimientos"};
+  d.step="task";return {text:"Encontré estas actividades de "+d.name+". ¿Cuál quieres "+({move:"reprogramar",done:"completar",cancel:"cancelar"})[d.action]+"?\n"+d.options.map((t,i)=>(i+1)+". "+t.title+" · "+date(t.due_at)).join("\n")+"\nEscribe el número de la actividad."};
+ }
+ if(d.step==="task"){
+  const i=/^\d+$/.test(n)?Number(n)-1:-1;
+  if(i<0||i>=d.options.length)return {text:"Elige el número de una actividad de la lista o escribe «descartar»."};
+  d.task=d.options[i];if(d.action==="move"){d.step="date";return {text:"¿Cuál será la nueva fecha y hora de "+d.task.title+"? Por ejemplo, «mañana a las 10 am»."};}
+  d.step="confirm";return {text:"Voy a "+(d.action==="done"?"marcar como completada":"cancelar")+" la actividad «"+d.task.title+"» de "+d.name+", programada para "+date(d.task.due_at)+". No cambiaré la etapa del candidato. Escribe «confirmo» o «descartar»."};
+ }
+ if(d.step==="date"){
+  const due=andyAgendaDate(q,now);if(!due)return {text:"Necesito una fecha futura y una hora clara, por ejemplo, «mañana a las 10 am» o AAAA-MM-DD HH:MM."};
+  if(Date.parse(due)===Date.parse(d.task.due_at))return {text:"Esa es la fecha actual. Indícame otra fecha o escribe «descartar»."};
+  d.due=due;d.step="confirm";return {text:"Voy a reprogramar «"+d.task.title+"» de "+d.name+", del "+date(d.task.due_at)+" al "+date(due)+", hora de Guadalajara. Escribe «confirmo» o «descartar»."};
+ }
+ if(d.step==="confirm"){
+  if(n!=="confirmo")return {text:"Escribe «confirmo» para guardar o «descartar» para dejar todo como estaba."};
+  if(d.action==="move"&&Date.parse(d.due)<=now)return {done:true,text:"La nueva hora ya pasó. No hice cambios."};
+  return {save:true};
+ }
+ return {done:true,text:"No pude continuar. No hice cambios."};
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -614,9 +647,27 @@ function mountPrivateAndy(){
  const log=el("div","andy-private-log");log.setAttribute("role","log");log.setAttribute("aria-live","polite");
  const form=el("form","andy-private-form"),input=el("input","field");input.placeholder="Pregunta a Andy…";input.maxLength=500;input.required=true;input.setAttribute("aria-label","Pregunta privada");const send=el("button","btn yellow","Enviar");send.type="submit";form.append(input,send);
  const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
- let previousTopic=null;let intake=null;let edit=null;let agenda=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const corrected=q.replace(/\bpendinetes?\b/gi,"pendientes").replace(/\bpendietnes?\b/gi,"pendientes").replace(/\bpendintes?\b/gi,"pendientes");const contextual=andyContextQuestion(corrected,previousTopic);const intent=contextual.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();const wantsRegistration=/\b(registrar|dar de alta|agregar|capturar|crear|inscribir)\b/.test(intent)&&/candidat|postulante|expediente/.test(intent)&&!/cuant|total/.test(intent);const wantsEdit=/\b(actualizar|modificar|cambiar|editar|agregar|anotar)\b/.test(intent)&&/candidat|expediente|etapa|estado|nota|observacion/.test(intent)&&!wantsRegistration;
+ let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const corrected=q.replace(/\bpendinetes?\b/gi,"pendientes").replace(/\bpendietnes?\b/gi,"pendientes").replace(/\bpendintes?\b/gi,"pendientes");const contextual=andyContextQuestion(corrected,previousTopic);const intent=contextual.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();const wantsRegistration=/\b(registrar|dar de alta|agregar|capturar|crear|inscribir)\b/.test(intent)&&/candidat|postulante|expediente/.test(intent)&&!/cuant|total/.test(intent);const wantsEdit=/\b(actualizar|modificar|cambiar|editar|agregar|anotar)\b/.test(intent)&&/candidat|expediente|etapa|estado|nota|observacion/.test(intent)&&!wantsRegistration;
  const wantsAgenda=/\b(agendar|agenda|programar|programa|organizar|crear|registrar)\b/.test(intent)&&/entrevista|seguimiento|llamada|tarea/.test(intent)&&!/cuant|total|que pendientes/.test(intent);
- if(agenda||(!edit&&!intake&&wantsAgenda)){
+ const wantsAgendaEdit=/\b(reprogramar|reprograma|posponer|mover|cancelar|cancela|completar|completa|finalizar|marcar como completad[oa])\b/.test(intent)&&/entrevista|seguimiento|llamada|tarea|cita|actividad/.test(intent)&&!/cuant|total/.test(intent);
+ if(agendaEdit||(!agenda&&!edit&&!intake&&wantsAgendaEdit)){
+  if(!agendaEdit){agendaEdit={step:"candidate",action:/cancel/.test(intent)?"cancel":/complet|finalizar/.test(intent)?"done":"move",kind:/entrevista/.test(intent)?"interview":/llamada/.test(intent)?"call":null};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
+  else{a=andyManageAgendaStep(agendaEdit,q,candidates,followups,selected,owner);if(a.done)agendaEdit=null;if(a.save){
+   const draft=agendaEdit,t=draft.task;agendaEdit=null;
+   if(!canLoad||user?.id!==owner||!pane.isConnected){a={text:"La sesión terminó. No hice cambios."};}
+   else{
+    const changes=draft.action==="move"?{due_at:draft.due}:{status:draft.action==="done"?"done":"cancelled"};
+    let query=db.from("cl360_followups").update(changes).eq("workspace_id",WS).eq("id",t.id).eq("candidate_id",draft.candidate).eq("status","pending").eq("title",t.title);
+    query=t.due_at?query.eq("due_at",t.due_at):query.is("due_at",null);
+    query=t.assigned_user_id?query.eq("assigned_user_id",owner):query.is("assigned_user_id",null);
+    if(t.updated_at)query=query.eq("updated_at",t.updated_at);
+    const result=await query.select("id,status,due_at");
+    const row=result.data?.[0],verified=!result.error&&result.data?.length===1&&row.id===t.id&&(draft.action==="move"?Date.parse(row.due_at)===Date.parse(draft.due):row.status===changes.status);
+    a={text:verified?"Listo. "+(draft.action==="move"?"Reprogramé":draft.action==="done"?"Marqué como completada":"Cancelé")+" la actividad de "+draft.name+". No cambié la etapa del candidato.":"No pude confirmar el cambio. Puede que la actividad haya cambiado o que no tengas permiso. Revisa la agenda antes de intentarlo otra vez.",target:"seguimientos"};
+    if(verified&&canLoad&&user?.id===owner&&pane.isConnected){try{await load();}catch{a.text+=" Actualiza el CRM para ver los datos recientes.";}}
+   }
+  }}
+ }else if(agenda||(!edit&&!intake&&wantsAgenda)){
   if(!agenda){agenda={step:"candidate",kind:/entrevista/.test(intent)?"interview":"other"};a={text:"¡Claro! ¿Para qué candidato? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado»."};}
   else{a=andyAgendaStep(agenda,q,candidates,selected);if(a.done)agenda=null;if(a.save){
    const draft=agenda;
