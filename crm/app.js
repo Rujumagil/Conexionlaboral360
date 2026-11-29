@@ -689,7 +689,7 @@ function mountPrivateAndy(){
  const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls||"";if(text)x.textContent=text;return x;};
  const launch=el("button","btn andy-private-launch","Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
  const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
- const head=el("div","andy-private-head"),h=el("div","","Andy · Asistente interno"),close=el("button","btn ghost","Cerrar");close.type="button";head.append(h,close);
+ const head=el("div","andy-private-head"),h=el("div","andy-identity"),close=el("button","btn ghost","Cerrar");close.type="button";const identity=el("div","andy-identity-copy"),state=el("span","andy-state","Disponible");state.setAttribute("role","status");identity.append(el("span","","Andy · Compás Fly"),state);h.append(identity);head.append(h,close);pane.dataset.voiceState="ready";
  const note=el("p","small","Operaciones privadas con confirmación. La IA opcional recibe únicamente consultas generales predefinidas e indicadores agregados.");
  const aiToggle=el("input","");aiToggle.type="checkbox";aiToggle.disabled=!["owner","admin","manager"].includes(staffRole);
  const aiLabel=el("label","small");aiLabel.style.cssText="display:flex;gap:7px;align-items:center";aiLabel.append(aiToggle,document.createTextNode("Orientación con IA generativa"));
@@ -710,25 +710,26 @@ function mountPrivateAndy(){
  const autoLabel=el("label","small");autoLabel.style.cssText="display:flex;align-items:center;gap:6px";autoLabel.append(auto,document.createTextNode("Leer respuestas en voz alta"));
  const voiceControls=el("div","");voiceControls.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap";voiceControls.append(voice,autoLabel);
  form.insertBefore(mic,send);
- let recognition=null,lastSpeech="",speaking=false;
+ let recognition=null,lastSpeech="",speaking=false,listening=false,utterance=null;
  const validVoice=()=>canLoad&&user?.id===owner&&pane.isConnected&&!pane.classList.contains("hide");
- const setListening=active=>{mic.setAttribute("aria-pressed",String(active));mic.textContent=active?"■":"🎙";mic.title=active?"Detener dictado":"Dictar mensaje";mic.setAttribute("aria-label",mic.title);};
- function stopVoice(){if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(synth&&speaking){synth.cancel();speaking=false;}voice.textContent="🔊";voice.setAttribute("aria-label","Leer última respuesta");voice.title="Leer última respuesta";voiceStatus.textContent="";}
+ const syncState=()=>{const next=listening?"listening":speaking?"speaking":asking?"thinking":"ready";pane.dataset.voiceState=next;state.textContent=({ready:"Disponible",listening:"Escuchando",thinking:"Procesando",speaking:"Hablando"})[next];};
+ const setListening=active=>{listening=active;syncState();mic.setAttribute("aria-pressed",String(active));mic.textContent=active?"■":"🎙";mic.title=active?"Detener dictado":"Dictar mensaje";mic.setAttribute("aria-label",mic.title);};
+ function stopVoice(){if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(synth&&utterance){utterance=null;speaking=false;synth.cancel();}syncState();voice.textContent="🔊";voice.setAttribute("aria-label","Leer última respuesta");voice.title="Leer última respuesta";voiceStatus.textContent="";}
  function playVoice(value){
   if(!validVoice()||!synth||!window.SpeechSynthesisUtterance||!value)return;
   if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}
-  if(speaking)synth.cancel();
+  if(utterance){utterance=null;speaking=false;synth.cancel();}
   const u=new SpeechSynthesisUtterance(andySpeechText(value).replace(/\*\*/g,""));u.lang="es-MX";u.rate=.96;u.pitch=1.05;
   const voices=synth.getVoices(),spanish=voices.filter(v=>/^es(?:-|_)/i.test(v.lang));
   const chosen=spanish.find(v=>/^es[-_]MX$/i.test(v.lang)&&/paulina|sabina|mujer|female|dalia/i.test(v.name))||spanish.find(v=>/^es[-_]MX$/i.test(v.lang))||spanish.find(v=>/paulina|sabina|monica|helena|female/i.test(v.name))||spanish[0];
   if(chosen){u.voice=chosen;u.lang=chosen.lang;}
-  speaking=true;voice.textContent="■";voice.title="Detener lectura";voice.setAttribute("aria-label",voice.title);voiceStatus.textContent="Andy está hablando…";
-  const finish=()=>{if(!speaking)return;speaking=false;voice.textContent="🔊";voice.title="Leer última respuesta";voice.setAttribute("aria-label",voice.title);voiceStatus.textContent="";};
+  utterance=u;voice.textContent="■";voice.title="Detener lectura";voice.setAttribute("aria-label",voice.title);voiceStatus.textContent="Preparando voz…";u.onstart=()=>{if(utterance!==u)return;speaking=true;syncState();voiceStatus.textContent="Andy está hablando…";};
+  const finish=()=>{if(utterance!==u)return;utterance=null;speaking=false;syncState();voice.textContent="🔊";voice.title="Leer última respuesta";voice.setAttribute("aria-label",voice.title);voiceStatus.textContent="";};
   u.onend=finish;u.onerror=()=>{finish();if(validVoice())voiceStatus.textContent="No se pudo reproducir la voz. Puedes seguir leyendo el chat.";};
-  synth.speak(u);
+  try{synth.speak(u);}catch{finish();voiceStatus.textContent="No se pudo iniciar la voz."; }
  }
- voice.onclick=()=>{if(speaking){stopVoice();return;}if(!lastSpeech){voiceStatus.textContent="Todavía no hay una respuesta para leer.";return;}playVoice(lastSpeech);};
- auto.onchange=()=>{if(!auto.checked&&speaking)stopVoice();};
+ voice.onclick=()=>{if(utterance){stopVoice();return;}if(!lastSpeech){voiceStatus.textContent="Todavía no hay una respuesta para leer.";return;}playVoice(lastSpeech);};
+ auto.onchange=()=>{if(!auto.checked&&utterance)stopVoice();};
  mic.onclick=()=>{
   if(!validVoice()||!SpeechRecognition)return;
   if(recognition){const current=recognition;try{current.stop();}catch{stopVoice();}return;}
@@ -745,7 +746,7 @@ function mountPrivateAndy(){
  const voiceObserver=new MutationObserver(()=>{if(!pane.isConnected){stopVoice();voiceObserver.disconnect();}else if(pane.classList.contains("hide"))stopVoice();});
  voiceObserver.observe(pane,{attributes:true,attributeFilter:["class"]});voiceObserver.observe(root,{childList:true});
 const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
- let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
+ let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
  if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
  else if(agendaEdit||(!agenda&&!edit&&!intake&&wantsAgendaEdit)){
   if(!agendaEdit){agendaEdit={step:"candidate",action:understood.agendaAction,kind:understood.kind};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
@@ -814,7 +815,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   try{a=await andyGeneralAI(topic,()=>canLoad&&user?.id===owner&&pane.isConnected&&aiToggle.checked);}catch{a=null;}
   if(a){lastGeneralTopic=topic;}else{a=await andyOperationalAnswer(contextual)||privateAndyAnswer(contextual,selected);a.text="La IA generativa no está disponible ahora. "+a.text;}
  }else a=andySmallTalk(q)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);
- }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;if(auto.checked&&validVoice())playVoice(lastSpeech);if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
+ }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;if(auto.checked&&validVoice())playVoice(lastSpeech);if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
 
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;stopVoice();input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
