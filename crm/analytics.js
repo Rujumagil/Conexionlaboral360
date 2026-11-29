@@ -74,11 +74,11 @@ function node(tag,cls,text){
 function empty(container,message){container.replaceChildren(node("p","analytics-empty",message));}
 function evidence(title,items,type,sourceNote){
  lastDetail={title,items,type,sourceNote};
- const box=byId("analytics-evidence");if(!box)return;
+ const box=byId("analytics-evidence");if(!box)return; const pane=box.closest(".analytics-evidence");if(pane){pane.classList.add("v3-evidence-open");pane.scrollIntoView({block:"nearest",behavior:"smooth"});}
  box.replaceChildren();
  const top=node("div","analytics-evidence-title");
  top.append(node("h3","",title),node("small","",items.length+" registros en los datos cargados"));
- box.append(top,node("p","analytics-caption",sourceNote));
+ const close=node("button","btn ghost","Cerrar detalle");close.type="button";close.onclick=()=>{pane?.classList.remove("v3-evidence-open");lastDetail=null;};top.append(close);box.append(top,node("p","analytics-caption",sourceNote));
  if(!items.length){box.append(node("p","analytics-empty","No hay registros que coincidan."));return;}
  const grid=node("div","analytics-evidence-grid");
  for(const item of items.slice(0,16)){
@@ -125,6 +125,58 @@ function horizontal(target,rows,maxValue,type,note){
   target.append(bar);
  }
 }
+
+function messengerSummary(rows,people,tasks){
+ const chats=unique(rows), linked=chats.filter(x=>x.candidate_id), ids=new Set(linked.map(x=>x.candidate_id));
+ const candidates=unique(people).filter(c=>ids.has(c.id));
+ const waiting=chats.filter(x=>!["closed","archived"].includes(x.status)&&!x.assigned_user_id);
+ const assigned=chats.filter(x=>!["closed","archived"].includes(x.status)&&x.assigned_user_id);
+ const closed=chats.filter(x=>["closed","archived"].includes(x.status));
+ const answered=chats.filter(x=>Number(x.andy?.sent_count)>0);
+ const handoffs=chats.filter(x=>!["closed","archived"].includes(x.status)&&!x.intake?.declined&&(x.andy?.human_requested||x.andy?.handoff_sent));
+ const calls=chats.filter(x=>!["closed","archived"].includes(x.status)&&!x.intake?.declined&&x.intake?.call_requested);
+ const interviewIds=new Set((tasks||[]).filter(t=>t.status==="pending"&&/\bentrevistas?\b/i.test(t.title||"")).map(t=>t.candidate_id));
+ return {chats,linked,candidates,waiting,assigned,closed,answered,handoffs,calls,interviews:candidates.filter(c=>interviewIds.has(c.id)),hired:candidates.filter(c=>c.stage==="hired"),missing:ids.size-candidates.length,replies:chats.reduce((n,x)=>n+Math.max(0,Number(x.andy?.sent_count)||0),0)};
+}
+function panelV3(layout,id,title,caption){
+ let p=byId(id);if(p)return p;
+ p=node("section","analytics-panel v3-panel");p.id=id;
+ p.append(node("h3","",title),node("p","analytics-caption",caption));
+ const body=node("div","v3-body");body.id=id+"-body";p.append(body);layout.append(p);return p;
+}
+function v3Render(data,props,ready,label){
+ const layout=document.querySelector("#analytics-console .analytics-layout");if(!layout)return;
+ const m=messengerSummary(data.activeChats,data.registered,props.tasks);
+ const conversion=panelV3(layout,"v3-conversion","Vinculación de Messenger","Conversaciones con actividad en el periodo; resultados actuales de expedientes vinculados.").querySelector(".v3-body");
+ const andy=panelV3(layout,"v3-andy","Andy · inteligencia de reclutamiento","Actividad acumulada registrada en las conversaciones del periodo, no respuestas enviadas durante el periodo.").querySelector(".v3-body");
+ const activity=panelV3(layout,"v3-messenger","Estado de conversaciones Messenger","Último mensaje en el periodo seleccionado; estado actual de cada conversación.").querySelector(".v3-body");
+ for(const box of [conversion,andy,activity])box.replaceChildren();
+ if(!ready){for(const box of [conversion,andy,activity])empty(box,"Messenger no disponible o consultando.");return;}
+ const rate=node("div","v3-rate");rate.append(node("strong","",m.chats.length?new Intl.NumberFormat("es-MX",{style:"percent",maximumFractionDigits:1}).format(m.linked.length/m.chats.length):"—"),node("span","","Conversaciones vinculadas a expediente"));conversion.append(rate);
+ const rows=node("div","v3-conversion-rows");conversion.append(rows);
+ horizontal(rows,[{label:"Conversaciones",count:m.chats.length,items:m.chats},{label:"Con expediente vinculado",count:m.linked.length,items:m.linked}],m.chats.length,"messenger","Fuente: conversaciones Messenger con actividad en el periodo. No son personas únicas.");
+ const outcomes=node("div","v3-outcomes");conversion.append(outcomes);
+ for(const [label,items] of [["Expedientes únicos cargados",m.candidates],["Entrevistas pendientes",m.interviews],["En etapa Contratado",m.hired]]){
+ const b=node("button","v3-outcome");b.type="button";b.append(node("span","",label),node("strong","",m.missing?"—":items.length));b.disabled=!!m.missing;b.onclick=()=>evidence(label,items,"candidate","Estado actual de expedientes vinculados únicos; no prueba una secuencia histórica.");outcomes.append(b);}
+ if(m.missing)conversion.append(node("p","analytics-caption","Faltan "+m.missing+" expedientes vinculados en la consulta."));
+ const ag=node("div","v3-andy-grid");andy.append(ag);
+ for(const [name,value,items] of [["Con respuesta de Andy",m.answered.length,m.answered],["Respuestas registradas",m.replies,m.answered],["Derivaciones por revisar",m.handoffs.length,m.handoffs],["Solicitudes de llamada",m.calls.length,m.calls]]){
+ const b=node("button","v3-andy-stat");b.type="button";b.append(node("strong","",value),node("span","",name));b.onclick=()=>evidence(name,items,"messenger","Evidencia acumulada de conversaciones con actividad en el periodo; las respuestas son mensajes, no personas.");ag.append(b);}
+ andy.append(node("p","analytics-caption","Tiempo promedio de respuesta: no disponible sin eventos fechados suficientes."));
+ const donut=node("div","v3-donut");const total=m.chats.length;
+ const a=total?100*m.assigned.length/total:0,w=total?100*m.waiting.length/total:0;
+ donut.style.background=total?"conic-gradient(#a66c16 0 "+a+"%,#087e84 "+a+"% "+(a+w)+"%,#64748b "+(a+w)+"% 100%)":"#e3ebf2";
+ const center=node("div","v3-donut-center");center.append(node("strong","",total),node("span","","Conversaciones"));donut.append(center);
+ const legend=node("div","v3-legend");for(const [name,items,color] of [["Asignadas",m.assigned,"#a66c16"],["Sin asignar",m.waiting,"#087e84"],["Cerradas",m.closed,"#64748b"]]){const b=node("button","v3-legend-row");b.type="button";const dot=node("i","");dot.style.background=color;b.append(dot,node("span","",name),node("strong","",items.length));b.onclick=()=>evidence(name,items,"messenger","Estado actual de las conversaciones del periodo.");legend.append(b);}
+ const wrap=node("div","v3-donut-wrap");wrap.append(donut,legend);activity.append(wrap);
+ const v=byId("analytics-vacancies");if(v){
+  v.replaceChildren();const table=node("table","v3-vacancy-table"),head=node("thead",""),tr=node("tr","");
+  for(const h of ["Vacante","Altas","Contratados"])tr.append(node("th","",h));head.append(tr);table.append(head);const body=node("tbody","");
+  for(const j of data.vacancies){const items=data.cohort.filter(c=>(c.job_slug||"")===j.slug),row=node("tr",""),td=node("td",""),b=node("button","v3-vacancy-name",j.name);b.type="button";b.onclick=()=>evidence(j.name,items,"candidate","Postulaciones de la vacante en el periodo.");td.append(b,node("small","",j.active?"Activa":"No activa / sin catálogo"));row.append(td,node("td","",items.length),node("td","",items.filter(c=>c.stage==="hired").length));body.append(row);}
+  table.append(body);v.append(table);
+ }
+}
+
 function render(props){
  current=props;
  const section=byId("analytics-console");if(!section)return;
@@ -157,7 +209,7 @@ function render(props){
  const trend=byId("analytics-trend");
  if(trend){
   trend.replaceChildren();
-  if(!data.trend.length){empty(trend,"Todavía no hay fechas de alta registradas para graficar.");}
+  if(!data.trend.length||!data.trend.some(x=>x.count)){empty(trend,"Sin postulaciones registradas en este periodo.");}
   else{
    const mx=Math.max(1,...data.trend.map(x=>x.count));
    for(const x of data.trend){
@@ -174,13 +226,14 @@ function render(props){
  if(sources)horizontal(sources,data.sources.map(([label,count])=>({label,count,items:data.cohort.filter(c=>labelSource(c)===label)})),data.cohort.length,"candidate","Fuente: screening_data.source_channel y cl360_candidates.source. No atribuye resultados ni inversión a una campaña publicitaria.");
  const vacancies=byId("analytics-vacancies");
  if(vacancies)horizontal(vacancies,data.vacancies.map(j=>({label:j.name+(j.active?" · activa":""),count:j.count,items:data.cohort.filter(c=>(c.job_slug||"")===j.slug)})),Math.max(1,...data.vacancies.map(x=>x.count)),"candidate","Postulaciones agrupadas por cl360_candidates.job_slug. Las vacantes sin coincidencia en el catálogo se muestran por separado.");
+ v3Render(data,props,ready,label);
  const meta=byId("analytics-quality");
  if(meta)meta.textContent="Vista global actual: "+data.jobsActive+" vacantes activas · "+data.overdue.length+" seguimientos vencidos · "+(ready?data.chats.length+" conversaciones Messenger cargadas y "+data.linked+" con expediente vinculado":"Messenger pendiente o no disponible")+" · "+data.withAttribution+" postulaciones de la cohorte con atribución registrada. No se suman conversaciones y postulaciones para evitar duplicados.";
  // Al actualizar o cambiar el periodo se borra la selección anterior:
  // nunca mostrar evidencia de una cohorte distinta a la que expresa el indicador.
  lastDetail=null;
  const evidenceBox=byId("analytics-evidence");
- if(evidenceBox)empty(evidenceBox,"Selecciona un indicador, etapa, origen o vacante para revisar los registros que lo respaldan.");
+ if(evidenceBox){evidenceBox.closest(".analytics-evidence")?.classList.remove("v3-evidence-open");empty(evidenceBox,"Selecciona un indicador, etapa, origen o vacante para revisar los registros que lo respaldan.");}
 }
-window.CL360Analytics={render,snapshot};
+window.CL360Analytics={render,snapshot,messengerSummary};
 })();
