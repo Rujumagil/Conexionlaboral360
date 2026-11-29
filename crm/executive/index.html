@@ -48,12 +48,31 @@
  </div>
  <div class="app-content">
   <section class="app-view" data-view="inicio" id="view-inicio">
-   <div class="welcome-banner"><div><span class="banner-overline">PANEL DE RECLUTAMIENTO</span><h2>Tu jornada, organizada.</h2><p>Revisa los candidatos que necesitan atención, los mensajes pendientes y los próximos contactos.</p></div><div class="crm-quick-actions"><button class="btn yellow" data-go="conversaciones">◉ Abrir mensajes</button><button class="btn ghost" data-go="candidatos">Ver candidatos</button></div></div>
-   <div class="metrics" aria-label="Indicadores de reclutamiento">
+   <div class="welcome-banner"><div><span class="banner-overline">PANEL DE RECLUTAMIENTO</span><h2>Las cifras de tu reclutamiento.</h2><p>Visualiza postulaciones, conversaciones, etapas y pendientes con datos verificables.</p></div><div class="crm-quick-actions"><button class="btn yellow" data-go="conversaciones">◉ Abrir mensajes</button><button class="btn ghost" data-go="candidatos">Ver candidatos</button></div></div>
+      <section id="analytics-console" class="analytics-console" aria-label="Centro de estadísticas de reclutamiento">
+    <div class="analytics-topline">
+     <div><span class="tag">INTELIGENCIA DE RECLUTAMIENTO</span><h2>Resultados, tendencias y trazabilidad</h2><p class="analytics-caption">Indicadores calculados a partir de expedientes y conversaciones reales; cada cifra permite consultar sus registros.</p></div>
+     <label class="analytics-period-label" for="analytics-period">Periodo de análisis
+      <select id="analytics-period" class="field"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option><option value="all">Todo el histórico disponible</option></select>
+     </label>
+    </div>
+    <p id="analytics-status" class="analytics-data-status" role="status">Cargando indicadores desde Supabase…</p>
+    <div id="analytics-period-kpis" class="analytics-period-kpis" aria-label="Indicadores del periodo"></div>
+    <div class="analytics-layout">
+     <section class="analytics-panel analytics-tall" aria-label="Histórico de postulaciones"><h3>Postulaciones registradas</h3><p class="analytics-caption">Altas por fecha de registro en el CRM, no mensajes recibidos.</p><div id="analytics-trend" class="analytics-trend" aria-label="Gráfica temporal de postulaciones"></div></section>
+     <section class="analytics-panel" aria-label="Distribución por etapas"><h3>Distribución actual por etapa</h3><p class="analytics-caption">Situación de los expedientes creados en el periodo; no es un embudo histórico.</p><div id="analytics-stages" class="analytics-bars"></div></section>
+     <section class="analytics-panel" aria-label="Origen de postulantes"><h3>Origen de los expedientes</h3><p class="analytics-caption">Solo canales identificados en el registro; sin atribuir conversiones publicitarias no demostradas.</p><div id="analytics-sources" class="analytics-bars"></div></section>
+     <section class="analytics-panel" aria-label="Postulaciones por vacante"><h3>Resultados por vacante</h3><p class="analytics-caption">Número de postulaciones del periodo para cada vacante.</p><div id="analytics-vacancies" class="analytics-bars"></div></section>
+    </div>
+    <p class="analytics-data-status" id="analytics-quality" aria-live="polite"></p>
+    <section class="analytics-panel analytics-evidence" aria-label="Registros que sustentan las cifras"><div class="analytics-evidence-head"><div><span class="tag">DETALLE VERIFICABLE</span><h3>¿De dónde salen estos números?</h3><p class="analytics-caption">Haz clic en un indicador, etapa, origen o vacante para abrir su desglose y consultar los expedientes.</p></div></div><div id="analytics-evidence" aria-live="polite"><p class="analytics-empty">Selecciona un indicador para conocer su origen.</p></div></section>
+   </section>
+   <div class="analytics-snapshot-head"><h2>Estado actual del reclutamiento</h2><p>Estos indicadores muestran el estado general de los registros cargados, independientemente del periodo seleccionado arriba.</p></div>
+<div class="metrics" aria-label="Indicadores de reclutamiento">
     <div class="metric"><span class="metric-icon">♙</span><strong id="m-total">—</strong><span>Postulantes</span></div>
     <div class="metric"><span class="metric-icon">✧</span><strong id="m-new">—</strong><span>Sin contactar</span></div>
     <div class="metric"><span class="metric-icon">↗</span><strong id="m-active">—</strong><span>En proceso</span></div>
-    <div class="metric"><span class="metric-icon">✓</span><strong id="m-qualified">—</strong><span>Preentrevistas registradas</span></div>
+    <div class="metric"><span class="metric-icon">✓</span><strong id="m-qualified">—</strong><span>Expedientes con datos de preentrevista</span></div>
     <div class="metric"><span class="metric-icon">▣</span><strong id="m-overdue">—</strong><span>Seguimientos vencidos</span></div>
    </div>
 
@@ -154,6 +173,6 @@
 </main>
 <!-- Shared application layout: views use separate GitHub Pages URLs. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=adfdb8fa" defer></script>
+<script src="analytics.js" defer></script><script src="app.js?v=adfdb8fa" defer></script>
 </body>
 </html>

@@ -222,3 +222,57 @@ body{background:#edf2f8}
 .recruitment-conversion h3{font-size:1rem;margin:18px 0 10px}.conversion-rates{margin:15px 0}.conversion-rates .fly-mini-metric{min-width:0;overflow-wrap:anywhere}.conversion-section{padding:4px 0 10px}.conversion-row{margin:9px 0}.conversion-row-head{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;margin-bottom:4px}.conversion-row progress{display:block;width:100%;height:9px;accent-color:#1975a7}.conversion-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 
 .campaign-economics{margin:16px 0;padding:14px;border:1px solid #dce6f1;border-radius:12px}.campaign-economics h3{margin:0 0 6px}.campaign-cost-scroll{overflow-x:auto;margin:12px 0}.campaign-cost-table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:340px}.campaign-cost-table th,.campaign-cost-table td{padding:9px 6px;text-align:left;border-bottom:1px solid #e0e8f0}.campaign-cost-table tbody th{font-weight:500}.campaign-cost-table td:last-child{font-weight:700;white-space:nowrap}.campaign-cost-table thead th{color:#536982}
+
+
+/* CL360 · Centro de inteligencia de reclutamiento, métricas verificables */
+#view-inicio .analytics-console{display:grid;gap:15px;margin-top:18px}
+.analytics-topline{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;padding:4px 0}
+.analytics-topline h2{font-size:clamp(1.28rem,2.1vw,1.75rem);letter-spacing:-.025em;margin:6px 0}
+.analytics-caption{color:#647b92;font-size:.82rem;line-height:1.5;margin:5px 0}
+.analytics-period-label{display:grid;gap:7px;font-weight:750;color:#25455f;font-size:.82rem;min-width:200px}
+.analytics-period-label .field{background:#fff}
+.analytics-data-status{margin:0;font-size:.77rem;line-height:1.6;color:#526980;border-left:3px solid #2792bd;padding:8px 13px;background:#eaf3fb;border-radius:6px;overflow-wrap:anywhere}
+.analytics-period-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.analytics-kpi{display:flex;flex-direction:column;min-width:0;min-height:132px;text-align:left;gap:8px;padding:18px;background:#fff;border:1px solid #dae5ef;border-top:4px solid #1378b5;border-radius:15px;box-shadow:0 5px 18px #092b4a09;color:#102e49;transition:transform .15s,border-color .15s}
+.analytics-kpi:nth-child(2){border-top-color:#17a47d}
+.analytics-kpi:nth-child(3){border-top-color:#f5bc2f}
+.analytics-kpi:nth-child(4){border-top-color:#445caa}
+.analytics-kpi:hover,.analytics-hbar:hover,.analytics-person:hover{border-color:#4199c0;transform:translateY(-2px)}
+.analytics-kpi:focus-visible,.analytics-hbar:focus-visible,.analytics-person:focus-visible{outline:3px solid #e9b900;outline-offset:3px}
+.analytics-kpi-title{font-size:.79rem;font-weight:760;color:#536e85}
+.analytics-kpi-value{font-size:clamp(1.8rem,2.9vw,2.4rem);line-height:1;letter-spacing:-.04em}
+.analytics-kpi-detail{font-size:.74rem;line-height:1.35;color:#648099}
+.analytics-layout{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:14px}
+.analytics-panel{border-radius:16px;border:1px solid #d9e5ef;background:#fff;padding:20px;min-width:0;box-shadow:0 5px 18px #132c4408}
+.analytics-panel h3{font-size:1.02rem;margin:0 0 6px;color:#0c2944}
+.analytics-trend{display:flex;gap:8px;align-items:flex-end;overflow-x:auto;padding:18px 4px 2px;min-height:245px;scrollbar-width:thin}
+.analytics-trend-column{flex:1 0 40px;min-width:40px;max-width:135px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:220px;font-variant-numeric:tabular-nums}
+.analytics-trend-column strong{font-size:.73rem;color:#234760}
+.analytics-trend-bar{width:75%;background:linear-gradient(0deg,#1173b1,#40add9);border-radius:7px 7px 2px 2px;min-height:4px;transition:opacity .15s}
+.analytics-trend-column:hover .analytics-trend-bar{opacity:.7}
+.analytics-trend-column span{font-size:.62rem;line-height:1.1;color:#718399;text-align:center;min-height:29px;overflow-wrap:anywhere}
+.analytics-bars{display:grid;gap:5px;margin-top:13px;max-height:310px;overflow:auto}
+.analytics-hbar{display:grid;gap:7px;padding:8px 7px;border:1px solid transparent;border-radius:9px;background:#fff;text-align:left;color:#15334b;min-width:0}
+.analytics-hbar:nth-child(even){background:#f7fafc}
+.analytics-hbar-head{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:.76rem}
+.analytics-hbar-head>span{min-width:0;overflow-wrap:anywhere}
+.analytics-hbar-head strong{font-size:.79rem;font-variant-numeric:tabular-nums}
+.analytics-track{display:block;width:100%;height:8px;background:#e9f0f6;border-radius:9px;overflow:hidden}
+.analytics-fill{display:block;height:100%;min-width:0;background:#197ab5;border-radius:9px}
+.analytics-empty{margin:10px 0;padding:21px 12px;text-align:center;color:#74879b;font-size:.84rem;background:#f6f9fc;border-radius:10px}
+.analytics-evidence{margin-top:0}
+.analytics-evidence-head{border-bottom:1px solid #e8eef4;padding-bottom:11px;margin-bottom:12px}
+.analytics-evidence-title{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.analytics-evidence-title h3{margin:5px 0}
+.analytics-evidence-title small{font-size:.75rem;color:#6b8197}
+.analytics-evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:13px}
+.analytics-person{display:grid;gap:6px;border:1px solid #dce7ef;border-radius:10px;padding:13px;min-width:0;background:#f9fcfe;text-align:left;color:#103452}
+.analytics-person strong{font-size:.86rem;overflow-wrap:anywhere}
+.analytics-person span{font-size:.74rem;color:#65829b;overflow-wrap:anywhere}
+.analytics-snapshot-head{margin:23px 0 0}
+.analytics-snapshot-head h2{font-size:1.08rem;margin:0 0 4px}
+.analytics-snapshot-head p{font-size:.8rem;color:#718296;margin:0}
+#view-inicio .analytics-snapshot-head+.metrics{margin-top:12px}
+@media(max-width:1180px){.analytics-period-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:880px){.analytics-layout{grid-template-columns:1fr}.analytics-topline{align-items:stretch}.analytics-period-label{width:100%}}
+@media(max-width:520px){.analytics-period-kpis{gap:8px}.analytics-kpi{padding:12px;min-height:135px}.analytics-kpi-value{font-size:1.75rem}.analytics-panel{padding:14px}.analytics-evidence-grid{grid-template-columns:1fr}.analytics-trend-column{flex-basis:34px;min-width:34px}.analytics-trend-column span{font-size:.58rem}}
