@@ -1144,16 +1144,16 @@ function renderOperationsCenter(){
   panel.append(controls);
   if(messengerUnavailable||conversationsLoadError){const warning=document.createElement("p");warning.className="small";warning.textContent="Consulta parcial: no se pudo leer uno de los canales. Actualiza el CRM; los recuentos pueden estar incompletos.";panel.append(warning);}
   const summary=document.createElement("div");summary.className="operations-metrics";
-  for(const g of groups){const b=document.createElement("button");b.type="button";b.className="fly-mini-metric operations-metric";b.setAttribute("aria-pressed",String(!compact&&operationsFilter===g.key));const n=document.createElement("strong");n.textContent=String(g.items.length);const l=document.createElement("span");l.textContent=g.label;b.append(n,l);b.onclick=()=>{operationsFilter=g.key;if(compact)navigate("seguimientos");renderOperationsCenter();};summary.append(b);}
+  for(const g of groups){const b=document.createElement("button");b.type="button";b.className="fly-mini-metric operations-metric";b.dataset.queue=g.key;b.dataset.empty=String(g.items.length===0);b.setAttribute("aria-pressed",String(!compact&&operationsFilter===g.key));const n=document.createElement("strong");n.textContent=String(g.items.length);const l=document.createElement("span");l.textContent=g.label;b.append(n,l);b.onclick=()=>{operationsFilter=g.key;if(compact)navigate("seguimientos");renderOperationsCenter();};summary.append(b);}
   panel.append(summary);
   if(compact||operationsFilter==="all"){
    const priorities=document.createElement("section");priorities.className="operations-priorities";
    const title=document.createElement("h3");title.textContent="Atender primero · hasta 6 pendientes";priorities.append(title);
    const items=operationsPriority(groups);
    if(!items.length){const p=document.createElement("p");p.className="small";p.textContent=messengerUnavailable||conversationsLoadError?"Consulta incompleta; actualiza antes de dar por terminados los pendientes.":"Sin pendientes prioritarios en los registros cargados.";priorities.append(p);}
-   for(const item of items)priorities.append(flyActionRow(item.row.label,item.label+" · "+item.row.description+" · "+fmt(item.row.when),()=>{
+   for(const item of items){const row=flyActionRow(item.row.label,item.label+" · "+item.row.description+" · "+fmt(item.row.when),()=>{
     operationsFilter=item.key;if(compact)navigate("seguimientos");renderOperationsCenter();
-   },"Ver pendientes"));
+   },"Ver pendientes");row.dataset.queue=item.key;priorities.append(row);}
    panel.append(priorities);
   }
   if(compact)continue;
