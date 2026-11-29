@@ -72,7 +72,7 @@ function candidateIntakeSummary(candidate){
 const stageNames={new:"Sin contactar",contacted:"Contactado",screening:"Filtrado",interview:"Entrevista",qualified:"Calificado",hired:"Contratado",rejected:"No seleccionado",archived:"Archivado"};
 let user=null, staffRole=null, candidates=[], followups=[], jobs=[], selected=null, canLoad=false;
 const working=(msg)=>{if($("detail"))$("detail").innerHTML='<p class="loading">'+safe(msg)+'</p>'};
-function authScreen(show){if(show){window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
+function authScreen(show){if(show){$("andy-private-launch")?.remove();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
 function err(error){alert(error?.message||"No se pudo completar la operación. Reintenta.");}
 async function checkFlyAvailability(){
  try{
@@ -399,6 +399,51 @@ function mountExecutiveReports(){
  };
  return panel;
 }
+
+function privateAndyAnswer(question,selected){
+ const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ const q=norm(question), now=Date.now(), groups=buildOperationsGroups(messengerContacts,threads,candidates,followups,now,"mine",user?.id);
+ const matches=[...candidates.map(c=>({kind:"candidate",id:c.id,name:c.full_name})),...messengerContacts.filter(x=>!x.candidate_id).map(x=>({kind:"messenger",id:x.id,name:x.display_name}))].filter(x=>norm(x.name).length>=3&&q.includes(norm(x.name)));
+ const found=matches.length===1?matches[0]:matches.length===0&&/su |sus |este |esta |candidato seleccionado|expediente|experiencia|telefono|vacante|seguimiento|estado|que dijo/.test(q)&&!/mis |cuantos|cuantas|todos|general|pendientes tengo/.test(q)?selected:null;
+ if(matches.length>1)return {text:"Encontré varios registros con ese nombre. Selecciona el expediente o conversación en el selector.",links:matches};
+ if(found){
+  const c=candidates.find(x=>found.kind==="candidate"&&x.id===found.id),m=messengerContacts.find(x=>found.kind==="messenger"&&x.id===found.id);
+  if(c){const tasks=followups.filter(f=>f.candidate_id===c.id&&f.status==="pending");return {text:c.full_name+"\nVacante: "+title(c.job_slug)+"\nEtapa: "+(stageNames[c.stage]||c.stage||"Sin registrar")+"\nExperiencia declarada: "+(c.experience||"Sin registrar")+"\nTeléfono registrado: "+(c.phone||"Sin registrar")+"\nÚltimo contacto: "+(c.last_contact_at?fmt(c.last_contact_at):"Sin registrar")+"\nSeguimientos pendientes: "+tasks.length+(tasks.length?"\n"+tasks.slice(0,8).map(f=>f.title+" · "+fmt(f.due_at)).join("\n"):""),links:[found],selected:found};}
+  if(m)return {text:(m.display_name||"Contacto de Facebook")+"\nContacto preliminar de Messenger; no tiene expediente vinculado.\nEstado: "+conversationLabel(messengerState(m))+"\nÚltima actividad: "+fmt(m.last_message_at)+"\nÚltimo mensaje registrado: "+(m.last_message_preview||"No disponible")+"\nDatos declarados por revisar: "+(m.intake?.available_count??"No disponible")+"\nSolicitud de llamada: "+(m.intake?.call_requested?"Detectada; verificar atención":"No detectada")+"\nAbre la conversación para consultar el historial completo y confirmar la información.",links:[found],selected:found};
+  return {text:"El registro seleccionado ya no está disponible. Actualiza el CRM."};
+ }
+ if(/pendiente|hoy|agenda|prioridad|vencid|seguimiento|llamada/.test(q)){
+  const active=groups.filter(g=>g.items.length);
+  const rows=active.flatMap(g=>g.items.map(x=>({kind:x.kind,id:x.id,name:x.label,candidateId:x.candidateId})));
+  return {text:(!operationsLoaded||messengerUnavailable||conversationsLoadError?"Aviso: consulta de canales incompleta.\n":"")+"Tus casos y los que están sin asignar:\n"+(active.length?active.map(g=>g.label+": "+g.items.length+"\n"+g.items.slice(0,3).map(x=>"• "+x.label+" — "+x.description).join("\n")).join("\n\n"):"No hay pendientes detectados en los registros cargados.")+"\n\nLas solicitudes detectadas requieren revisión humana.",links:rows.slice(0,8),target:"seguimientos"};
+ }
+ if(/vacante|puesto/.test(q))return {text:"Vacantes activas:\n"+jobs.filter(j=>j.status==="active").map(j=>title(j.slug)+" · "+(j.location||"Ubicación sin registrar")+" · "+(j.shift||"Turno sin registrar")).join("\n"),target:"vacantes"};
+ if(/mensaje|conversacion|messenger|andy|rendimiento|resultado/.test(q))return {text:(!operationsLoaded||messengerUnavailable?"Messenger no disponible.":"Messenger: "+messengerContacts.length+" conversaciones cargadas; "+messengerContacts.filter(x=>x.candidate_id).length+" vinculadas a expedientes; "+messengerContacts.filter(x=>Number(x.andy?.sent_count)>0).length+" con respuesta de Andy.")+"\nExpedientes registrados: "+candidates.length,target:"conversaciones"};
+ if(/candidato|postulante|expediente/.test(q))return {text:"Hay "+candidates.length+" expedientes cargados. Para consultar uno, selecciónalo arriba o escribe su nombre completo.",target:"candidatos"};
+ return {text:"Puedo consultar expedientes, contactos preliminares, vacantes y pendientes del CRM. Selecciona un registro para preguntar por su estado, experiencia o seguimiento. No puedo inferir datos que no estén registrados."};
+}
+function mountPrivateAndy(){
+ if(!canLoad||document.getElementById("andy-private-launch"))return;
+ const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
+ const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls||"";if(text)x.textContent=text;return x;};
+ const launch=el("button","btn andy-private-launch","✦ Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
+ const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
+ const head=el("div","andy-private-head"),h=el("div","","Andy · Asistente interno"),close=el("button","btn ghost","Cerrar");close.type="button";head.append(h,close);
+ const note=el("p","small","Consulta privada de solo lectura. Los datos personales no se envían a Gemini.");
+ const select=el("select","field");select.setAttribute("aria-label","Seleccionar candidato o conversación");let selected=null;
+ function refreshSelect(){select.replaceChildren();const o=el("option","","Selecciona un candidato o conversación");o.value="";select.append(o);for(const [kind,rows] of [["candidate",candidates],["messenger",messengerContacts.filter(x=>!x.candidate_id)]])for(const row of rows){const op=el("option","",(row.full_name||row.display_name||"Sin nombre")+" · "+(kind==="candidate"?"Expediente":"Messenger"));op.value=kind+":"+row.id;select.append(op);}select.value=selected?selected.kind+":"+selected.id:"";}
+ select.onchange=()=>{const [kind,id]=select.value.split(":");selected=id?{kind,id}:null;};
+ const log=el("div","andy-private-log");log.setAttribute("role","log");log.setAttribute("aria-live","polite");
+ const form=el("form","andy-private-form"),input=el("input","field");input.placeholder="Pregunta a Andy…";input.maxLength=500;input.required=true;input.setAttribute("aria-label","Pregunta privada");const send=el("button","btn yellow","Enviar");send.type="submit";form.append(input,send);
+ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
+ const ask=q=>{if(!canLoad||user?.id!==owner||!q.trim())return;bubble("Tú",q);const a=privateAndyAnswer(q,selected);if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
+ const shortcuts=el("div","andy-private-shortcuts");for(const q of ["¿Qué pendientes tengo?","¿Qué vacantes hay?","¿Cómo van las conversaciones?","Estado del candidato seleccionado"]){const b=el("button","btn ghost",q);b.type="button";b.onclick=()=>ask(q);shortcuts.append(b);}
+ form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();input.value="";ask(q);};
+ launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
+ bubble("Andy","Hola, soy Andy. Puedo ayudarte a consultar un candidato, revisar conversaciones y saber qué pendientes tienes.");
+ pane.append(head,note,select,log,shortcuts,form);root.append(launch,pane);
+}
+
 function mountAndyExecutive(){
  if(!canLoad)return;
  const view=$("view-executive");if(!view||$("andy-executive"))return;
@@ -1008,6 +1053,7 @@ $("crm-enable-notifications").addEventListener("click",async()=>{
 $("inbox-filter").addEventListener("change",renderInbox);
 $("settings-signout").addEventListener("click",()=> $("signout").click());
 function renderHome(){
+ mountPrivateAndy();
  renderOperationsCenter();
  // Evita contar dos veces una conversación Messenger vinculada a la bandeja interna.
  const fullInbox=operationsLoaded&&!conversationsLoadError&&!messengerUnavailable;
