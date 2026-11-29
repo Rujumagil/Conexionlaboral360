@@ -661,6 +661,28 @@ function andyUnderstand(question){
  return {q,read,action,negated,hypothetical,count,kind:/entrevista/.test(q)?"interview":/llamada/.test(q)?"call":null,agendaAction:/cancel/.test(q)?"cancel":/complet|finalizar|dar por|ya (?:termine|realice|hice)/.test(q)?"done":"move"};
 }
 
+
+// Only fixed, non-personal prompts cross the provider boundary. Never forward raw chat or drafts.
+function andyGeneralTopic(question){
+ const q=andyUnderstand(question).q.replace(/[.,;:]/g,"").replace(/^andy\s+/,"").trim();
+ const topics=[
+ ["prioridades",/^(?:que|cuales son) (?:mis |las )?prioridades(?: de hoy)?$|^que me recomiendas hacer hoy$|^que debo priorizar$/,"¿Qué tres prioridades recomiendas para el equipo hoy según los indicadores disponibles?"],
+ ["estrategia",/^(?:como (?:podemos|puedo) mejorar (?:el |nuestro )?reclutamiento|que estrategia recomiendas|dame ideas para mejorar el reclutamiento)$/,"¿Qué estrategia práctica recomiendas para mejorar el reclutamiento del equipo?"],
+ ["resultados",/^(?:como vamos|como va el reclutamiento|como van los resultados|como estamos|dame un resumen|dame un resumen del reclutamiento)$/,"Resume los resultados actuales del equipo y sugiere un siguiente paso."],
+ ["marketing",/^(?:como podemos mejorar la publicidad|que recomiendas para la publicidad|como mejorar las campanas)$/,"¿Cómo mejorar las campañas según los indicadores agregados disponibles?"],
+ ["metas",/^(?:como vamos con las metas|como van las metas|que nos falta para la meta|como alcanzar la meta semanal)$/,"¿Cómo va el avance de las metas semanales del equipo y qué acciones recomiendas?"],
+ ["continuacion",/^(?:y que mas|que mas recomiendas|explicame un poco mas|puedes ampliar|dame mas ideas)$/,"Amplía la recomendación anterior con un siguiente paso concreto." ]
+ ];
+ const found=topics.find(x=>x[1].test(q));return found?{key:found[0],prompt:found[2]}:null;
+}
+async function andyGeneralAI(topic,valid){
+ const {data:{session}}=await db.auth.getSession();if(!valid()||!session)return null;
+ const response=await fetch(URL+"/functions/v1/cl360-andy-executive",{method:"POST",headers:{apikey:KEY,authorization:"Bearer "+session.access_token,"content-type":"application/json"},body:JSON.stringify({consent:true,message:topic.prompt,history:[]}),signal:AbortSignal.timeout(45000)});
+ const result=await response.json();if(!valid())return null;
+ if(!response.ok||result.ai!==true||typeof result.reply!=="string"||!result.reply.trim())return null;
+ return {text:result.reply.trim(),generated:true};
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -668,7 +690,10 @@ function mountPrivateAndy(){
  const launch=el("button","btn andy-private-launch","Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
  const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
  const head=el("div","andy-private-head"),h=el("div","","Andy · Asistente interno"),close=el("button","btn ghost","Cerrar");close.type="button";head.append(h,close);
- const note=el("p","small","Consulta privada · registro con confirmación expresa. No se envían preguntas ni datos personales a Gemini.");
+ const note=el("p","small","Operaciones privadas con confirmación. La IA opcional recibe únicamente consultas generales predefinidas e indicadores agregados.");
+ const aiToggle=el("input","");aiToggle.type="checkbox";aiToggle.disabled=!["owner","admin","manager"].includes(staffRole);
+ const aiLabel=el("label","small");aiLabel.style.cssText="display:flex;gap:7px;align-items:center";aiLabel.append(aiToggle,document.createTextNode("Orientación con IA generativa"));
+ let lastGeneralTopic=null;aiToggle.onchange=()=>{lastGeneralTopic=null;};
  const select=el("select","field");select.setAttribute("aria-label","Seleccionar candidato o conversación");let selected=null;
  function refreshSelect(){select.replaceChildren();const o=el("option","","Selecciona un candidato o conversación");o.value="";select.append(o);for(const [kind,rows] of [["candidate",candidates],["messenger",messengerContacts.filter(x=>!x.candidate_id)]])for(const row of rows){const op=el("option","",(row.full_name||row.display_name||"Sin nombre")+" · "+(kind==="candidate"?"Expediente":"Messenger"));op.value=kind+":"+row.id;select.append(op);}select.value=selected?selected.kind+":"+selected.id:"";}
  select.onchange=()=>{const [kind,id]=select.value.split(":");selected=id?{kind,id}:null;};
@@ -737,12 +762,19 @@ function mountPrivateAndy(){
  if(result.error||!result.data?.candidate_id){a={text:"No pude confirmar el guardado. No voy a afirmar que se registró. Puedes escribir «confirmo» para reintentar o «cancelar»."};}
  else{intake=null;const id=result.data.candidate_id;a={text:result.data.already_exists?"Ya existe un expediente con ese teléfono y vacante. No creé otro ni modifiqué el anterior.":"¡Listo! Guardé el expediente de "+draft.name+" en el CRM. Quedó sin contactar y asignado a tu cuenta.",links:[{kind:"candidate",id,name:"Abrir expediente"}]};try{await load();}catch{a.text+=" Actualiza el CRM para ver los datos recientes.";}if(canLoad&&user?.id===owner&&pane.isConnected)refreshSelect();}
  }}
- }else a=andySmallTalk(q)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
+ }else {
+ const general=andyGeneralTopic(q);
+ const topic=general?.key==="continuacion"?(lastGeneralTopic?{...lastGeneralTopic,prompt:lastGeneralTopic.prompt+" Amplía la recomendación con un siguiente paso concreto."}:null):general;
+ if(aiToggle.checked&&["owner","admin","manager"].includes(staffRole)&&topic&&!selected){
+  try{a=await andyGeneralAI(topic,()=>canLoad&&user?.id===owner&&pane.isConnected&&aiToggle.checked);}catch{a=null;}
+  if(a){lastGeneralTopic=topic;}else{a=await andyOperationalAnswer(contextual)||privateAndyAnswer(contextual,selected);a.text="La IA generativa no está disponible ahora. "+a.text;}
+ }else a=andySmallTalk(q)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);
+ }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
 
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
  bubble("Andy","¡Hola! Soy Andy. Estoy aquí para ayudarte con el reclutamiento. Podemos revisar tus pendientes, hablar de un candidato o consultar cómo van los resultados. ¿Por dónde empezamos?");
- pane.append(head,note,select,log,form);root.append(launch,pane);
+ pane.append(head,note,aiLabel,select,log,form);root.append(launch,pane);
 }
 
 function mountAndyExecutive(){
