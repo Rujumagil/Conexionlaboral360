@@ -455,3 +455,24 @@ body{background:#edf2f8}
 .andy-private-head>div{display:flex;align-items:center;gap:9px}
 .andy-private-head>div::before{width:38px;height:38px}
 .andy-private-launch:focus-visible{outline:3px solid #d6b6ff;outline-offset:3px}
+
+
+/* Andy Voice V2: subtle, event-driven avatar feedback */
+.andy-private-pane{--andy-state-color:#86efac}
+.andy-private-head .andy-identity{min-width:0;display:flex;align-items:center;gap:9px}
+.andy-identity-copy{min-width:0;display:flex;flex-direction:column;gap:3px}
+.andy-identity-copy>span:first-child{font-size:.88rem;line-height:1.2}
+.andy-state{display:flex;align-items:center;gap:5px;font-weight:500;font-size:.68rem;color:#f0e7ff}
+.andy-state::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:var(--andy-state-color)}
+.andy-private-pane[data-voice-state="listening"]{--andy-state-color:#67e8f9}
+.andy-private-pane[data-voice-state="thinking"]{--andy-state-color:#fde68a}
+.andy-private-pane[data-voice-state="speaking"]{--andy-state-color:#e9b6ff}
+.andy-private-head>.andy-identity::before{box-shadow:0 0 0 2px var(--andy-state-color);transition:box-shadow .2s}
+.andy-private-pane[data-voice-state="listening"] .andy-identity::before{animation:andy-listen 1.5s ease-in-out infinite}
+.andy-private-pane[data-voice-state="thinking"] .andy-identity::before{animation:andy-think 1.8s ease-in-out infinite}
+.andy-private-pane[data-voice-state="speaking"] .andy-identity::before{animation:andy-speak .65s ease-in-out infinite}
+.andy-private-form button[aria-pressed="true"]{background:#eee7fa;color:#593181;outline:2px solid #7446a6}
+@keyframes andy-listen{0%,100%{box-shadow:0 0 0 2px var(--andy-state-color)}50%{box-shadow:0 0 0 6px #67e8f940}}
+@keyframes andy-think{0%,100%{opacity:1;box-shadow:0 0 0 2px var(--andy-state-color)}50%{opacity:.8;box-shadow:0 0 0 4px #fde68a55}}
+@keyframes andy-speak{0%,100%{transform:scale(1);box-shadow:0 0 0 2px var(--andy-state-color)}50%{transform:scale(1.045);box-shadow:0 0 0 5px #e9b6ff65}}
+@media(prefers-reduced-motion:reduce){.andy-private-pane .andy-identity::before{animation:none!important;transition:none!important}}
