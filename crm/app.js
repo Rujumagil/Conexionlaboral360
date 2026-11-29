@@ -487,6 +487,49 @@ async function andyOperationalAnswer(question){
  return null;
 }
 
+
+function andyIntakeStep(d,answer,availableJobs){
+ const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[¿?¡!.,]/g,"").trim();
+ const q=String(answer||"").trim(),n=norm(q),active=availableJobs.filter(j=>j.status==="active");
+ const yes=/^(si|si autorizo|confirmo|si confirmo|si por favor)$/.test(n);
+ const no=/^(no|no autorizo|no confirmo)$/.test(n);
+ if(/^(cancelar|cancela|salir|cancelar registro)$/.test(n))return {done:true,text:"De acuerdo, cancelé el borrador. No guardé ningún dato."};
+ if(d.step==="source"){
+  if(/messenger|facebook/.test(n))return {done:true,text:"Para Messenger, primero abre la conversación y usa el registro vinculado, así conservamos su origen y evitamos duplicados.",target:"conversaciones"};
+  if(!/whats\s*app|guasap|wasap/.test(n))return {text:"Por ahora puedo registrar altas de WhatsApp desde aquí. ¿Llegó por WhatsApp o Messenger?"};
+  d.step="name";return {text:"Perfecto. ¿Cuál es su nombre completo?"};
+ }
+ if(d.step==="name"){
+  if(q.length<3||q.length>120||!/^[\p{L}\p{M} .'-]+$/u.test(q)||q.split(/\s+/).length<2)return {text:"Escríbeme su nombre completo, por favor."};
+  d.name=q;d.step="phone";return {text:"Gracias. ¿Cuál es su teléfono de contacto?"};
+ }
+ if(d.step==="phone"){
+  let p=q.replace(/\D/g,"");if(p.length===13&&p.startsWith("521"))p=p.slice(3);else if(p.length===12&&p.startsWith("52"))p=p.slice(2);
+  if(!/^[+0-9(). -]{10,30}$/.test(q)||p.length!==10)return {text:"Necesito un teléfono mexicano de 10 dígitos, con o sin +52."};
+  d.phone=p;d.step="job";return {text:"¿Para qué vacante se postula? "+(active.length?"Tenemos: "+active.map(j=>j.title||j.slug).join("; ")+".":"No hay vacantes activas cargadas. Actualiza el CRM o cancela el registro.")};
+ }
+ if(d.step==="job"){
+  const found=active.filter(j=>norm(j.title||j.slug)===n||norm(j.slug)===n);
+  if(found.length!==1)return {text:"No encontré una coincidencia exacta entre las vacantes activas. Escribe uno de estos nombres: "+active.map(j=>j.title||j.slug).join("; ")+"."};
+  d.job=found[0].slug;d.jobTitle=found[0].title||found[0].slug;d.step="experience";return {text:"¿Qué experiencia laboral declaró? Si todavía no lo sabes, escribe «sin dato»."};
+ }
+ if(d.step==="experience"){
+  if(q.length>1000)return {text:"La descripción es demasiado larga. Resume la experiencia, por favor."};
+  d.experience=/^(sin dato|no se|desconocida|omitir)$/.test(n)?"":q;d.step="consent";return {text:"Antes de registrar sus datos, ¿confirmas que la persona autorizó su tratamiento para reclutamiento conforme al aviso de privacidad? Responde sí o no."};
+ }
+ if(d.step==="consent"){
+  if(no)return {done:true,text:"Entendido. Sin autorización no registraré sus datos. Borrador cancelado."};
+  if(!yes)return {text:"Necesito una confirmación explícita de la autorización del candidato. Responde sí o no."};
+  d.consent=true;d.step="confirm";return {text:"Revisa conmigo el expediente antes de guardarlo:\nNombre: "+d.name+"\nTeléfono: "+d.phone+"\nVacante: "+d.jobTitle+"\nExperiencia: "+(d.experience||"Sin dato")+"\nOrigen: WhatsApp\nEstado: Sin contactar\nAutorización: confirmada por ti.\n\nSi todo es correcto, escribe «confirmo» para guardar. También puedes escribir «cancelar»."};
+ }
+ if(d.step==="confirm"){
+  if(no)return {done:true,text:"Cancelé el borrador. No se guardó ningún dato."};
+  if(n!=="confirmo")return {text:"Para guardar el expediente escribe exactamente «confirmo». Si necesitas corregir algo, escribe «cancelar» y comienza de nuevo."};
+  return {save:true};
+ }
+ return {done:true,text:"No pude continuar el borrador. Inicia un nuevo registro."};
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -494,14 +537,21 @@ function mountPrivateAndy(){
  const launch=el("button","btn andy-private-launch","Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
  const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
  const head=el("div","andy-private-head"),h=el("div","","Andy · Asistente interno"),close=el("button","btn ghost","Cerrar");close.type="button";head.append(h,close);
- const note=el("p","small","Consulta privada de solo lectura · contexto durante esta sesión. No se envían preguntas ni datos personales a Gemini.");
+ const note=el("p","small","Consulta privada · registro con confirmación expresa. No se envían preguntas ni datos personales a Gemini.");
  const select=el("select","field");select.setAttribute("aria-label","Seleccionar candidato o conversación");let selected=null;
  function refreshSelect(){select.replaceChildren();const o=el("option","","Selecciona un candidato o conversación");o.value="";select.append(o);for(const [kind,rows] of [["candidate",candidates],["messenger",messengerContacts.filter(x=>!x.candidate_id)]])for(const row of rows){const op=el("option","",(row.full_name||row.display_name||"Sin nombre")+" · "+(kind==="candidate"?"Expediente":"Messenger"));op.value=kind+":"+row.id;select.append(op);}select.value=selected?selected.kind+":"+selected.id:"";}
  select.onchange=()=>{const [kind,id]=select.value.split(":");selected=id?{kind,id}:null;};
  const log=el("div","andy-private-log");log.setAttribute("role","log");log.setAttribute("aria-live","polite");
  const form=el("form","andy-private-form"),input=el("input","field");input.placeholder="Pregunta a Andy…";input.maxLength=500;input.required=true;input.setAttribute("aria-label","Pregunta privada");const send=el("button","btn yellow","Enviar");send.type="submit";form.append(input,send);
  const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
- let previousTopic=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const corrected=q.replace(/\bpendinetes?\b/gi,"pendientes").replace(/\bpendietnes?\b/gi,"pendientes").replace(/\bpendintes?\b/gi,"pendientes");const contextual=andyContextQuestion(corrected,previousTopic);const intent=contextual.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();const wantsRegistration=/\b(registrar|dar de alta|agregar|capturar|crear|inscribir)\b/.test(intent)&&/candidat|postulante|expediente/.test(intent)&&!/cuant|total/.test(intent);a=wantsRegistration?{text:"Claro, te ayudo. ¿Esta persona llegó por Messenger o por WhatsApp? Si llegó por Messenger, abre su conversación para revisar los datos y confirmar su interés antes de registrar el expediente. Si llegó por WhatsApp, todavía necesito un formulario de captura manual habilitado. Por ahora no guardaré ningún dato desde este chat.",target:"conversaciones"}:andySmallTalk(corrected)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
+ let previousTopic=null;let intake=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{const corrected=q.replace(/\bpendinetes?\b/gi,"pendientes").replace(/\bpendietnes?\b/gi,"pendientes").replace(/\bpendintes?\b/gi,"pendientes");const contextual=andyContextQuestion(corrected,previousTopic);const intent=contextual.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();const wantsRegistration=/\b(registrar|dar de alta|agregar|capturar|crear|inscribir)\b/.test(intent)&&/candidat|postulante|expediente/.test(intent)&&!/cuant|total/.test(intent);if(intake||wantsRegistration){
+ if(!intake){intake={step:"source"};a={text:"¡Claro! ¿La persona llegó por WhatsApp o por Messenger? Puedes escribir «cancelar» en cualquier momento."};}
+ else{a=andyIntakeStep(intake,q,jobs);if(a.done)intake=null;if(a.save){
+ const draft=intake;const result=await db.rpc("cl360_register_whatsapp_candidate",{p_name:draft.name,p_phone:draft.phone,p_job_slug:draft.job,p_zone:"",p_experience:draft.experience,p_note:"Alta conversacional mediante Andy; revisión explícita del reclutador.",p_consent:draft.consent===true,p_contacted:false,p_due_at:null});
+ if(result.error||!result.data?.candidate_id){a={text:"No pude confirmar el guardado. No voy a afirmar que se registró. Puedes escribir «confirmo» para reintentar o «cancelar»."};}
+ else{intake=null;const id=result.data.candidate_id;a={text:result.data.already_exists?"Ya existe un expediente con ese teléfono y vacante. No creé otro ni modifiqué el anterior.":"¡Listo! Guardé el expediente de "+draft.name+" en el CRM. Quedó sin contactar y asignado a tu cuenta.",links:[{kind:"candidate",id,name:"Abrir expediente"}]};try{await load();}catch{a.text+=" Actualiza el CRM para ver los datos recientes.";}if(canLoad&&user?.id===owner&&pane.isConnected)refreshSelect();}
+ }}
+ }else a=andySmallTalk(corrected)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
 
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
