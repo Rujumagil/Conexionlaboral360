@@ -160,7 +160,7 @@ function v3Render(data,props,ready,label){
  const b=node("button","v3-outcome");b.type="button";b.append(node("span","",label),node("strong","",m.missing?"—":items.length));b.disabled=!!m.missing;b.onclick=()=>evidence(label,items,"candidate","Estado actual de expedientes vinculados únicos; no prueba una secuencia histórica.");outcomes.append(b);}
  if(m.missing)conversion.append(node("p","analytics-caption","Faltan "+m.missing+" expedientes vinculados en la consulta."));
  const ag=node("div","v3-andy-grid");andy.append(ag);
- for(const [name,value,items] of [["Con respuesta de Andy",m.answered.length,m.answered],["Respuestas registradas",m.replies,m.answered],["Derivaciones por revisar",m.handoffs.length,m.handoffs],["Solicitudes de llamada",m.calls.length,m.calls]]){
+ for(const [name,value,items] of [["Con respuesta de Andy",m.answered.length,m.answered],["Respuestas registradas",m.replies,m.answered],["Derivaciones sin solicitud de llamada",m.handoffs.filter(x=>!x.intake?.call_requested).length,m.handoffs.filter(x=>!x.intake?.call_requested)],["Solicitudes de llamada",m.calls.length,m.calls]]){
  const b=node("button","v3-andy-stat");b.type="button";b.append(node("strong","",value),node("span","",name));b.onclick=()=>evidence(name,items,"messenger","Evidencia acumulada de conversaciones con actividad en el periodo; las respuestas son mensajes, no personas.");ag.append(b);}
  andy.append(node("p","analytics-caption","Tiempo promedio de respuesta: no disponible sin eventos fechados suficientes."));
  const donut=node("div","v3-donut");const total=m.chats.length;
@@ -175,6 +175,49 @@ function v3Render(data,props,ready,label){
   for(const j of data.vacancies){const items=data.cohort.filter(c=>(c.job_slug||"")===j.slug),row=node("tr",""),td=node("td",""),b=node("button","v3-vacancy-name",j.name);b.type="button";b.onclick=()=>evidence(j.name,items,"candidate","Postulaciones de la vacante en el periodo.");td.append(b,node("small","",j.active?"Activa":"No activa / sin catálogo"));row.append(td,node("td","",items.length),node("td","",items.filter(c=>c.stage==="hired").length));body.append(row);}
   table.append(body);v.append(table);
  }
+}
+
+
+function renderV4(data,props,ready){
+ const section=byId("analytics-console"),layout=section?.querySelector(".analytics-layout");if(!layout)return;
+ const m=messengerSummary(data.activeChats,data.registered,props.tasks);
+ const diagnostic=panelV3(layout,"v4-diagnostic","Andy Executive · diagnóstico operativo","Lectura automática de los registros cargados; no decide sobre candidatos.");
+ const body=diagnostic.querySelector(".v3-body");body.replaceChildren();
+ const signal=(tone,title,description,items,type)=>{const b=node("button","v4-signal");b.type="button";b.dataset.tone=tone;b.append(node("strong","",title),node("span","",description));b.onclick=()=>evidence(title,items,type,description);body.append(b);};
+ if(!ready)empty(body,"Messenger no disponible; no se emite diagnóstico de ese canal.");
+ else{
+  const unlinked=m.chats.filter(x=>!x.candidate_id);
+  signal("green",m.answered.length+" de "+m.chats.length+" conversaciones con respuesta de Andy","Respuesta registrada, no garantía de atención completa.",m.answered,"messenger");
+  signal(unlinked.length?"amber":"green",unlinked.length+" conversaciones sin expediente vinculado","Revisar interés, consentimiento y datos antes de registrar.",unlinked,"messenger");
+  signal(m.waiting.length?"amber":"green",m.waiting.length+" conversaciones sin asignar","Estado actual; no equivale a la cola operativa de atención.",m.waiting,"messenger");
+  const handoffs=m.handoffs.filter(x=>!x.intake?.call_requested);
+  signal(handoffs.length?"purple":"green",handoffs.length+" derivaciones sin solicitud de llamada","La cola operativa prioriza llamadas y evita contarlas dos veces.",handoffs,"messenger");
+  signal(m.calls.length?"amber":"green",m.calls.length+" solicitudes de llamada por revisar","Solicitudes detectadas; verificar si ya fueron atendidas.",m.calls,"messenger");
+ }
+ const k=byId("analytics-period-kpis");if(k){
+  k.replaceChildren();
+  metric(k,"Conversaciones Messenger",ready?m.chats.length:"—","Última actividad en el periodo",m.chats,"messenger","Conversaciones con último mensaje en el periodo, no personas únicas.");
+  metric(k,"Respuestas de Andy",ready?m.replies:"—","Acumuladas en esas conversaciones",m.answered,"messenger","Total de respuestas registradas en las conversaciones seleccionadas, no necesariamente enviadas durante el periodo.");
+  metric(k,"Derivaciones por revisar",ready?m.handoffs.filter(x=>!x.intake?.call_requested).length:"—","Sin solicitudes de llamada",m.handoffs.filter(x=>!x.intake?.call_requested),"messenger","Conversaciones abiertas con derivación registrada, excluyendo solicitudes de llamada y de no contacto.");
+  metric(k,"Postulaciones",data.cohort.length,"Altas durante el periodo",data.cohort,"candidate","Expedientes registrados en el periodo.");
+  metric(k,"Vacantes activas",data.jobsActive,"Catálogo actual",[],"candidate","Vacantes activas del catálogo actual. Consulta la sección Vacantes.");
+  const jobButton=k.lastElementChild;jobButton.onclick=()=>props.navigate("vacantes");
+  metric(k,"Contratados",data.hired,"Estado actual de las altas del periodo",data.cohort.filter(c=>c.stage==="hired"),"candidate","No representa eventos de contratación fechados.");
+ }
+ const trendPanel=byId("analytics-trend")?.closest("section"),stagePanel=byId("analytics-stages")?.closest("section"),sourcePanel=byId("analytics-sources")?.closest("section"),vacancyPanel=byId("analytics-vacancies")?.closest("section");
+ const more=panelV3(layout,"v4-more","Detalle de postulaciones","Histórico, etapas y canales de origen.");
+ const moreBody=more.querySelector(".v3-body");
+ let details=moreBody.querySelector("details");
+ if(!details){details=node("details","v4-details");details.append(node("summary","","Consultar histórico, etapas y origen"));moreBody.append(details);}
+ for(const p of [trendPanel,stagePanel,sourcePanel])if(p&&p.parentElement!==details)details.append(p);
+ const marketing=panelV3(layout,"v4-marketing","Marketing y campañas","Inversión y resultados de Meta en su periodo propio de sincronización.");
+ const mb=marketing.querySelector(".v3-body");mb.replaceChildren();
+ const link=node("button","btn ghost","Abrir métricas de Meta Ads");link.type="button";link.onclick=()=>props.navigate("marketing");mb.append(link);
+ mb.append(node("p","analytics-caption","Consulta inversión, impresiones, clics y atribución en Marketing. No se mezclan periodos ni se inventan costos."));
+ for(const p of [byId("v3-messenger"),byId("v3-conversion"),byId("v3-andy"),diagnostic,vacancyPanel,marketing,more])if(p)layout.append(p);
+ const view=byId("view-inicio");
+ if(view)view.classList.add("dashboard-v4");
+ const priorities=view?.querySelector(".fly-home-alerts");if(priorities)priorities.dataset.compactEmpty=String(!data.overdue.length&&!data.registered.some(c=>c.stage==="new")&&!(props.tasks||[]).some(t=>t.status==="pending"&&parseDate(t.due_at)!==null&&parseDate(t.due_at)<=Date.now()+86400000));
 }
 
 function render(props){
@@ -227,6 +270,7 @@ function render(props){
  const vacancies=byId("analytics-vacancies");
  if(vacancies)horizontal(vacancies,data.vacancies.map(j=>({label:j.name+(j.active?" · activa":""),count:j.count,items:data.cohort.filter(c=>(c.job_slug||"")===j.slug)})),Math.max(1,...data.vacancies.map(x=>x.count)),"candidate","Postulaciones agrupadas por cl360_candidates.job_slug. Las vacantes sin coincidencia en el catálogo se muestran por separado.");
  v3Render(data,props,ready,label);
+ renderV4(data,props,ready);
  const meta=byId("analytics-quality");
  if(meta)meta.textContent="Vista global actual: "+data.jobsActive+" vacantes activas · "+data.overdue.length+" seguimientos vencidos · "+(ready?data.chats.length+" conversaciones Messenger cargadas y "+data.linked+" con expediente vinculado":"Messenger pendiente o no disponible")+" · "+data.withAttribution+" postulaciones de la cohorte con atribución registrada. No se suman conversaciones y postulaciones para evitar duplicados.";
  // Al actualizar o cambiar el periodo se borra la selección anterior:
