@@ -1009,13 +1009,19 @@ $("inbox-filter").addEventListener("change",renderInbox);
 $("settings-signout").addEventListener("click",()=> $("signout").click());
 function renderHome(){
  renderOperationsCenter();
+ // Evita contar dos veces una conversación Messenger vinculada a la bandeja interna.
+ const fullInbox=operationsLoaded&&!conversationsLoadError&&!messengerUnavailable;
+ const linked=new Set(messengerContacts.map(x=>x.candidate_id).filter(Boolean));
+ const visibleInternal=threads.filter(t=>!linked.has(t.candidate_id)||t.live_chat_enabled);
+ const waiting=fullInbox?visibleInternal.filter(t=>t.status==="waiting").length+messengerContacts.filter(x=>messengerState(x)==="waiting").length:null;
+ const human=fullInbox?visibleInternal.filter(t=>t.status==="human").length+messengerContacts.filter(x=>messengerState(x)==="human").length:null;
  $("kpi-open-jobs").textContent=jobs.filter(j=>j.status==="active").length;
- $("kpi-waiting").textContent=threads.filter(t=>t.status==="waiting").length;
- $("kpi-human").textContent=threads.filter(t=>t.status==="human").length;
+ $("kpi-waiting").textContent=waiting===null?"—":waiting;
+ $("kpi-human").textContent=human===null?"—":human;
  $("kpi-hired").textContent=candidates.filter(c=>c.stage==="hired").length;
  $("home-open-jobs").textContent=jobs.filter(j=>j.status==="active").length;
- $("home-waiting").textContent=threads.filter(t=>t.status==="waiting").length;
- $("home-human").textContent=threads.filter(t=>t.status==="human").length;
+ $("home-waiting").textContent=waiting===null?"—":waiting;
+ $("home-human").textContent=human===null?"—":human;
  const pending=followups.filter(f=>f.status==="pending")
   .sort((a,b)=>new Date(a.due_at).getTime()-new Date(b.due_at).getTime()).slice(0,5);
  const box=$("home-followups");box.replaceChildren();
@@ -1039,6 +1045,13 @@ function renderHome(){
    row.append(open);box.append(row);
   });
  }
+ // El tablero solo usa registros cargados desde las consultas autenticadas.
+ window.CL360Analytics?.render({
+  people:candidates,messenger:messengerContacts,jobs,tasks:followups,
+  messengerReady:operationsLoaded&&!messengerUnavailable,
+  messengerError:operationsLoaded&&messengerUnavailable,
+  title,openCandidate,openMessenger,navigate
+ });
 }
 function openCandidate(id){
  const c=candidates.find(x=>x.id===id);
