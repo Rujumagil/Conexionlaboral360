@@ -400,6 +400,30 @@ function mountExecutiveReports(){
  return panel;
 }
 
+function andyRegistrationPeriod(question,now=Date.now()){
+ const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/s\s*emana/g,"semana").replace(/candid[a-z]*tos?/g,"candidatos");
+ if(!/candidat|postul|expedient|registro|registre|registrad|altas/.test(q)||!/cuant|numer|total|registr|altas/.test(q))return null;
+ if(/contrat|contactad|entrevist|pendiente|sin contactar|mi[s]? candidato|por vacante/.test(q))return null;
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Mexico_City",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(now));
+ const get=t=>Number(parts.find(x=>x.type===t).value);
+ const today=new Date(Date.UTC(get("year"),get("month")-1,get("day")));
+ const shift=(d,n)=>new Date(d.getTime()+n*86400000);
+ let start=today,end=shift(today,1),label="hoy";
+ if(/semana/.test(q)){start=shift(today,-((today.getUTCDay()+6)%7));label="esta semana";if(/pasada|anterior/.test(q)){end=start;start=shift(start,-7);label="la semana pasada";}}
+ else if(/mes/.test(q)){start=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),1));label="este mes";if(/pasado|anterior/.test(q)){end=start;start=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()-1,1));label="el mes pasado";}}
+ else if(/ayer/.test(q)){end=today;start=shift(today,-1);label="ayer";}
+ else if(/ultim[oa]s?\s+(7|30|90)\s*dias/.test(q)){const days=Number(q.match(/ultim[oa]s?\s+(7|30|90)\s*dias/)[1]);start=shift(today,-days+1);label="los últimos "+days+" días";}
+ else if(!/hoy|dia de hoy/.test(q))return null;
+ const iso=d=>d.toISOString().slice(0,10);
+ return {from:iso(start)+"T00:00:00-06:00",until:iso(end)+"T00:00:00-06:00",label,dates:iso(start)+" a "+iso(shift(end,-1))};
+}
+async function andyRegistrationAnswer(question){
+ const period=andyRegistrationPeriod(question);if(!period)return null;
+ const result=await db.from("cl360_candidates").select("id",{count:"exact",head:true}).eq("workspace_id",WS).gte("created_at",period.from).lt("created_at",period.until);
+ if(result.error||!Number.isInteger(result.count))return {text:"No pude consultar el total de postulaciones de "+period.label+". Actualiza el CRM e inténtalo nuevamente."};
+ return {text:"En el CRM se registraron "+result.count+" postulaciones "+period.label+" ("+period.dates+").\n\nEste es el total del equipo en el espacio de trabajo, no solo las altas realizadas por ti. No incluye conversaciones preliminares de Messenger ni expedientes eliminados.",target:"candidatos"};
+}
+
 function privateAndyAnswer(question,selected){
  const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  const q=norm(question), now=Date.now(), groups=buildOperationsGroups(messengerContacts,threads,candidates,followups,now,"mine",user?.id);
@@ -436,8 +460,8 @@ function mountPrivateAndy(){
  const log=el("div","andy-private-log");log.setAttribute("role","log");log.setAttribute("aria-live","polite");
  const form=el("form","andy-private-form"),input=el("input","field");input.placeholder="Pregunta a Andy…";input.maxLength=500;input.required=true;input.setAttribute("aria-label","Pregunta privada");const send=el("button","btn yellow","Enviar");send.type="submit";form.append(input,send);
  const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
- const ask=q=>{if(!canLoad||user?.id!==owner||!q.trim())return;bubble("Tú",q);const a=privateAndyAnswer(q,selected);if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
- const shortcuts=el("div","andy-private-shortcuts");for(const q of ["¿Qué pendientes tengo?","¿Qué vacantes hay?","¿Cómo van las conversaciones?","Estado del candidato seleccionado"]){const b=el("button","btn ghost",q);b.type="button";b.onclick=()=>ask(q);shortcuts.append(b);}
+ let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;send.disabled=true;bubble("Tú",q);let a;try{a=await andyRegistrationAnswer(q)||privateAndyAnswer(q,selected);}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
+ const shortcuts=el("div","andy-private-shortcuts");for(const q of ["¿Qué pendientes tengo?","¿Cuántos candidatos registramos esta semana?","¿Qué vacantes hay?","¿Cómo van las conversaciones?","Estado del candidato seleccionado"]){const b=el("button","btn ghost",q);b.type="button";b.onclick=()=>ask(q);shortcuts.append(b);}
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
  bubble("Andy","Hola, soy Andy. Puedo ayudarte a consultar un candidato, revisar conversaciones y saber qué pendientes tienes.");
