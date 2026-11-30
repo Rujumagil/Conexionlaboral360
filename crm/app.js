@@ -931,11 +931,12 @@ function mountPrivateAndy(){
  }
  voice.onclick=()=>{if(utterance){stopVoice();return;}if(!lastSpeech){voiceStatus.textContent="Todavía no hay una respuesta para leer.";return;}playVoice(lastSpeech);};
  auto.onchange=()=>{if(!auto.checked&&utterance)stopVoice();};
+ let dictationConsent=false;
  function startDictation(inLive=false){
   if(!validVoice()||!SpeechRecognition)return;
   if(recognition){const current=recognition;try{current.stop();}catch{stopVoice();}return;}
   if(asking)return;
-  if(!inLive&&!confirm("El dictado utiliza el servicio de reconocimiento de voz de tu navegador, que puede procesar audio en servidores externos. No dictes datos personales de candidatos. El texto quedará en el campo para revisarlo antes de enviar. ¿Activar micrófono?"))return;
+  if(!inLive&&!dictationConsent){if(!confirm("El dictado utiliza el servicio de reconocimiento de voz de tu navegador, que puede procesar audio en servidores externos. No dictes datos personales de candidatos. El texto quedará en el campo para revisarlo antes de enviar. ¿Activar micrófono durante esta sesión?"))return;dictationConsent=true;}
   if(!inLive)stopVoice();const rec=new SpeechRecognition();let heard=false;recognition=rec;rec.lang="es-MX";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
   rec.onstart=()=>{if(recognition!==rec||!validVoice()){try{rec.abort();}catch{}return;}setListening(true);voiceStatus.textContent="Escuchando…";};
   rec.onresult=e=>{if(recognition!==rec||!validVoice())return;const transcript=Array.from(e.results).filter(x=>x.isFinal).map(x=>x[0].transcript).join(" ").trim();if(transcript){heard=true;input.value=(input.value+" "+transcript).trim().slice(0,500);voiceStatus.textContent="Revisa el texto y pulsa Enviar.";input.focus();}};
