@@ -462,7 +462,33 @@ function andyContextQuestion(question,previous){
  if(previous&&/^(y\s+)?(hoy|ayer|esta semana|la semana pasada|este mes|el mes pasado|los ultimos (7|30|90) dias)[?!. ]*$/.test(q.replace(/^¿/,"")))return "Cuantos "+previous+" "+q.replace(/^¿/,"").replace(/^y\s+/,"");
  return question;
 }
+function andyAgendaReadPeriod(question,now=Date.now()){
+ const q=andyUnderstand(question).q;
+ if(!/\b(citas?|entrevistas?|agenda|calendario|llamadas?|seguimientos?|actividades?)\b/.test(q)||andyUnderstand(question).action)return null;
+ if(!/\b(cuant[oa]s?|que|cuales|tengo|tenemos|hay|ver|consulta|dime|muestra|agenda|calendario)\b/.test(q))return null;
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Mexico_City",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(now));const get=k=>Number(parts.find(p=>p.type===k).value),today=new Date(Date.UTC(get("year"),get("month")-1,get("day")));
+ const shift=(d,n)=>new Date(+d+n*86400000);let start=today,end=shift(today,1),label="hoy";
+ if(/\bpasado manana\b/.test(q)){start=shift(today,2);end=shift(start,1);label="pasado mañana";}
+ else if(/\bmanana\b/.test(q)){start=shift(today,1);end=shift(start,1);label="mañana";}
+ else if(/\b(?:proxima semana|semana que viene|siguiente semana|esta semana)\b/.test(q)){start=shift(today,-((today.getUTCDay()+6)%7)+(/proxima|que viene|siguiente/.test(q)?7:0));end=shift(start,7);label=/proxima|que viene|siguiente/.test(q)?"la próxima semana":"esta semana";}
+ else if(/\bayer\b/.test(q)){start=shift(today,-1);end=today;label="ayer";}
+ else if(!/\bhoy\b/.test(q))return null;
+ const iso=d=>d.toISOString().slice(0,10);return {from:iso(start)+"T00:00:00-06:00",until:iso(end)+"T00:00:00-06:00",label,kind:/\bentrevistas?\b/.test(q)?"interview":/\bllamadas?\b/.test(q)?"call":/\bcitas?\b/.test(q)?"appointment":"all"};
+}
+async function andyReadAgenda(question){
+ const p=andyAgendaReadPeriod(question);if(!p)return null;const actor=user?.id;if(!actor)return {text:"Inicia sesión para consultar tu agenda."};
+ const results=await Promise.all([db.from("cl360_followups").select("id,candidate_id,title,due_at,status,assigned_user_id").eq("workspace_id",WS).eq("assigned_user_id",actor).eq("status","pending").gte("due_at",p.from).lt("due_at",p.until).order("due_at").limit(500),db.from("cl360_weekly_work_records").select("full_name,appointment_at,source_sheet,source_row").eq("workspace_id",WS).eq("recruiter_user_id",actor).gte("appointment_at",p.from).lt("appointment_at",p.until).order("appointment_at").limit(500)]);
+ if(!canLoad||user?.id!==actor)return {text:"La sesión cambió. Vuelve a consultar."};
+ const [tasks,weekly]=results,filter=t=>p.kind==="all"||p.kind==="appointment"&&(/\bcitas?\b/i.test(t.title)||followupKind(t.title)==="interview")||followupKind(t.title)===p.kind;
+ const rows=(tasks.data||[]).filter(filter),appointments=p.kind==="all"||p.kind==="appointment"?(weekly.data||[]):[];
+ const fmtAgenda=v=>new Intl.DateTimeFormat("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}).format(new Date(v));
+ const lines=["Para "+p.label+" ("+p.from.slice(0,10)+(p.label.includes("semana")?" en adelante":"")+", hora de Guadalajara), en tu cuenta:"];
+ if(tasks.error)lines.push("No pude consultar la agenda del CRM.");else{lines.push("Agenda CRM: "+rows.length+(tasks.data?.length===500?" o más":"")+" actividades pendientes del tipo solicitado.");for(const t of rows.slice(0,8))lines.push("• "+t.title+" · "+fmtAgenda(t.due_at));}
+ if(p.kind==="appointment"||p.kind==="all"){if(weekly.error)lines.push("No pude consultar las citas del resumen semanal.");else{lines.push("Resumen semanal: "+appointments.length+(weekly.data?.length===500?" o más":"")+" citas con fecha registrada.");for(const t of appointments.slice(0,8))lines.push("• "+(t.full_name||"Sin nombre")+" · "+fmtAgenda(t.appointment_at));lines.push("Las dos fuentes se muestran por separado para no contar dos veces una misma cita. No incluyo citas sin fecha confirmada.");}}
+ return {text:lines.join("\n"),target:"seguimientos"};
+}
 async function andyOperationalAnswer(question){
+ const agendaRead=await andyReadAgenda(question);if(agendaRead)return agendaRead;
  const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  if(/publicidad|campana|marketing|meta ads|inversion|impresiones|clics/.test(q)&&!/candidato seleccionado|su campaña/.test(q)){
   const result=await db.from("evolution_meta_assigned_metrics").select("campaign_name,period_start,period_end,spend,currency,impressions,clicks,synced_at").eq("workspace_id",WS);
