@@ -72,7 +72,7 @@ function candidateIntakeSummary(candidate){
 const stageNames={new:"Sin contactar",contacted:"Contactado",screening:"Filtrado",interview:"Entrevista",qualified:"Calificado",hired:"Contratado",rejected:"No seleccionado",archived:"Archivado"};
 let user=null, staffRole=null, candidates=[], followups=[], jobs=[], selected=null, canLoad=false;
 const working=(msg)=>{if($("detail"))$("detail").innerHTML='<p class="loading">'+safe(msg)+'</p>'};
-function authScreen(show){if(show){$("andy-private-launch")?.remove();$("andy-private-pane")?._andyStopVoice?.();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
+function authScreen(show){if(show){$("view-resumen")?.replaceChildren();$("andy-private-launch")?.remove();$("andy-private-pane")?._andyStopVoice?.();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
 function err(error){alert(error?.message||"No se pudo completar la operación. Reintenta.");}
 async function checkFlyAvailability(){
  try{
@@ -1373,6 +1373,26 @@ function weeklyWorkPeriod(value){
  return {start,end,from:start+"T00:00:00-06:00",until:d.toISOString().slice(0,10)+"T00:00:00-06:00"};
 }
 let weeklyWorkVersion=0;
+
+function weeklyHistoricalSummary(records){
+ const clean=v=>String(v??"").trim();
+ const norm=v=>clean(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+ const state=v=>norm(v)==="SI"?"Sí":norm(v)==="NO"?"No":clean(v)||"Sin información";
+ const count=(field,value)=>records.filter(r=>state(r[field])===value).length;
+ const group=fn=>[...records.reduce((m,r)=>{const k=fn(r);m.set(k,(m.get(k)||0)+1);return m;},new Map())].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"es"));
+ const ages=["Menores de 18","18–29","30–39","40–49","50–59","60–69","70 o más","Sin dato"];
+ const ageGroup=r=>{if(r.age==null||!Number.isInteger(r.age)||r.age<0)return "Sin dato";return r.age<18?ages[0]:r.age<30?ages[1]:r.age<40?ages[2]:r.age<50?ages[3]:r.age<60?ages[4]:r.age<70?ages[5]:ages[6];};
+ const possible=r=>/\bVIENE EL LUNES\b/.test(norm(r.information));
+ const phoneCounts=records.reduce((m,r)=>{const k=clean(r.phone).replace(/\D/g,"");if(k)m.set(k,(m.get(k)||0)+1);return m;},new Map());
+ return {rows:[["Registros",records.length],["Teléfonos únicos",phoneCounts.size],["Viables (valoración humana)",count("viable","Sí")],["No viables",count("viable","No")],["Sin valoración",count("viable","Sin información")],["Contratados marcados",count("hired","Sí")],["Bajas marcadas",count("departure","Sí")],["Posibles citas por confirmar",records.filter(possible).length]],sections:[
+ ["Experiencia declarada",group(r=>state(r.experience))],
+ ["Distribución de edades (solo descriptiva)",ages.map(k=>[k,records.filter(r=>ageGroup(r)===k).length]).filter(x=>x[1]>0)],
+ ["Zona de residencia",group(r=>norm(r.zone)||"Sin información")],
+ ["Información y seguimiento (observaciones originales)",group(r=>norm(r.information)||"Sin información")],
+ ["Situación registrada",["viable","hired","departure"].flatMap((f,i)=>group(r=>state(r[f])).map(([k,n])=>[["Viable","Contratado","Baja"][i]+": "+k,n]))]
+ ],phoneCounts,state,possible};
+}
+
 function renderWeeklyWork(){
  const panel=$("view-resumen");if(!panel||!canLoad)return;
  const actor=user?.id,version=++weeklyWorkVersion,valid=()=>canLoad&&user?.id===actor&&panel.isConnected&&version===weeklyWorkVersion;
@@ -1382,15 +1402,28 @@ function renderWeeklyWork(){
  card.append(el("h2","Resumen semanal de trabajo"),el("p","Reclutadora: Astrid Araiza","small"));
  const label=el("label","Selecciona cualquier fecha de la semana (lunes a sábado)");const date=el("input",undefined,"field");date.type="date";date.value=andyGoalWeek().start;label.append(date);card.append(label);
  const source=el("select",undefined,"field");source.setAttribute("aria-label","Origen de resultados");
- for(const [v,t] of [["crm","Registros del CRM"],["historical","Resumen histórico del Excel · 23–28 nov 2026"]]){const o=el("option",t);o.value=v;source.append(o);}if(date.value==="2026-11-23")source.value="historical";card.append(source);
+ for(const [v,t] of [["crm","Registros del CRM"],["historical","Registros históricos de Astrid"]]){const o=el("option",t);o.value=v;source.append(o);}source.value="historical";card.append(source);
  const controls=el("div",undefined,"settings-actions"),refresh=el("button","Consultar semana","btn yellow"),print=el("button","Exportar PDF","btn ghost");refresh.type=print.type="button";print.disabled=true;controls.append(refresh,print);card.append(controls);
  const output=el("div");output.setAttribute("role","status");card.append(output);
  let saved=null,request=0;
  const show=(p,rows,note,sections=[])=>{saved={p,rows,note,sections};output.replaceChildren(el("h3",p.start+" al "+p.end),el("p",note,"small"));const grid=el("div",undefined,"fly-metric-grid");for(const [name,n] of rows){const c=el("div",undefined,"fly-mini-metric");c.append(el("strong",n===null?"No disponible":String(n)),el("span",name));grid.append(c);}output.append(grid);for(const [heading,items] of sections){const part=el("section",undefined,"panel");part.append(el("h3",heading));const table=el("table");table.style.cssText="width:100%;border-collapse:collapse;text-align:left";for(const [name,n] of items){const tr=el("tr"),a=el("td",name),b=el("td",String(n));a.style.padding=b.style.padding="8px";b.style.textAlign="right";tr.append(a,b);table.append(tr);}part.append(table);output.append(part);}print.disabled=false;};
  const query=async()=>{const run=++request;saved=null;print.disabled=true;output.replaceChildren(el("p","Consultando resultados…"));const p=weeklyWorkPeriod(date.value);if(!p){output.textContent="Selecciona una fecha válida.";return;}date.value=p.start;
  if(source.value==="historical"){
- if(p.start!=="2026-11-23"){output.textContent="No existe un resumen histórico importado para esta semana.";return;}
- show(p,[["Registros",26],["Viables (valoración humana)",11],["No viables",10],["Sin valoración",5],["Contratados marcados",1],["Bajas marcadas",0]],"Fuente: ambas hojas del Excel de Astrid, 23–28 noviembre. Conteos de filas, no personas únicas. No hay fechas individuales ni columna de citas. Las celdas vacías no equivalen a NO. No se han importado expedientes.",[["Experiencia declarada",[["Sí",22],["No",2],["Sin información",2]]],["Distribución de edades (solo descriptiva)",[["18–29",3],["30–39",3],["40–49",3],["50–59",3],["60–69",2],["Sin dato",12]]],["Zona de residencia",[["TLAJOMULCO",6],["ARVENTO",2],["CENTRO",2],["FORANEO",1],["LA NORMAL",1],["PEDRO MORENO",1],["CAJITITLAN",1],["MIRAVALLE",1],["IXTLAHUACAN",1],["TLAQUEPAQUE",1],["ZAPLOTANEJO",1],["REVOLUCION",1],["SAN MARTIN",1],["ATEMAJAC",1],["VILLA FONTANA",1],["Sin información",4]]],["Información y seguimiento (observaciones originales agrupadas)",[["NO CONTESTA",8],["YA NO CONTESTO",1],["NO LE INTERESA POR SUELDO",3],["SUELDO Y ZONA NO INTERESA",1],["Documentación pendiente (dos variantes)",2],["VIENE EL LUNES (posible cita)",1],["Otras observaciones individuales",9],["Sin información",1]]],["Situación registrada",[["Viable: sí",11],["Viable: no",10],["Viable: sin dato",5],["Contratado: sí",1],["Contratado: sin marca",25],["Posible cita pendiente de confirmar",1],["Baja: sin marca",26]]]]);return;
+ try{
+ const records=[];for(let offset=0;;offset+=200){const result=await db.from("cl360_weekly_work_records").select("source_sheet,source_row,full_name,phone,zone,age,experience,information,viable,hired,departure").eq("workspace_id",WS).eq("week_start",p.start).eq("recruiter","Astrid Araiza").order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||run!==request)return;if(result.error||!Array.isArray(result.data))throw Error("read");records.push(...result.data);if(result.data.length<200)break;if(offset>=9800)throw Error("limit");}
+ if(!records.length){output.textContent="No hay registros históricos visibles para esta semana. Verifica la importación y tus permisos.";return;}
+ const summary=weeklyHistoricalSummary(records);
+ show(p,summary.rows,"Fuente: registros históricos de Astrid en Supabase. Conteos de filas, no personas únicas. Las celdas vacías no equivalen a NO. No se conocen fechas individuales de contacto ni citas confirmadas. Edad solo descriptiva.",summary.sections);
+ const detail=el("section",undefined,"panel");detail.append(el("h3","Registros individuales"),el("p","Solo consulta interna. Los datos individuales no se incluyen en el PDF. Los teléfonos repetidos requieren revisión y no se fusionan.","small"));
+ const search=el("input",undefined,"field");search.type="search";search.placeholder="Buscar nombre, teléfono, zona u observación";search.setAttribute("aria-label","Buscar registros históricos");
+ const filter=el("select",undefined,"field");filter.setAttribute("aria-label","Filtrar registros históricos");
+ for(const [v,label] of [["all","Todos"],["hired","Contratados"],["viable","Viables"],["notviable","No viables"],["unknown","Sin valoración"],["possible","Posible cita"],["duplicate","Teléfono repetido"],["unnamed","Sin nombre"],["departure","Bajas"]]){const o=el("option",label);o.value=v;filter.append(o);}
+ const tally=el("p",undefined,"small"),wrap=el("div");wrap.style.overflowX="auto";detail.append(search,filter,tally,wrap);output.append(detail);
+ const draw=()=>{if(!valid()||run!==request)return;const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();const q=norm(search.value);
+ const filtered=records.filter(r=>{const match=!q||[r.full_name,r.phone,r.zone,r.information].some(v=>norm(v).includes(q));const f=filter.value,st=summary.state;return match&&(f==="all"||f==="hired"&&st(r.hired)==="Sí"||f==="viable"&&st(r.viable)==="Sí"||f==="notviable"&&st(r.viable)==="No"||f==="unknown"&&st(r.viable)==="Sin información"||f==="possible"&&summary.possible(r)||f==="duplicate"&&(summary.phoneCounts.get(String(r.phone??"").replace(/\D/g,""))||0)>1||f==="unnamed"&&!norm(r.full_name)||f==="departure"&&st(r.departure)==="Sí");});
+ tally.textContent=filtered.length+" de "+records.length+" registros";const table=el("table");table.style.cssText="width:100%;border-collapse:collapse;white-space:normal";const head=el("thead"),hr=el("tr");for(const name of ["Nombre","Teléfono","Zona","Edad","Experiencia","Información","Viable","Contratado","Baja","Origen"]){const th=el("th",name);th.scope="col";th.style.padding="8px";hr.append(th);}head.append(hr);table.append(head);const body=el("tbody");
+ for(const r of filtered){const tr=el("tr");const dup=(summary.phoneCounts.get(String(r.phone??"").replace(/\D/g,""))||0)>1;for(const v of [r.full_name||"Sin nombre",r.phone?(r.phone+(dup?" · Repetido":"")):"Sin dato",r.zone,r.age,summary.state(r.experience),r.information,summary.state(r.viable),summary.state(r.hired),summary.state(r.departure),r.source_sheet+" · "+r.source_row]){const td=el("td",String(v??"Sin dato"));td.style.cssText="padding:8px;border-top:1px solid #dce6f1";tr.append(td);}body.append(tr);}table.append(body);wrap.replaceChildren(table);};search.oninput=draw;filter.onchange=draw;draw();
+ }catch{if(valid()&&run===request)output.textContent="No fue posible consultar el historial protegido. Verifica tus permisos y conexión.";}return;
  }
  try{
  const count=async(field,stage)=>{let q=db.from("cl360_candidates").select("id",{count:"exact",head:true}).eq("workspace_id",WS).gte(field,p.from).lt(field,p.until);if(stage)q=q.eq("stage",stage);const r=await q;return r.error||!Number.isInteger(r.count)?null:r.count;};
@@ -1398,7 +1431,7 @@ function renderWeeklyWork(){
  show(p,[["Expedientes registrados",total],["Último contacto en la semana",contact],["Registrados en etapa entrevista",interview],["Registrados en etapa contratado",hired]],"Fuente: CRM, resultados del equipo; no atribución individual confirmada. Las etapas son actuales, no eventos históricos. Los datos del Excel se consultan por separado.");
  }catch{if(valid()&&run===request)output.textContent="No fue posible consultar los resultados.";}
  };
- refresh.onclick=query;date.onchange=query;source.onchange=()=>{if(source.value==="historical")date.value="2026-11-23";void query();};
+ refresh.onclick=query;date.onchange=query;source.onchange=()=>{void query();};
  print.onclick=()=>{if(!valid()||!saved)return;const w=window.open("","_blank");if(!w){alert("Permite ventanas emergentes para exportar el PDF.");return;}const doc=w.document;doc.title="Resumen semanal de trabajo - Astrid Araiza";const style=doc.createElement("style");style.textContent="body{font:15px Arial,sans-serif;color:#223049;max-width:720px;margin:40px auto;padding:20px}h1{font-size:26px}h2{font-size:18px}table{width:100%;border-collapse:collapse;margin:24px 0}td{padding:14px;border-bottom:1px solid #ddd}td:last-child{text-align:right;font-weight:bold}p{line-height:1.6}@page{size:A4;margin:18mm}@media print{body{margin:0;padding:0}button{display:none}}";doc.head.append(style);const add=(tag,text,parent=doc.body)=>{const x=doc.createElement(tag);x.textContent=text;parent.append(x);return x;};add("h1","Resultados semanales de reclutamiento");add("h2","Reclutadora: Astrid Araiza");add("p","Periodo: "+saved.p.start+" al "+saved.p.end+" · lunes a sábado");const table=add("table","");for(const [name,n] of saved.rows){const row=add("tr","",table);add("td",name,row);add("td",n===null?"No disponible":String(n),row);}add("p",saved.note);for(const [heading,items] of saved.sections){add("h2",heading);const t=add("table","");for(const [name,n] of items){const row=add("tr","",t);add("td",name,row);add("td",String(n),row);}}const b=add("button","Guardar como PDF / Imprimir");b.onclick=()=>w.print();w.opener=null;w.focus();w.print();};
  void query();
 }
