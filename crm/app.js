@@ -701,6 +701,15 @@ function andyManageAgendaStep(d,answer,people,tasks,selection,actor,now=Date.now
 }
 
 
+function andyCreateChoice(value){
+ const n=String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[¿?¡!.,]/g," ").replace(/\s+/g," ").trim();
+ if(/^(?:cancelar|cancela|salir|descartar|ninguno|no gracias)$/.test(n))return "cancel";
+ const choice=n.replace(/^(?:(?:quiero|necesito|prefiero)\s+)?(?:(?:crear|registrar|agregar|agendar|programar|dar de alta)\s+)?(?:(?:un|una|el|la|nuevo|nueva)\s+)*/,"");
+ if(/^(?:1|candidat[oa]s?|contactos?|expedientes?|postulacion|whats\s*app)$/.test(choice))return "candidate";
+ if(/^(?:2|registro diario|registro semanal|trabajo semanal|resumen semanal|registro de trabajo|contacto del resumen semanal)$/.test(choice))return "weekly";
+ if(/^(?:3|cita|entrevista|llamada|actividad|seguimiento|tarea)$/.test(choice))return choice==="entrevista"?"interview":choice==="llamada"?"call":"agenda";
+ return null;
+}
 function andyUnderstand(question){
  const raw=String(question||"").trim();
  let q=raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[¿?¡!]/g," ").replace(/\s+/g," ").trim();
@@ -719,7 +728,9 @@ function andyUnderstand(question){
   if(task&&agendaEdit)action="agendaEdit";
   else if(task&&addTask&&!/\b(nota|observacion)\b/.test(q))action="agenda";
   else if(edit&&(/\b(etapa|estado|nota|observacion|historial)\b/.test(q)||person&&/\b(actualiz|modific|cambi|edit|correg)\w*/.test(q)))action="edit";
+  else if(/\b(?:registro diario|registro semanal|registro de trabajo)\b/.test(q)&&addPerson)action="createWeekly";
   else if(person&&addPerson)action="registration";
+  else if(/\b(?:crear|crea|creame|registrar|registra|registrame|agregar|agrega|capturar|captura|dar de alta|hacer|generar|iniciar)\s+(?:(?:un|una|el|la|nuevo|nueva)\s+)*(?:registro|alta|contacto)\b/.test(q)||/^(?:ayudame a )?(?:registrar|dar de alta)$/.test(q))action="createChoice";
  }
  let read=q;
  if(/\b(que tengo por hacer|que me falta hacer|que tengo que hacer|que hay por hacer|que me toca hacer|que tengo para hoy|como esta mi agenda|que sigue hoy|que me falta atender)\b/.test(q))read="que pendientes tengo";
@@ -989,11 +1000,18 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   launch.setAttribute("aria-label",positive.length?"Hablar con Andy, "+positive.length+" áreas por revisar":"Hablar con Andy");
  }
  pane._andyProactive=updateProactive;
- let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=andyDossierTerms(q)?understood.q:understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
+ let previousTopic=null;let createChoice=false;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=andyDossierTerms(q)?understood.q:understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
  const memory=andyMemoryIntent(q);
  const performance=andyPerformanceIntent(contextual);const strategy=andyStrategyIntent(q);
- const dossierRequest=!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&!goalDraft&&andyDossierTerms(q);const dossierAnswer=dossierRequest?await andyDossierAnswer(q,()=>canLoad&&user?.id===owner&&pane.isConnected):null;
- if(dossierAnswer){a=dossierAnswer;}else if(!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&(goalDraft||strategy)){
+ const dossierRequest=!createChoice&&!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&!goalDraft&&andyDossierTerms(q);const dossierAnswer=dossierRequest?await andyDossierAnswer(q,()=>canLoad&&user?.id===owner&&pane.isConnected):null;
+ if(!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&!goalDraft&&(createChoice||understood.action==="createChoice"||understood.action==="createWeekly")){
+  const pick=understood.action==="createWeekly"?"weekly":createChoice?andyCreateChoice(q):null;
+  if(pick==="cancel"){createChoice=false;a={text:"De acuerdo, cancelé la solicitud. No guardé ningún dato."};}
+  else if(pick==="candidate"){createChoice=false;intake={step:"source"};a={text:"Perfecto. ¿El candidato llegó por WhatsApp o por Messenger? Puedes escribir «cancelar» en cualquier momento."};}
+  else if(pick==="weekly"){createChoice=false;a=weeklyShortcutAllowed()?{text:"Claro. Abre tu resumen semanal y toca «Nuevo registro diario». Ahí puedes capturar los datos que ya tengas, sin inventar información faltante. Por ahora este tipo de registro se guarda desde el formulario.",target:"resumen"}:{text:"Tu cuenta no tiene acceso al formulario de trabajo semanal."};}
+  else if(pick==="agenda"||pick==="interview"||pick==="call"){createChoice=false;agenda={step:"candidate",kind:pick==="interview"?"interview":"other"};a={text:"Claro. ¿Para qué candidato con postulación formalizada quieres programar la actividad? Escribe su nombre completo. Si es un contacto del registro semanal, puedes registrar su cita desde su expediente semanal."};}
+  else{createChoice=true;a={text:"¡Claro! ¿Qué quieres registrar?\n1. Un candidato nuevo.\n2. Un registro diario de trabajo semanal.\n3. Una cita, entrevista o seguimiento.\nPuedes responder con el número, el tipo de registro o «cancelar»."};}
+ }else if(dossierAnswer){a=dossierAnswer;}else if(!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&(goalDraft||strategy)){
   const permitted=()=>canLoad&&user?.id===owner&&pane.isConnected&&["owner","admin","manager"].includes(staffRole);
   if(!permitted()){goalDraft=null;a={text:"Las metas del equipo requieren permisos de dirección."};}
   else if(goalDraft){
