@@ -701,6 +701,29 @@ function andyMemoryIntent(question){
  return {action:"unsupported"};
 }
 
+
+function andyProactiveSnapshot(people,tasks,external,internal,actor,now,ready,preference){
+ const owned=id=>!id||id===actor;
+ const restricted=new Set(external.filter(x=>x.intake?.declined).map(x=>x.candidate_id).filter(Boolean));
+ const pending=tasks.filter(t=>t.status==="pending"&&owned(t.assigned_user_id)&&!restricted.has(t.candidate_id));
+ const due=t=>Date.parse(t.due_at);
+ const overdue=pending.filter(t=>Number.isFinite(due(t))&&due(t)<now);
+ const upcoming=pending.filter(t=>followupKind(t.title)==="interview"&&due(t)>=now&&due(t)<=now+24*3600000);
+ const fresh=ready?people.filter(c=>c.stage==="new"&&!c.last_contact_at&&owned(c.assigned_user_id)&&!restricted.has(c.id)):null;
+ const calls=pending.filter(t=>followupKind(t.title)==="call"&&due(t)>=now&&due(t)<=now+24*3600000);
+ const waiting=ready?buildOperationsGroups(external,internal,people,tasks,now,"mine",actor).filter(g=>["calls","handoff","chats"].includes(g.key)).flatMap(g=>g.items):null;
+ const rows=[
+  {key:"overdue",count:overdue.length,label:"Seguimientos vencidos",target:"seguimientos"},
+  {key:"interviews",count:upcoming.length,label:"Entrevistas en las próximas 24 h",target:"seguimientos"},
+  {key:"calls",count:calls.length,label:"Llamadas en las próximas 24 h",target:"seguimientos"},
+  {key:"waiting",count:waiting===null?null:waiting.length,label:"Conversaciones por revisar",target:"conversaciones"},
+  {key:"fresh",count:fresh===null?null:fresh.length,label:"Expedientes nuevos sin contacto registrado",target:"candidatos"}
+ ];
+ const order=["overdue",...(preference&&preference!=="overdue"?[preference]:[]),"interviews","calls","waiting","fresh"];
+ rows.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key));
+ return rows;
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -708,7 +731,7 @@ function mountPrivateAndy(){
  const launch=el("button","btn andy-private-launch","Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
  const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
  const head=el("div","andy-private-head"),h=el("div","andy-identity"),close=el("button","btn ghost","Cerrar");close.type="button";const identity=el("div","andy-identity-copy"),state=el("span","andy-state","Disponible");state.setAttribute("role","status");identity.append(el("span","","Andy · Compás Fly"),state);h.append(identity);head.append(h,close);pane.dataset.voiceState="ready";
- const note=el("p","small","Operaciones privadas con confirmación. La IA opcional recibe únicamente consultas generales predefinidas e indicadores agregados.");
+ const brief=el("details","andy-proactive-brief"),briefTitle=el("summary","","Prioridades de hoy"),briefBody=el("div","");brief.append(briefTitle,briefBody);const note=el("p","small","Operaciones privadas con confirmación. La IA opcional recibe únicamente consultas generales predefinidas e indicadores agregados.");
  const aiToggle=el("input","");aiToggle.type="checkbox";aiToggle.disabled=!["owner","admin","manager"].includes(staffRole);
  const aiLabel=el("label","small");aiLabel.style.cssText="display:flex;gap:7px;align-items:center";aiLabel.append(aiToggle,document.createTextNode("Orientación con IA generativa"));
  let lastGeneralTopic=null;aiToggle.onchange=()=>{lastGeneralTopic=null;};
@@ -768,7 +791,22 @@ function mountPrivateAndy(){
  voiceObserver.observe(pane,{attributes:true,attributeFilter:["class"]});voiceObserver.observe(root,{childList:true});
 const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
  let prefs={},memoryDraft=null;const memoryValid=()=>canLoad&&user?.id===owner&&pane.isConnected;
- async function loadPrefs(){const result=await db.from('cl360_andy_preferences').select('preference,value').eq('workspace_id',WS).eq('user_id',owner);if(!memoryValid()||result.error)return false;prefs=Object.fromEntries((result.data||[]).filter(x=>ANDY_PREFS[x.preference]?.values[x.value]).map(x=>[x.preference,x.value]));if(!auto.disabled)auto.checked=prefs.voice==='on';return true;}
+ async function loadPrefs(){const result=await db.from('cl360_andy_preferences').select('preference,value').eq('workspace_id',WS).eq('user_id',owner);if(!memoryValid()||result.error)return false;prefs=Object.fromEntries((result.data||[]).filter(x=>ANDY_PREFS[x.preference]?.values[x.value]).map(x=>[x.preference,x.value]));if(!auto.disabled)auto.checked=prefs.voice==='on';updateProactive();return true;}
+ 
+ function updateProactive(){
+  if(!memoryValid())return;
+  const ready=operationsLoaded&&!messengerUnavailable&&!conversationsLoadError;
+  const rows=andyProactiveSnapshot(candidates,followups,messengerContacts,threads,owner,Date.now(),ready,prefs.priority);
+  const positive=rows.filter(x=>x.count>0),unknown=rows.some(x=>x.count===null);
+  briefTitle.textContent=positive.length?"Andy · "+positive.length+" áreas por revisar":unknown?"Andy · consulta parcial":"Andy · sin pendientes detectados";
+  briefBody.replaceChildren();
+  const summary=el("p","small","Mis casos y sin asignar · registros cargados. "+(unknown?"Bandeja incompleta: algunos indicadores no están disponibles.":"Prioridad: vencimientos antes que preferencias."));
+  briefBody.append(summary);
+  for(const x of rows){const line=el("button","btn ghost",x.label+": "+(x.count===null?"No disponible":x.count));line.type="button";line.onclick=()=>{if(!memoryValid())return;stopVoice();pane.classList.add("hide");navigate(x.target);};briefBody.append(line);}
+  launch.textContent=positive.length?"Hablar con Andy · "+positive.length:"Hablar con Andy";
+  launch.setAttribute("aria-label",positive.length?"Hablar con Andy, "+positive.length+" áreas por revisar":"Hablar con Andy");
+ }
+ pane._andyProactive=updateProactive;
  let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
  const memory=andyMemoryIntent(q);
  if(!agendaEdit&&!agenda&&!edit&&!intake&&(memoryDraft||memory)){
@@ -857,9 +895,9 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;if((auto.checked||liveActive)&&validVoice()){if(liveActive){const safeTopic=andyGeneralTopic(q);const safeGreeting=andySmallTalk(q);if(a.generated&&safeTopic||safeGreeting){playVoice(lastSpeech);}else{endLive();voiceStatus.textContent="Respuesta disponible en texto. El modo continuo se pausó para proteger los datos del CRM.";}}else playVoice(lastSpeech);}if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
 
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;const keepLive=liveActive; if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(utterance){utterance=null;speaking=false;synth.cancel();}if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}if(!keepLive)stopVoice();input.value="";ask(q);};
- launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
+ launch.onclick=()=>{refreshSelect();updateProactive();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
  bubble("Andy","¡Hola! Soy Andy. Estoy aquí para ayudarte con el reclutamiento. Podemos revisar tus pendientes, hablar de un candidato o consultar cómo van los resultados. ¿Por dónde empezamos?");
- pane.append(head,note,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);void loadPrefs();lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
+ pane.append(head,note,brief,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);updateProactive();void loadPrefs();lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
 }
 
 function mountAndyExecutive(){
@@ -1472,6 +1510,7 @@ $("inbox-filter").addEventListener("change",renderInbox);
 $("settings-signout").addEventListener("click",()=> $("signout").click());
 function renderHome(){
  mountPrivateAndy();
+ $("andy-private-pane")?._andyProactive?.();
  renderOperationsCenter();
  // Evita contar dos veces una conversación Messenger vinculada a la bandeja interna.
  const fullInbox=operationsLoaded&&!conversationsLoadError&&!messengerUnavailable;
