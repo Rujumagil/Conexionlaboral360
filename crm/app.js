@@ -725,6 +725,49 @@ function andyProactiveSnapshot(people,tasks,external,internal,actor,now,ready,pr
 }
 
 
+
+function andyMarketingIntent(question){
+ const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ if(/\b(activar|desactivar|pausar|eliminar|publicar|cambiar presupuesto|subir presupuesto)\b/.test(q))return false;
+ if(/(?:costo|coste|cuanto cuesta|cuanto gastamos).*(?:candidat|postul|conversacion|clic|interaccion|contrat|entrevist)/.test(q))return true;
+ return /publicidad|marketing|meta ads|campanas?/.test(q)&&/rendimiento|resultados|inversion|gast|costo|mejor|compar|como va|recomend|metricas|resumen|impresiones|clics/.test(q);
+}
+function andyCampaignSummary(r,count,funnel,outcomes,now=Date.now()){
+ const n=v=>v==null||v===""||!Number.isFinite(Number(v))||Number(v)<0?"No disponible":String(v);
+ const money=v=>v===null||v===""||v===undefined||!Number.isFinite(Number(v))||Number(v)<0||!r.currency?"No disponible":Number(v).toFixed(2)+" "+r.currency;
+ const unit=v=>money(campaignUnitCost(r.spend,r.currency,v));
+ const clicks=r.clicks==null?null:Number(r.clicks);
+ const age=now-Date.parse(r.synced_at),stale=!Number.isFinite(age)||age>10800000||age<0;
+ const mapped=!!marketingPilotAlias[r.external_campaign_id];
+ const ctr=clicks!==null&&Number.isFinite(clicks)&&clicks>=0&&Number(r.impressions)>0?(100*clicks/Number(r.impressions)).toFixed(2)+"%":"No disponible";
+ return {stale,mapped,text:r.campaign_name+" · "+r.period_start+" a "+r.period_end+
+ "\nInversión: "+money(r.spend)+" · Impresiones: "+n(r.impressions)+" · Clics (todos): "+n(r.clicks)+" · CTR: "+ctr+
+ "\nCosto por clic: "+unit(clicks)+
+ "\nExpedientes atribuidos por UTM: "+n(mapped?count:null)+" · Costo por expediente: "+unit(mapped?count:null)+
+ "\nInteracciones web medidas con Andy: "+n(mapped?funnel?.[2]:null)+" · Costo por interacción: "+unit(mapped?funnel?.[2]:null)+
+ "\nExpedientes actualmente en entrevista: "+n(mapped?outcomes?.interview:null)+" · Actualmente contratados: "+n(mapped?outcomes?.hired:null)+
+ "\nCosto por expediente actualmente contratado: "+unit(mapped?outcomes?.hired:null)+
+ (stale?"\nAdvertencia: sincronización desactualizada o fecha no válida.":"")+
+ (!mapped?"\nNo existe una asociación UTM comprobada.":"")};
+}
+async function andyMarketingAnswer(question,valid){
+ const result=await db.from("evolution_meta_assigned_metrics").select("external_campaign_id,campaign_name,period_start,period_end,currency,spend,impressions,clicks,synced_at").eq("workspace_id",WS).order("campaign_name").limit(20);
+ if(!valid())return null;
+ if(result.error||!result.data?.length)return {text:"No pude obtener métricas de campañas asignadas. Revisa la sincronización de Marketing.",target:"marketing"};
+ const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ const q=norm(question),named=result.data.filter(r=>norm(r.campaign_name).length>=4&&q.includes(norm(r.campaign_name)));
+ const rows=(named.length?named:result.data).slice(0,6);
+ const summaries=await Promise.all(rows.map(async r=>{
+  const validDates=/^\d{4}-\d{2}-\d{2}$/.test(r.period_start)&&/^\d{4}-\d{2}-\d{2}$/.test(r.period_end)&&r.period_start<=r.period_end&&Number.isFinite(Date.parse(r.period_start))&&Number.isFinite(Date.parse(r.period_end));
+  const guarded=async fn=>{try{return await fn(r);}catch{return null;}};
+  const [count,funnel,outcomes]=validDates?await Promise.all([guarded(marketingCandidateCount),guarded(marketingFunnelCounts),guarded(marketingOutcomeCounts)]):[null,null,null];
+  return andyCampaignSummary(r,count,funnel,outcomes);
+ }));
+ if(!valid())return null;
+ const recommendation=summaries.some(x=>x.stale)?"Actualiza la sincronización antes de comparar inversión.":summaries.some(x=>!x.mapped)?"Comprueba la asociación UTM de las campañas antes de comparar su costo por expediente.":"Revisa el costo por expediente y las etapas actuales, comparando únicamente periodos y monedas equivalentes.";
+ return {text:"Marketing · periodos sincronizados por campaña:\n\n"+summaries.map(x=>x.text).join("\n\n")+"\n\n"+recommendation+"\nCosto por conversación Messenger: no disponible; no hay contador atribuido confirmado. Las interacciones web no son conversaciones Messenger. Los costos por etapa no son costos históricos de contratación. No modifico presupuestos. Mostrando hasta seis campañas de las veinte consultadas.",target:"marketing"};
+}
+
 function andyPerformanceIntent(question){
  const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  if(/\b(registrar|agendar|cancelar|reprogramar|modificar|actualizar)\b/.test(q)&&!/\b(cuantos|cuantas|rendimiento|resultados)\b/.test(q))return null;
@@ -859,7 +902,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   }else if(memory.action==="list"){const ok=await loadPrefs();a={text:!ok?"No pude consultar tu memoria.":Object.keys(prefs).length?"Estas son tus preferencias guardadas:\n"+Object.entries(prefs).map(([k,v])=>ANDY_PREFS[k].label+": "+ANDY_PREFS[k].values[v]).join("\n"):"Todavía no tienes preferencias guardadas."};}
   else if(memory.action==="unsupported")a={text:"Por privacidad solo guardo preferencias predefinidas: respuestas breves o detalladas, prioridad de seguimientos vencidos, entrevistas o llamadas, y lectura automática. No guardo nombres, notas ni conversaciones."};
   else{memoryDraft=memory;a={text:(memory.action==="save"?"Guardaré "+ANDY_PREFS[memory.key].label+": "+ANDY_PREFS[memory.key].values[memory.value]:memory.action==="delete"?"Eliminaré "+ANDY_PREFS[memory.key].label:"Eliminaré todas tus preferencias de Andy")+". Escribe «confirmo» o «cancelar»."};}
- }else if(!agendaEdit&&!agenda&&!edit&&!intake&&!understood.action&&!understood.negated&&!understood.hypothetical&&performance){a=await andyPerformanceAnswer(performance,()=>canLoad&&user?.id===owner&&pane.isConnected)||{text:'No pude consultar los indicadores.'};}else if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
+ }else if(!agendaEdit&&!agenda&&!edit&&!intake&&!understood.action&&!understood.negated&&!understood.hypothetical&&andyMarketingIntent(contextual)){a=await andyMarketingAnswer(contextual,()=>canLoad&&user?.id===owner&&pane.isConnected)||{text:'No pude consultar Marketing.'};}else if(!agendaEdit&&!agenda&&!edit&&!intake&&!understood.action&&!understood.negated&&!understood.hypothetical&&performance){a=await andyPerformanceAnswer(performance,()=>canLoad&&user?.id===owner&&pane.isConnected)||{text:'No pude consultar los indicadores.'};}else if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
  else if(agendaEdit||(!agenda&&!edit&&!intake&&wantsAgendaEdit)){
   if(!agendaEdit){agendaEdit={step:"candidate",action:understood.agendaAction,kind:understood.kind};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
   else{a=andyManageAgendaStep(agendaEdit,q,candidates,followups,selected,owner);if(a.done)agendaEdit=null;if(a.save){
