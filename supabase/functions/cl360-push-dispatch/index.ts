@@ -18,7 +18,7 @@ function validatedVapid(rawPub:string,rawPk:string){
 }
 
 const ws="c7ab2a78-08e0-4a29-8a3b-fadaf244002f";
-const labels:Record<string,string>={calls:"Solicitudes de llamada",handoff:"Atención humana",review:"Expedientes por revisar",interviews:"Entrevistas próximas",overdue:"Seguimientos vencidos"};
+const labels:Record<string,string>={calls:"Solicitudes de llamada",handoff:"Atención humana",review:"Expedientes por revisar",interviews:"Entrevistas próximas",overdue:"Seguimientos vencidos",daily_start:"Inicio de jornada",daily_end:"Cierre de jornada"};
 type Job={subscription_id:string;endpoint:string;p256dh:string;auth_key:string;batch_id:string;counts:Record<string,number>};
 Deno.serve(async req=>{
  const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
