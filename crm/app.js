@@ -801,6 +801,42 @@ async function andyPerformanceAnswer(intent,valid){
  return {text:"Rendimiento del equipo · "+label+":\n• Expedientes: "+fmt(total)+"\n• Actualmente sin contactar (etapa Nueva): "+fmt(newCount)+"\n• Actualmente en entrevista: "+fmt(interview)+"\n• Actualmente contratados: "+fmt(hired)+"\n• Proporción en etapa Contratado: "+ratio(hired,total)+(p?"\n• Expedientes con último contacto en el periodo (independiente de su fecha de registro): "+fmt(contacted):"")+"\n\nLas etapas son una fotografía actual, no eventos históricos. "+(newCount>0?"Recomendación: revisa los expedientes nuevos y los seguimientos vencidos.":"Recomendación: revisa las conversaciones pendientes y la agenda."),target:"candidatos"};
 }
 
+
+function andyStrategyIntent(question){
+ const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[¿?¡!]/g," ").trim();
+ if(/\b(no quiero|no cambies|no guardes|como puedo|que pasa si)\b/.test(q))return null;
+ if(/\b(establecer|establece|fijar|fija|configurar|configura|definir|define|cambiar|cambia|actualizar|actualiza)\b/.test(q)&&/\b(metas?|objetivos?)\b/.test(q))return {kind:"set"};
+ if(/\b(metas?|objetivos?)\b/.test(q)&&/avance|como|cuanto|cuantos|falta|cumpl|revis|consult|plan|semana|resumen|ver/.test(q))return {kind:"read"};
+ if(/plan (?:de trabajo|semanal|de reclutamiento)|estrategia semanal/.test(q))return {kind:"read"};
+ return null;
+}
+function andyGoalNumber(value){const q=String(value||"").trim();return /^\d{1,5}$/.test(q)&&Number(q)>=1&&Number(q)<=10000?Number(q):null;}
+function andyGoalWeek(now=Date.now()){
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Mexico_City",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(now));
+ const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));const d=new Date(p.year+"-"+p.month+"-"+p.day+"T00:00:00Z");const weekday=(d.getUTCDay()+6)%7;
+ d.setUTCDate(d.getUTCDate()-weekday);const start=d.toISOString().slice(0,10);d.setUTCDate(d.getUTCDate()+7);const end=d.toISOString().slice(0,10);
+ return {start,end,from:start+"T00:00:00-06:00",until:end+"T00:00:00-06:00",days:7-weekday};
+}
+function andyGoalProgress(actual,target,days){
+ if(!Number.isInteger(actual)||actual<0||!Number.isInteger(target)||target<=0)return null;
+ const remaining=Math.max(0,target-actual);return {remaining,percent:Math.round(100*actual/target),daily:Math.ceil(remaining/days)};
+}
+async function andyGoalRead(week,valid){
+ const count=field=>db.from("cl360_candidates").select("id",{count:"exact",head:true}).eq("workspace_id",WS).gte(field,week.from).lt(field,week.until);
+ const [goal,apps,contacts]=await Promise.all([db.from("cl360_weekly_goals").select("applications_target,contacts_target").eq("workspace_id",WS).eq("week_start",week.start).maybeSingle(),count("created_at"),count("last_contact_at")]);
+ if(!valid())return null;
+ if(goal.error)return {text:"No pude consultar las metas semanales. Verifica los permisos.",target:"executive"};
+ const actual=r=>!r.error&&Number.isInteger(r.count)?r.count:null;
+ const fmt=n=>n===null?"No disponible":String(n);
+ const rows=[["Postulaciones nuevas",actual(apps),goal.data?.applications_target],["Expedientes con último contacto",actual(contacts),goal.data?.contacts_target]];
+ let text="Plan semanal del equipo · "+week.start+" a antes de "+week.end+" (hora de Guadalajara)\n";
+ for(const [label,a,t] of rows){const p=andyGoalProgress(a,t,week.days);text+="\n"+label+": "+fmt(a)+" / "+(t??"Sin meta")+(p?" · "+p.percent+"% · Faltan "+p.remaining+" · Ritmo sugerido "+p.daily+" por día calendario":"");}
+ text+="\n\nQuedan "+week.days+" días calendario contando hoy. Los contactos son expedientes cuya última fecha de contacto pertenece a la semana, no número de llamadas.";
+ if(!goal.data)text+="\nAún no hay objetivos establecidos. Puedes decir «establecer metas semanales».";
+ else{const pa=andyGoalProgress(actual(apps),goal.data.applications_target,week.days),pc=andyGoalProgress(actual(contacts),goal.data.contacts_target,week.days);text+="\nAcciones sugeridas: atender vencimientos primero; "+(pc?.remaining>0?"revisar expedientes pendientes de contacto; ":"mantener los seguimientos al día; ")+(pa?.remaining>0?"revisar conversaciones abiertas y la atribución publicitaria.":"mantener la calidad de los registros.");}
+ return {text,target:"executive"};
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -867,7 +903,7 @@ function mountPrivateAndy(){
  const voiceObserver=new MutationObserver(()=>{if(!pane.isConnected){stopVoice();voiceObserver.disconnect();}else if(pane.classList.contains("hide"))stopVoice();});
  voiceObserver.observe(pane,{attributes:true,attributeFilter:["class"]});voiceObserver.observe(root,{childList:true});
 const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
- let prefs={},memoryDraft=null;const memoryValid=()=>canLoad&&user?.id===owner&&pane.isConnected;
+ let prefs={},memoryDraft=null,goalDraft=null;const memoryValid=()=>canLoad&&user?.id===owner&&pane.isConnected;
  async function loadPrefs(){const result=await db.from('cl360_andy_preferences').select('preference,value').eq('workspace_id',WS).eq('user_id',owner);if(!memoryValid()||result.error)return false;prefs=Object.fromEntries((result.data||[]).filter(x=>ANDY_PREFS[x.preference]?.values[x.value]).map(x=>[x.preference,x.value]));if(!auto.disabled)auto.checked=prefs.voice==='on';updateProactive();return true;}
  
  function updateProactive(){
@@ -886,8 +922,40 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  pane._andyProactive=updateProactive;
  let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
  const memory=andyMemoryIntent(q);
- const performance=andyPerformanceIntent(contextual);
- if(!agendaEdit&&!agenda&&!edit&&!intake&&(memoryDraft||memory)){
+ const performance=andyPerformanceIntent(contextual);const strategy=andyStrategyIntent(q);
+ if(!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&(goalDraft||strategy)){
+  const permitted=()=>canLoad&&user?.id===owner&&pane.isConnected&&["owner","admin","manager"].includes(staffRole);
+  if(!permitted()){goalDraft=null;a={text:"Las metas del equipo requieren permisos de dirección."};}
+  else if(goalDraft){
+   const command=String(q).trim().toLowerCase();
+   if(command==="cancelar"||command==="descartar"){goalDraft=null;a={text:"Cancelé el borrador de metas. No guardé cambios."};}
+   else if(goalDraft.step==="applications"||goalDraft.step==="contacts"){
+    const n=andyGoalNumber(q);
+    if(n===null)a={text:"Indica un número entero entre 1 y 10000, o escribe «cancelar»."};
+    else if(goalDraft.step==="applications"){goalDraft.applications=n;goalDraft.step="contacts";a={text:"¿Cuál será la meta semanal de expedientes contactados?"};}
+    else{goalDraft.contacts=n;goalDraft.step="confirm";a={text:"Metas del equipo para la semana que inicia "+goalDraft.week.start+": "+goalDraft.applications+" postulaciones nuevas y "+goalDraft.contacts+" expedientes contactados. Escribe «confirmo» para guardar o «cancelar»."};}
+   }else if(command!=="confirmo")a={text:"Escribe «confirmo» para guardar los objetivos o «cancelar»."};
+   else{const draft=goalDraft;goalDraft=null;
+    if(!permitted()||andyGoalWeek().start!==draft.week.start)a={text:"La sesión o la semana cambió. No guardé las metas. Inicia otra solicitud."};
+    else{
+     const current=await db.from("cl360_weekly_goals").select("applications_target,contacts_target").eq("workspace_id",WS).eq("week_start",draft.week.start).maybeSingle();
+     if(current.error||JSON.stringify(current.data)!==JSON.stringify(draft.original)||!permitted())a={text:"Las metas cambiaron o no pude verificarlas. No guardé cambios; vuelve a consultarlas."};
+     else{const values={applications_target:draft.applications,contacts_target:draft.contacts};let query;
+      if(draft.original)query=db.from("cl360_weekly_goals").update(values).eq("workspace_id",WS).eq("week_start",draft.week.start).eq("applications_target",draft.original.applications_target).eq("contacts_target",draft.original.contacts_target);
+      else query=db.from("cl360_weekly_goals").insert({workspace_id:WS,week_start:draft.week.start,...values});
+      const result=await query.select("applications_target,contacts_target").single();
+      const verified=!result.error&&result.data?.applications_target===draft.applications&&result.data?.contacts_target===draft.contacts;
+      a={text:verified?"Listo. Guardé las metas semanales del equipo: "+draft.applications+" postulaciones y "+draft.contacts+" expedientes contactados.":"No pude confirmar el guardado. Consulta las metas antes de reintentar.",target:"executive"};
+      if(verified&&activeView==="executive")void refreshExecutiveGoals();
+     }
+    }
+   }
+  }else if(strategy.kind==="read")a=await andyGoalRead(andyGoalWeek(),permitted)||{text:"No pude consultar el plan semanal."};
+  else{const week=andyGoalWeek();const current=await db.from("cl360_weekly_goals").select("applications_target,contacts_target").eq("workspace_id",WS).eq("week_start",week.start).maybeSingle();
+   if(current.error||!permitted())a={text:"No pude consultar las metas actuales. No iniciaré cambios."};
+   else{goalDraft={step:"applications",week,original:current.data};a={text:"Vamos a definir las metas del equipo para la semana que inicia "+week.start+"."+(current.data?" Actualmente están configuradas "+current.data.applications_target+" postulaciones y "+current.data.contacts_target+" contactos.":"")+" ¿Cuántas postulaciones nuevas quieres registrar? Escribe «cancelar» para salir."};}
+  }
+ }else if(!agendaEdit&&!agenda&&!edit&&!intake&&(memoryDraft||memory)){
   if(memoryDraft){
    const command=String(q).trim().toLowerCase();
    if(command==="cancelar"||command==="descartar"){memoryDraft=null;a={text:"Cancelé el cambio de memoria."};}
