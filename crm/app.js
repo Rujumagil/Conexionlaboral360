@@ -683,6 +683,24 @@ async function andyGeneralAI(topic,valid){
  return {text:result.reply.trim(),generated:true};
 }
 
+
+const ANDY_PREFS={response_style:{label:"Estilo de respuesta",values:{brief:"Breve",detailed:"Detallado"}},priority:{label:"Prioridad preferida",values:{overdue:"Seguimientos vencidos",interviews:"Entrevistas",calls:"Llamadas"}},voice:{label:"Lectura automática",values:{on:"Activada",off:"Desactivada"}}};
+function andyMemoryIntent(question){
+ const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[¿?¡!.,]/g,"").trim().replace(/^andy\s+/,"");
+ if(/^(que recuerdas(?: de mi| de mis preferencias)?|mis preferencias|ver memoria|consulta mi memoria)$/.test(q))return {action:"list"};
+ if(/^(borra|olvida|elimina) (?:toda (?:mi |la )?memoria|todas mis preferencias|mi memoria)$/.test(q))return {action:"deleteAll"};
+ const forget=q.match(/^(?:olvida|borra|elimina) (?:mi |la |mis )?(?:preferencia de )?(estilo|respuestas|prioridad|prioridades|voz|lectura automatica)$/);
+ if(forget)return {action:"delete",key:/voz|lectura/.test(forget[1])?"voice":/prioridad/.test(forget[1])?"priority":"response_style"};
+ const remember=q.match(/^(?:recuerda que |recuerda |guarda que |guarda mi preferencia de )(.+)$/);
+ if(!remember)return null;
+ const v=remember[1];
+ if(/^(?:prefiero )?(?:respuestas? (?:cortas?|breves?)|estilo breve)$/.test(v))return {action:"save",key:"response_style",value:"brief"};
+ if(/^(?:prefiero )?(?:respuestas? detalladas?|estilo detallado)$/.test(v))return {action:"save",key:"response_style",value:"detailed"};
+ if(/^(?:prefiero |quiero )?(?:priorizar |revisar primero )?(?:los |las )?(seguimientos vencidos|entrevistas|llamadas)$/.test(v))return {action:"save",key:"priority",value:{"seguimientos vencidos":"overdue",entrevistas:"interviews",llamadas:"calls"}[v.match(/(seguimientos vencidos|entrevistas|llamadas)$/)[1]]};
+ if(/^(?:prefiero |quiero )?(?:activar|desactivar) (?:la )?lectura automatica$/.test(v))return {action:"save",key:"voice",value:v.includes("desactivar")?"off":"on"};
+ return {action:"unsupported"};
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -749,8 +767,26 @@ function mountPrivateAndy(){
  const voiceObserver=new MutationObserver(()=>{if(!pane.isConnected){stopVoice();voiceObserver.disconnect();}else if(pane.classList.contains("hide"))stopVoice();});
  voiceObserver.observe(pane,{attributes:true,attributeFilter:["class"]});voiceObserver.observe(root,{childList:true});
 const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
+ let prefs={},memoryDraft=null;const memoryValid=()=>canLoad&&user?.id===owner&&pane.isConnected;
+ async function loadPrefs(){const result=await db.from('cl360_andy_preferences').select('preference,value').eq('workspace_id',WS).eq('user_id',owner);if(!memoryValid()||result.error)return false;prefs=Object.fromEntries((result.data||[]).filter(x=>ANDY_PREFS[x.preference]?.values[x.value]).map(x=>[x.preference,x.value]));if(!auto.disabled)auto.checked=prefs.voice==='on';return true;}
  let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
- if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
+ const memory=andyMemoryIntent(q);
+ if(!agendaEdit&&!agenda&&!edit&&!intake&&(memoryDraft||memory)){
+  if(memoryDraft){
+   const command=String(q).trim().toLowerCase();
+   if(command==="cancelar"||command==="descartar"){memoryDraft=null;a={text:"Cancelé el cambio de memoria."};}
+   else if(command!=="confirmo"){a={text:"Escribe «confirmo» para aplicar el cambio de memoria o «cancelar»."};}
+   else{const draft=memoryDraft;memoryDraft=null;
+    let result;
+    if(draft.action==="save")result=await db.from("cl360_andy_preferences").upsert({workspace_id:WS,user_id:owner,preference:draft.key,value:draft.value,updated_at:new Date().toISOString()},{onConflict:"workspace_id,user_id,preference"}).select("preference,value").single();
+    else{let query=db.from("cl360_andy_preferences").delete().eq("workspace_id",WS).eq("user_id",owner);if(draft.action==="delete")query=query.eq("preference",draft.key);result=await query.select("preference");}
+    if(result.error||!await loadPrefs())a={text:"No pude verificar el cambio de memoria. Consulta tus preferencias antes de reintentar."};
+    else{const verified=draft.action==="save"?prefs[draft.key]===draft.value:draft.action==="delete"?!prefs[draft.key]:Object.keys(prefs).length===0;a={text:verified?(draft.action==="save"?"Listo. Guardé tu preferencia: "+ANDY_PREFS[draft.key].values[draft.value]+".":"Listo. Eliminé la preferencia solicitada de tu memoria operativa."):"No pude confirmar el cambio."};}
+   }
+  }else if(memory.action==="list"){const ok=await loadPrefs();a={text:!ok?"No pude consultar tu memoria.":Object.keys(prefs).length?"Estas son tus preferencias guardadas:\n"+Object.entries(prefs).map(([k,v])=>ANDY_PREFS[k].label+": "+ANDY_PREFS[k].values[v]).join("\n"):"Todavía no tienes preferencias guardadas."};}
+  else if(memory.action==="unsupported")a={text:"Por privacidad solo guardo preferencias predefinidas: respuestas breves o detalladas, prioridad de seguimientos vencidos, entrevistas o llamadas, y lectura automática. No guardo nombres, notas ni conversaciones."};
+  else{memoryDraft=memory;a={text:(memory.action==="save"?"Guardaré "+ANDY_PREFS[memory.key].label+": "+ANDY_PREFS[memory.key].values[memory.value]:memory.action==="delete"?"Eliminaré "+ANDY_PREFS[memory.key].label:"Eliminaré todas tus preferencias de Andy")+". Escribe «confirmo» o «cancelar»."};}
+ }else if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
  else if(agendaEdit||(!agenda&&!edit&&!intake&&wantsAgendaEdit)){
   if(!agendaEdit){agendaEdit={step:"candidate",action:understood.agendaAction,kind:understood.kind};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
   else{a=andyManageAgendaStep(agendaEdit,q,candidates,followups,selected,owner);if(a.done)agendaEdit=null;if(a.save){
@@ -815,7 +851,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  const general=andyGeneralTopic(q);
  const topic=general?.key==="continuacion"?(lastGeneralTopic?{...lastGeneralTopic,prompt:lastGeneralTopic.prompt+" Amplía la recomendación con un siguiente paso concreto."}:null):general;
  if(aiToggle.checked&&["owner","admin","manager"].includes(staffRole)&&topic&&!selected){
-  try{a=await andyGeneralAI(topic,()=>canLoad&&user?.id===owner&&pane.isConnected&&aiToggle.checked);}catch{a=null;}
+  try{a=await andyGeneralAI({...topic,prompt:topic.prompt+(prefs.response_style==='brief'?' Responde en máximo tres frases.':prefs.response_style==='detailed'?' Explica los pasos con detalle.':'')+(prefs.priority?' Considera mi preferencia de revisar '+ANDY_PREFS.priority.values[prefs.priority]+' sin ignorar vencimientos urgentes.':'')},()=>canLoad&&user?.id===owner&&pane.isConnected&&aiToggle.checked);}catch{a=null;}
   if(a){lastGeneralTopic=topic;}else{a=await andyOperationalAnswer(contextual)||privateAndyAnswer(contextual,selected);a.text="La IA generativa no está disponible ahora. "+a.text;}
  }else a=andySmallTalk(q)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);
  }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!canLoad||user?.id!==owner||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;if((auto.checked||liveActive)&&validVoice()){if(liveActive){const safeTopic=andyGeneralTopic(q);const safeGreeting=andySmallTalk(q);if(a.generated&&safeTopic||safeGreeting){playVoice(lastSpeech);}else{endLive();voiceStatus.textContent="Respuesta disponible en texto. El modo continuo se pausó para proteger los datos del CRM.";}}else playVoice(lastSpeech);}if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{pane.classList.add("hide");navigate(a.target);};b.append(action);}};
@@ -823,7 +859,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;const keepLive=liveActive; if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(utterance){utterance=null;speaking=false;synth.cancel();}if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}if(!keepLive)stopVoice();input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();pane.classList.toggle("hide");if(!pane.classList.contains("hide"))input.focus();};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
  bubble("Andy","¡Hola! Soy Andy. Estoy aquí para ayudarte con el reclutamiento. Podemos revisar tus pendientes, hablar de un candidato o consultar cómo van los resultados. ¿Por dónde empezamos?");
- pane.append(head,note,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
+ pane.append(head,note,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);void loadPrefs();lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
 }
 
 function mountAndyExecutive(){
