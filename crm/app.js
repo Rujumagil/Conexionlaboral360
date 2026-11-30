@@ -1354,10 +1354,54 @@ $("search").addEventListener("input",renderCandidates);$("filter-stage").addEven
 /* App navigation, pipeline and internal conversations */
 const appViews={
  inicio:"Centro de operaciones",vacantes:"Vacantes",candidatos:"Candidatos",pipeline:"Pipeline de reclutamiento",
- conversaciones:"Mensajes y atención humana",seguimientos:"Seguimientos",fly:"Andy · Compás Fly",executive:"Andy Executive",marketing:"Marketing y campañas",ajustes:"Configuración"
+ conversaciones:"Mensajes y atención humana",seguimientos:"Seguimientos",fly:"Andy · Compás Fly",executive:"Andy Executive",marketing:"Marketing y campañas",resumen:"Resumen semanal de trabajo",ajustes:"Configuración"
 };
 
 (()=>{const settings=$("view-ajustes");if(!settings)return;const nav=document.querySelector('[data-nav="fly"]');if(nav){const b=document.createElement("button");b.type="button";b.className="nav-item";b.dataset.nav="executive";b.innerHTML='<span class="nav-icon" aria-hidden="true">✦</span> Andy Executive';nav.after(b);}const view=document.createElement("section");view.id="view-executive";view.dataset.view="executive";view.className="app-view hide";settings.before(view);})();
+
+
+(()=>{
+ const settings=$("view-ajustes"),nav=document.querySelector('[data-nav="seguimientos"]');if(!settings||!nav)return;
+ const button=document.createElement("button");button.type="button";button.className="nav-item";button.dataset.nav="resumen";button.textContent="▤ Resumen semanal de trabajo";nav.after(button);
+ const view=document.createElement("section");view.className="app-view hide";view.dataset.view="resumen";view.id="view-resumen";settings.before(view);
+})();
+function weeklyWorkPeriod(value){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+ const d=new Date(value+"T00:00:00Z");if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==value)return null;
+ d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));const start=d.toISOString().slice(0,10);
+ d.setUTCDate(d.getUTCDate()+5);const end=d.toISOString().slice(0,10);d.setUTCDate(d.getUTCDate()+1);
+ return {start,end,from:start+"T00:00:00-06:00",until:d.toISOString().slice(0,10)+"T00:00:00-06:00"};
+}
+let weeklyWorkVersion=0;
+function renderWeeklyWork(){
+ const panel=$("view-resumen");if(!panel||!canLoad)return;
+ const actor=user?.id,version=++weeklyWorkVersion,valid=()=>canLoad&&user?.id===actor&&panel.isConnected&&version===weeklyWorkVersion;
+ panel.replaceChildren();
+ const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
+ const card=el("section",undefined,"panel");panel.append(card);
+ card.append(el("h2","Resumen semanal de trabajo"),el("p","Reclutadora: Astrid Araiza","small"));
+ const label=el("label","Selecciona cualquier fecha de la semana (lunes a sábado)");const date=el("input",undefined,"field");date.type="date";date.value=andyGoalWeek().start;label.append(date);card.append(label);
+ const source=el("select",undefined,"field");source.setAttribute("aria-label","Origen de resultados");
+ for(const [v,t] of [["crm","Registros del CRM"],["historical","Resumen histórico del Excel · 23–28 nov 2026"]]){const o=el("option",t);o.value=v;source.append(o);}card.append(source);
+ const controls=el("div",undefined,"settings-actions"),refresh=el("button","Consultar semana","btn yellow"),print=el("button","Exportar PDF","btn ghost");refresh.type=print.type="button";print.disabled=true;controls.append(refresh,print);card.append(controls);
+ const output=el("div");output.setAttribute("role","status");card.append(output);
+ let saved=null,request=0;
+ const show=(p,rows,note)=>{saved={p,rows,note};output.replaceChildren(el("h3",p.start+" al "+p.end),el("p",note,"small"));const grid=el("div",undefined,"fly-metric-grid");for(const [name,n] of rows){const c=el("div",undefined,"fly-mini-metric");c.append(el("strong",n===null?"No disponible":String(n)),el("span",name));grid.append(c);}output.append(grid);print.disabled=false;};
+ const query=async()=>{const run=++request;saved=null;print.disabled=true;output.replaceChildren(el("p","Consultando resultados…"));const p=weeklyWorkPeriod(date.value);if(!p){output.textContent="Selecciona una fecha válida.";return;}date.value=p.start;
+ if(source.value==="historical"){
+ if(p.start!=="2026-11-23"){output.textContent="No existe un resumen histórico importado para esta semana.";return;}
+ show(p,[["Registros",26],["Viables (valoración humana)",11],["No viables",10],["Sin valoración",5],["Contratados marcados",1],["Bajas marcadas",0]],"Fuente: Excel de Astrid, 23–28 noviembre. Conteos de filas, no personas únicas; no hay fechas individuales. No se han importado expedientes.");return;
+ }
+ try{
+ const count=async(field,stage)=>{let q=db.from("cl360_candidates").select("id",{count:"exact",head:true}).eq("workspace_id",WS).gte(field,p.from).lt(field,p.until);if(stage)q=q.eq("stage",stage);const r=await q;return r.error||!Number.isInteger(r.count)?null:r.count;};
+ const [total,contact,interview,hired]=await Promise.all([count("created_at"),count("last_contact_at"),count("created_at","interview"),count("created_at","hired")]);if(!valid()||run!==request)return;
+ show(p,[["Expedientes registrados",total],["Último contacto en la semana",contact],["Registrados en etapa entrevista",interview],["Registrados en etapa contratado",hired]],"Fuente: CRM, resultados del equipo; no atribución individual confirmada. Las etapas son actuales, no eventos históricos. Los datos del Excel se consultan por separado.");
+ }catch{if(valid()&&run===request)output.textContent="No fue posible consultar los resultados.";}
+ };
+ refresh.onclick=query;date.onchange=query;source.onchange=()=>{if(source.value==="historical")date.value="2026-11-23";void query();};
+ print.onclick=()=>{if(!valid()||!saved)return;const w=window.open("","_blank");if(!w){alert("Permite ventanas emergentes para exportar el PDF.");return;}const doc=w.document;doc.title="Resumen semanal de trabajo - Astrid Araiza";const style=doc.createElement("style");style.textContent="body{font:15px Arial,sans-serif;color:#223049;max-width:720px;margin:40px auto;padding:20px}h1{font-size:26px}h2{font-size:18px}table{width:100%;border-collapse:collapse;margin:24px 0}td{padding:14px;border-bottom:1px solid #ddd}td:last-child{text-align:right;font-weight:bold}p{line-height:1.6}@page{size:A4;margin:18mm}@media print{body{margin:0;padding:0}button{display:none}}";doc.head.append(style);const add=(tag,text,parent=doc.body)=>{const x=doc.createElement(tag);x.textContent=text;parent.append(x);return x;};add("h1","Resultados semanales de reclutamiento");add("h2","Reclutadora: Astrid Araiza");add("p","Periodo: "+saved.p.start+" al "+saved.p.end+" · lunes a sábado");const table=add("table","");for(const [name,n] of saved.rows){const row=add("tr","",table);add("td",name,row);add("td",n===null?"No disponible":String(n),row);}add("p",saved.note);const b=add("button","Guardar como PDF / Imprimir");b.onclick=()=>w.print();w.opener=null;w.focus();w.print();};
+ void query();
+}
 
 /* Marketing: métricas de expedientes cargados, sin simulaciones ni píxel. */
 (()=>{
@@ -1578,13 +1622,15 @@ for(const [id,action] of [["crm-push-enable","enable"],["crm-push-test","test"],
 
 function viewFromLocation(){
  const prefix=routeBase.pathname;
+ if(new URLSearchParams(location.search).get("vista")==="resumen")return "resumen";
  const remainder=location.pathname.startsWith(prefix)?location.pathname.slice(prefix.length).replace(/^\/+|\/+$/g,""):"";
  return appViews[remainder]?remainder:"inicio";
 }
 const initialRoute=viewFromLocation();
 function urlForView(view,candidateId){
- const href=view==="inicio"?"./":view+"/";
+ const href=view==="inicio"||view==="resumen"?"./":view+"/";
  const u=new window.URL(href,routeBase);
+ if(view==="resumen")u.searchParams.set("vista","resumen");
  if(candidateId)u.searchParams.set("candidato",candidateId);
  return u;
 }
@@ -1613,6 +1659,7 @@ function navigate(view,candidateId=null,fromHistory=false){
  if(view==="fly")renderFlyAgents();
  if(view==="executive"){mountAndyExecutive();void refreshExecutiveBrief();void refreshExecutiveGoals();}
  if(view==="marketing"){renderMarketing();void loadMarketingMeta();}
+ if(view==="resumen")renderWeeklyWork();
  if(view==="ajustes")$("settings-user").textContent=(user?.email||"Cuenta autorizada")+" · "+(staffRole||"");
  document.title=appViews[view]+" · Conexión Laboral 360";
  window.scrollTo({top:0,behavior:"auto"});
