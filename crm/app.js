@@ -72,7 +72,7 @@ function candidateIntakeSummary(candidate){
 const stageNames={new:"Sin contactar",contacted:"Contactado",screening:"Filtrado",interview:"Entrevista",qualified:"Calificado",hired:"Contratado",rejected:"No seleccionado",archived:"Archivado"};
 let user=null, staffRole=null, candidates=[], followups=[], jobs=[], selected=null, canLoad=false;
 const working=(msg)=>{if($("detail"))$("detail").innerHTML='<p class="loading">'+safe(msg)+'</p>'};
-function authScreen(show){if(show){personalProfile=null;$("view-personal")?.replaceChildren();document.querySelector('[data-nav="personal"]')?.classList.add("hide");$("view-equipo")?.replaceChildren();document.querySelector('[data-nav="equipo"]')?.classList.add("hide");$("view-resumen")?.replaceChildren();$("andy-private-launch")?.remove();$("andy-private-pane")?._andyStopVoice?.();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
+function authScreen(show){if(show){for(const id of ["mobile-weekly-shortcut","home-weekly-shortcut","mobile-personal-shortcut","home-personal-shortcut","mobile-team-shortcut"]){const b=$(id);if(b){b.hidden=true;b.style.display="none";}}personalProfile=null;$("view-personal")?.replaceChildren();document.querySelector('[data-nav="personal"]')?.classList.add("hide");$("view-equipo")?.replaceChildren();document.querySelector('[data-nav="equipo"]')?.classList.add("hide");$("view-resumen")?.replaceChildren();$("andy-private-launch")?.remove();$("andy-private-pane")?._andyStopVoice?.();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
 function err(error){alert(error?.message||"No se pudo completar la operación. Reintenta.");}
 async function checkFlyAvailability(){
  try{
@@ -99,7 +99,7 @@ async function checkAuth(){
   if(error||!membership||!["owner","admin","manager","sales","support"].includes(membership.role)){
     await db.auth.signOut();authScreen(true);$("login-error").textContent="Tu cuenta todavía no tiene acceso a este CRM.";return;
   }
-  user=activeUser;staffRole=membership.role;canLoad=true;await loadPersonalProfile(activeUser.id,staffRole);document.querySelector('[data-nav="equipo"]')?.classList.toggle("hide",!teamAdmin());navigate(viewFromLocation(),null,true);void checkFlyAvailability();$("signed").textContent=activeUser.email||"";authScreen(false);await load();void pollExecutiveNotifications();
+  user=activeUser;staffRole=membership.role;canLoad=true;await loadPersonalProfile(activeUser.id,staffRole);document.querySelector('[data-nav="equipo"]')?.classList.toggle("hide",!teamAdmin());syncRecruitmentShortcuts();navigate(viewFromLocation(),null,true);void checkFlyAvailability();$("signed").textContent=activeUser.email||"";authScreen(false);await load();void pollExecutiveNotifications();
 }
 async function load(){
  if(!canLoad)return;
@@ -1447,6 +1447,18 @@ async function renderPersonalRecruitment(){
  try{for(let offset=0;offset<10000;offset+=200){const q=await db.from("cl360_weekly_work_records").select("full_name,phone,zone,viable,hired,departure,appointment_at,week_start,source_sheet,source_row").eq("workspace_id",WS).eq("recruiter_user_id",profile.user_id).order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);if(!valid())return;if(q.error)throw Error("records");records.push(...q.data);if(q.data.length<200)break;if(offset===9800)throw Error("limit");}const [a,c]=await Promise.all([db.from("cl360_followups").select("title,due_at,status").eq("workspace_id",WS).eq("assigned_user_id",profile.user_id).limit(500),db.from("cl360_candidates").select("full_name,job_slug,stage").eq("workspace_id",WS).eq("assigned_user_id",profile.user_id).limit(500)]);if(!valid())return;if(a.error||c.error)throw Error("assigned");tasks=a.data;owned=c.data;ready=true;draw();}catch{if(valid())body.replaceChildren(el("p","No fue posible consultar todos los datos del espacio personal.","error"));}
 }
 function teamAdmin(){return canLoad&&["owner","admin"].includes(staffRole);}
+function weeklyShortcutAllowed(){return canLoad&&["owner","admin","manager"].includes(staffRole);}
+function syncRecruitmentShortcuts(){
+ for(const [id,allowed] of [["mobile-weekly-shortcut",weeklyShortcutAllowed()],["home-weekly-shortcut",weeklyShortcutAllowed()],["mobile-personal-shortcut",personalAllowed()],["home-personal-shortcut",personalAllowed()],["mobile-team-shortcut",teamAdmin()]]){const b=$(id);if(b){b.hidden=!allowed;b.style.display=allowed?"":"none";}}
+}
+(()=>{
+ const actions=document.querySelector("#view-ajustes .settings-actions"),home=$("view-inicio");
+ const style=document.createElement("style");style.textContent="#view-ajustes .settings-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}#view-ajustes .settings-actions>button{flex:none;min-height:48px;padding:12px;text-align:left}#view-ajustes .settings-actions>button[hidden],#cl360-home-shortcuts>button[hidden]{display:none!important}#cl360-home-shortcuts{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}#cl360-home-shortcuts>button{flex:1 1 180px;min-height:46px}@media(max-width:700px){#view-ajustes .settings-actions{grid-template-columns:1fr}#view-ajustes .settings-actions>button{height:auto;min-height:48px}#cl360-home-shortcuts>button{flex:1 1 140px}}";document.head.append(style);
+ const make=(id,label,view,cls="btn ghost")=>{const b=document.createElement("button");b.type="button";b.id=id;b.className=cls;b.dataset.go=view;b.textContent=label;b.hidden=true;b.style.display="none";return b;};
+ if(actions){actions.prepend(make("mobile-personal-shortcut","◉ Mi espacio de reclutamiento","personal"),make("mobile-weekly-shortcut","▤ Resumen semanal de trabajo","resumen"),make("mobile-team-shortcut","♙ Equipo de reclutamiento","equipo"));}
+ if(home){const box=document.createElement("div");box.id="cl360-home-shortcuts";box.append(make("home-personal-shortcut","◉ Mi espacio de reclutamiento","personal"),make("home-weekly-shortcut","▤ Trabajo semanal","resumen","btn yellow"));home.prepend(box);}
+})();
+
 let teamRenderVersion=0;
 (()=>{
  const settings=$("view-ajustes"),nav=document.querySelector('[data-nav="resumen"]');if(!settings||!nav)return;
@@ -1799,6 +1811,7 @@ function navigate(view,candidateId=null,fromHistory=false){
  if(!appViews[view])view="inicio";
  if(!canLoad)return;
  if(view==="equipo"&&!teamAdmin())view="inicio";
+ if(view==="resumen"&&!weeklyShortcutAllowed())view="inicio";
  if(view==="personal"&&!personalAllowed())view="inicio";
  if(candidateId&&candidates.some(c=>c.id===candidateId))selected=candidateId;
  if(!fromHistory){
