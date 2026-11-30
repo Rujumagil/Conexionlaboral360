@@ -72,7 +72,7 @@ function candidateIntakeSummary(candidate){
 const stageNames={new:"Sin contactar",contacted:"Contactado",screening:"Filtrado",interview:"Entrevista",qualified:"Calificado",hired:"Contratado",rejected:"No seleccionado",archived:"Archivado"};
 let user=null, staffRole=null, candidates=[], followups=[], jobs=[], selected=null, canLoad=false;
 const working=(msg)=>{if($("detail"))$("detail").innerHTML='<p class="loading">'+safe(msg)+'</p>'};
-function authScreen(show){if(show){$("view-resumen")?.replaceChildren();$("andy-private-launch")?.remove();$("andy-private-pane")?._andyStopVoice?.();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
+function authScreen(show){if(show){$("view-equipo")?.replaceChildren();document.querySelector('[data-nav="equipo"]')?.classList.add("hide");$("view-resumen")?.replaceChildren();$("andy-private-launch")?.remove();$("andy-private-pane")?._andyStopVoice?.();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
 function err(error){alert(error?.message||"No se pudo completar la operación. Reintenta.");}
 async function checkFlyAvailability(){
  try{
@@ -99,7 +99,7 @@ async function checkAuth(){
   if(error||!membership||!["owner","admin","manager","sales","support"].includes(membership.role)){
     await db.auth.signOut();authScreen(true);$("login-error").textContent="Tu cuenta todavía no tiene acceso a este CRM.";return;
   }
-  user=activeUser;staffRole=membership.role;canLoad=true;navigate(viewFromLocation(),null,true);void checkFlyAvailability();$("signed").textContent=activeUser.email||"";authScreen(false);await load();void pollExecutiveNotifications();
+  user=activeUser;staffRole=membership.role;canLoad=true;document.querySelector('[data-nav="equipo"]')?.classList.toggle("hide",!teamAdmin());navigate(viewFromLocation(),null,true);void checkFlyAvailability();$("signed").textContent=activeUser.email||"";authScreen(false);await load();void pollExecutiveNotifications();
 }
 async function load(){
  if(!canLoad)return;
@@ -1354,7 +1354,7 @@ $("search").addEventListener("input",renderCandidates);$("filter-stage").addEven
 /* App navigation, pipeline and internal conversations */
 const appViews={
  inicio:"Centro de operaciones",vacantes:"Vacantes",candidatos:"Candidatos",pipeline:"Pipeline de reclutamiento",
- conversaciones:"Mensajes y atención humana",seguimientos:"Seguimientos",fly:"Andy · Compás Fly",executive:"Andy Executive",marketing:"Marketing y campañas",resumen:"Resumen semanal de trabajo",ajustes:"Configuración"
+ conversaciones:"Mensajes y atención humana",seguimientos:"Seguimientos",fly:"Andy · Compás Fly",executive:"Andy Executive",marketing:"Marketing y campañas",resumen:"Resumen semanal de trabajo",equipo:"Equipo de reclutamiento",ajustes:"Configuración"
 };
 
 (()=>{const settings=$("view-ajustes");if(!settings)return;const nav=document.querySelector('[data-nav="fly"]');if(nav){const b=document.createElement("button");b.type="button";b.className="nav-item";b.dataset.nav="executive";b.innerHTML='<span class="nav-icon" aria-hidden="true">✦</span> Andy Executive';nav.after(b);}const view=document.createElement("section");view.id="view-executive";view.dataset.view="executive";view.className="app-view hide";settings.before(view);})();
@@ -1365,6 +1365,33 @@ const appViews={
  const button=document.createElement("button");button.type="button";button.className="nav-item";button.dataset.nav="resumen";button.textContent="▤ Resumen semanal de trabajo";nav.after(button);
  const view=document.createElement("section");view.className="app-view hide";view.dataset.view="resumen";view.id="view-resumen";settings.before(view);
 })();
+function teamAdmin(){return canLoad&&["owner","admin"].includes(staffRole);}
+let teamRenderVersion=0;
+(()=>{
+ const settings=$("view-ajustes"),nav=document.querySelector('[data-nav="resumen"]');if(!settings||!nav)return;
+ const btn=document.createElement("button");btn.type="button";btn.className="nav-item hide";btn.dataset.nav="equipo";btn.textContent="♙ Equipo de reclutamiento";nav.after(btn);
+ const view=document.createElement("section");view.className="app-view hide";view.dataset.view="equipo";view.id="view-equipo";settings.before(view);
+})();
+async function renderRecruitmentTeam(){
+ const panel=$("view-equipo");if(!panel||!teamAdmin())return;
+ const actor=user?.id,version=++teamRenderVersion,valid=()=>teamAdmin()&&user?.id===actor&&version===teamRenderVersion&&activeView==="equipo";
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+ panel.replaceChildren();const style=el("style");style.textContent="#view-equipo .rt-hero{padding:24px;border-radius:18px;background:linear-gradient(115deg,#142d49,#56378e);color:white}#view-equipo .rt-hero h2{margin:0 0 8px;color:white}#view-equipo .rt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}#view-equipo .rt-card{padding:16px;border:1px solid #ded7ed;border-radius:14px;background:#fff;color:#17283d}#view-equipo .rt-card strong{display:block;font-size:28px;color:#6840bb;margin-top:6px}#view-equipo .rt-table{width:100%;border-collapse:collapse;text-align:left}#view-equipo .rt-table th,#view-equipo .rt-table td{padding:12px;border-bottom:1px solid #dbe4ef}#view-equipo .rt-table th{background:#f1edf8}#view-equipo .rt-state{display:inline-block;padding:5px 9px;border-radius:12px;background:#fff1d5;color:#805600}#view-equipo .rt-note{padding:14px;border-radius:12px;background:#f4efff;color:#50328b;margin:12px 0}#view-equipo .rt-wrap{overflow-x:auto}";panel.append(style);
+ const hero=el("section",null,"rt-hero");hero.append(el("h2","Equipo de reclutamiento"),el("p","Administración centralizada · perfiles y propiedad de registros"));panel.append(hero);
+ const actions=el("div",null,"settings-actions"),refresh=el("button","Actualizar equipo","btn yellow");refresh.type="button";refresh.onclick=()=>void renderRecruitmentTeam();actions.append(refresh);panel.append(actions);
+ const note=el("p","Alta y activación de nuevas cuentas, asignación de vacantes y canales: bloqueadas hasta validar el aislamiento de datos. Los accesos existentes no se modifican.","rt-note");panel.append(note);
+ const body=el("section",null,"panel");body.append(el("p","Consultando perfiles protegidos…"));panel.append(body);
+ try{
+ const result=await db.from("cl360_recruiter_profiles").select("user_id,display_name,status,created_at").eq("workspace_id",WS).order("display_name");if(!valid())return;if(result.error||!Array.isArray(result.data))throw Error("profiles");
+ const profiles=result.data;
+ const counts=await Promise.all(profiles.map(async p=>{const q=await db.from("cl360_weekly_work_records").select("source_row",{head:true,count:"exact"}).eq("workspace_id",WS).eq("recruiter_user_id",p.user_id);return q.error||!Number.isInteger(q.count)?null:q.count;}));if(!valid())return;
+ body.replaceChildren();const grid=el("div",null,"rt-grid");const total=counts.every(n=>n!==null)?counts.reduce((a,b)=>a+b,0):"No disponible";
+ for(const [label,n] of [["Perfiles preparados",profiles.length],["Perfiles activos",profiles.filter(p=>p.status==="active").length],["Registros vinculados",total]]){const c=el("div",null,"rt-card");c.append(el("span",label),el("strong",n));grid.append(c);}body.append(grid);
+ body.append(el("h3","Directorio de reclutadores"));const wrap=el("div",null,"rt-wrap"),table=el("table",null,"rt-table"),head=el("thead"),hr=el("tr");for(const label of ["Reclutador","Estado del nuevo perfil","Registros vinculados","Acceso operativo"])hr.append(el("th",label));head.append(hr);table.append(head);const tb=el("tbody");
+ profiles.forEach((p,i)=>{const tr=el("tr"),state=el("td");state.append(el("span",({pending:"En preparación",active:"Activo",inactive:"Inactivo"})[p.status]||"Desconocido","rt-state"));tr.append(el("td",p.display_name),state,el("td",counts[i]??"No disponible"),el("td","Sin cambios en permisos existentes"));tb.append(tr);});table.append(tb);wrap.append(table);body.append(wrap);if(!profiles.length)body.append(el("p","No existen perfiles registrados."));
+ const roadmap=el("section",null,"panel");roadmap.append(el("h3","Controles pendientes de habilitación"));for(const t of ["Alta de reclutadores","Asignación de vacantes","Solicitudes de nuevas vacantes","Canales de Andy","Suspensión y permisos individuales"]){const line=el("p",t+" · pendiente de aislamiento y autorización");roadmap.append(line);}panel.append(roadmap);
+ }catch{if(valid())body.replaceChildren(el("p","No fue posible consultar los perfiles. Verifica permisos y conexión.","error"));}
+}
 function weeklyWorkPeriod(value){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
  const d=new Date(value+"T00:00:00Z");if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==value)return null;
@@ -1675,21 +1702,22 @@ for(const [id,action] of [["crm-push-enable","enable"],["crm-push-test","test"],
 
 function viewFromLocation(){
  const prefix=routeBase.pathname;
- if(new URLSearchParams(location.search).get("vista")==="resumen")return "resumen";
+ if(["resumen","equipo"].includes(new URLSearchParams(location.search).get("vista")))return new URLSearchParams(location.search).get("vista");
  const remainder=location.pathname.startsWith(prefix)?location.pathname.slice(prefix.length).replace(/^\/+|\/+$/g,""):"";
  return appViews[remainder]?remainder:"inicio";
 }
 const initialRoute=viewFromLocation();
 function urlForView(view,candidateId){
- const href=view==="inicio"||view==="resumen"?"./":view+"/";
+ const href=view==="inicio"||view==="resumen"||view==="equipo"?"./":view+"/";
  const u=new window.URL(href,routeBase);
- if(view==="resumen")u.searchParams.set("vista","resumen");
+ if(["resumen","equipo"].includes(view))u.searchParams.set("vista",view);
  if(candidateId)u.searchParams.set("candidato",candidateId);
  return u;
 }
 function navigate(view,candidateId=null,fromHistory=false){
  if(!appViews[view])view="inicio";
  if(!canLoad)return;
+ if(view==="equipo"&&!teamAdmin())view="inicio";
  if(candidateId&&candidates.some(c=>c.id===candidateId))selected=candidateId;
  if(!fromHistory){
   const url=urlForView(view,candidateId);
@@ -1713,6 +1741,7 @@ function navigate(view,candidateId=null,fromHistory=false){
  if(view==="executive"){mountAndyExecutive();void refreshExecutiveBrief();void refreshExecutiveGoals();}
  if(view==="marketing"){renderMarketing();void loadMarketingMeta();}
  if(view==="resumen")renderWeeklyWork();
+ if(view==="equipo")void renderRecruitmentTeam();
  if(view==="ajustes")$("settings-user").textContent=(user?.email||"Cuenta autorizada")+" · "+(staffRole||"");
  document.title=appViews[view]+" · Conexión Laboral 360";
  window.scrollTo({top:0,behavior:"auto"});
