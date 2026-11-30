@@ -16,6 +16,12 @@ self.addEventListener("push",event=>{
  const types={candidate:{body:"Hay una nueva postulación. Revisa el CRM.",view:"candidatos"},waiting:{body:"Una conversación requiere atención. Revisa el CRM.",view:"conversaciones"},overdue:{body:"Hay seguimientos pendientes. Revisa el CRM.",view:"seguimientos"},test:{body:"Notificación de prueba de Conexión Laboral 360.",view:"inicio"}};
  const type=payload?.type;
  if(type==="operations"){
+  const daily=payload?.counts;
+  if(daily&&typeof daily==="object"){
+   for(const [key,title,body] of [["daily_start","Andy · Inicio de jornada","Revisa tus prioridades de reclutamiento en el CRM."],["daily_end","Andy · Cierre de jornada","Revisa tus pendientes y prepara la siguiente jornada."]]){
+    if(daily[key]===1)event.waitUntil(self.registration.showNotification(title,{body,tag:"cl360-"+key,renotify:false,silent:false,data:{cl360View:"seguimientos"}}));
+   }
+  }
   const labels={calls:"Solicitudes de llamada",handoff:"Atención humana",review:"Expedientes por revisar",interviews:"Entrevistas próximas",overdue:"Seguimientos vencidos"};
   const counts=payload?.counts;
   const body=counts&&typeof counts==="object"?Object.entries(labels).filter(([k])=>Number.isInteger(counts[k])&&counts[k]>0&&counts[k]<=1000).map(([k,label])=>counts[k]+" · "+label).join(" | "):"";
