@@ -724,6 +724,40 @@ function andyProactiveSnapshot(people,tasks,external,internal,actor,now,ready,pr
  return rows;
 }
 
+
+function andyPerformanceIntent(question){
+ const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ if(/\b(registrar|agendar|cancelar|reprogramar|modificar|actualizar)\b/.test(q)&&!/\b(cuantos|cuantas|rendimiento|resultados)\b/.test(q))return null;
+ if(/costo|cuanto cuesta|coste/.test(q)&&/candidat|postul/.test(q))return {kind:"cost"};
+ if(/vacantes?/.test(q)&&/rendimiento|resultados|mejor|mas candidatos|mas postulaciones|conversion/.test(q))return {kind:"jobs",period:andyRegistrationPeriod("cuantos candidatos "+q.replace(/por vacante|vacantes?|contrat|contactad|entrevist/g,""))};
+ if(/rendimiento|resultados|embudo|conversion|desempeno/.test(q)&&/reclutamiento|candidat|postul|equipo|general/.test(q)&&!/messenger|publicidad|campana/.test(q))return {kind:"summary",period:andyRegistrationPeriod("cuantos candidatos "+q.replace(/contrat|contactad|entrevist/g,""))};
+ if(/cuant|total|numero/.test(q)&&/contratad|contrataciones|entrevist/.test(q)&&/candidat|postul|contrataciones|entrevistas/.test(q))return {kind:"stage",stage:/contrat/.test(q)?"hired":"interview",period:andyRegistrationPeriod("cuantos candidatos "+q.replace(/contrataciones|contratad[oa]s?|entrevist[a-z]*/g,""))};
+ return null;
+}
+async function andyPerformanceAnswer(intent,valid){
+ if(!intent)return null;
+ if(intent.kind==="cost")return {text:"Para calcular el costo por candidato necesitamos inversión publicitaria y postulaciones únicas atribuidas a la misma campaña y periodo. No voy a dividir el gasto entre todos los expedientes ni confundir mensajes con candidatos. Consulta Marketing para revisar la atribución.",target:"marketing"};
+ const p=intent.period;
+ const count=async(filters={},period=p,field="created_at")=>{try{let query=db.from("cl360_candidates").select("id",{count:"exact",head:true}).eq("workspace_id",WS);for(const [key,value] of Object.entries(filters))query=query.eq(key,value);if(period)query=query.gte(field,period.from).lt(field,period.until);const result=await query;return !result.error&&Number.isInteger(result.count)?result.count:null;}catch{return null;}};
+ const fmt=n=>n===null?"No disponible":String(n);
+ const ratio=(n,d)=>n===null||d===null||!d?"No calculable":(100*n/d).toFixed(1)+"%";
+ const label=p?"expedientes registrados "+p.label:"expedientes existentes";
+ if(intent.kind==="stage"){
+ const n=await count({stage:intent.stage});if(!valid())return null;
+ return {text:fmt(n)+" "+label+" actualmente en etapa "+stageNames[intent.stage]+". Esto no representa "+(intent.stage==="hired"?"contrataciones realizadas":"entrevistas realizadas")+" durante el periodo: es el estado actual del expediente.",target:"candidatos"};
+ }
+ if(intent.kind==="jobs"){
+ const active=jobs.filter(j=>j.status==="active").slice(0,25);
+ const results=await Promise.all(active.map(async j=>({title:j.title,total:await count({job_slug:j.slug}),hired:await count({job_slug:j.slug,stage:"hired"})})));
+ if(!valid())return null;
+ results.sort((a,b)=>(b.total??-1)-(a.total??-1));
+ return {text:"Rendimiento por vacante activa · "+label+":\n"+(results.length?results.map(x=>x.title+": "+fmt(x.total)+" registros · "+fmt(x.hired)+" en etapa Contratado · "+ratio(x.hired,x.total)).join("\n"):"No hay vacantes activas cargadas.")+"\nOrden por volumen de registros, no por calidad del candidato. Hasta 25 vacantes activas; las etapas son actuales.",target:"candidatos"};
+ }
+ const [total,interview,hired,contacted,newCount]=await Promise.all([count(),count({stage:"interview"}),count({stage:"hired"}),count({},p,"last_contact_at"),count({stage:"new"})]);
+ if(!valid())return null;
+ return {text:"Rendimiento del equipo · "+label+":\n• Expedientes: "+fmt(total)+"\n• Actualmente sin contactar (etapa Nueva): "+fmt(newCount)+"\n• Actualmente en entrevista: "+fmt(interview)+"\n• Actualmente contratados: "+fmt(hired)+"\n• Proporción en etapa Contratado: "+ratio(hired,total)+(p?"\n• Expedientes con último contacto en el periodo (independiente de su fecha de registro): "+fmt(contacted):"")+"\n\nLas etapas son una fotografía actual, no eventos históricos. "+(newCount>0?"Recomendación: revisa los expedientes nuevos y los seguimientos vencidos.":"Recomendación: revisa las conversaciones pendientes y la agenda."),target:"candidatos"};
+}
+
 function mountPrivateAndy(){
  if(!canLoad||document.getElementById("andy-private-launch"))return;
  const owner=user?.id, root=document.getElementById("dashboard");if(!root)return;
@@ -809,6 +843,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  pane._andyProactive=updateProactive;
  let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
  const memory=andyMemoryIntent(q);
+ const performance=andyPerformanceIntent(contextual);
  if(!agendaEdit&&!agenda&&!edit&&!intake&&(memoryDraft||memory)){
   if(memoryDraft){
    const command=String(q).trim().toLowerCase();
@@ -824,7 +859,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   }else if(memory.action==="list"){const ok=await loadPrefs();a={text:!ok?"No pude consultar tu memoria.":Object.keys(prefs).length?"Estas son tus preferencias guardadas:\n"+Object.entries(prefs).map(([k,v])=>ANDY_PREFS[k].label+": "+ANDY_PREFS[k].values[v]).join("\n"):"Todavía no tienes preferencias guardadas."};}
   else if(memory.action==="unsupported")a={text:"Por privacidad solo guardo preferencias predefinidas: respuestas breves o detalladas, prioridad de seguimientos vencidos, entrevistas o llamadas, y lectura automática. No guardo nombres, notas ni conversaciones."};
   else{memoryDraft=memory;a={text:(memory.action==="save"?"Guardaré "+ANDY_PREFS[memory.key].label+": "+ANDY_PREFS[memory.key].values[memory.value]:memory.action==="delete"?"Eliminaré "+ANDY_PREFS[memory.key].label:"Eliminaré todas tus preferencias de Andy")+". Escribe «confirmo» o «cancelar»."};}
- }else if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
+ }else if(!agendaEdit&&!agenda&&!edit&&!intake&&!understood.action&&!understood.negated&&!understood.hypothetical&&performance){a=await andyPerformanceAnswer(performance,()=>canLoad&&user?.id===owner&&pane.isConnected)||{text:'No pude consultar los indicadores.'};}else if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
  else if(agendaEdit||(!agenda&&!edit&&!intake&&wantsAgendaEdit)){
   if(!agendaEdit){agendaEdit={step:"candidate",action:understood.agendaAction,kind:understood.kind};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
   else{a=andyManageAgendaStep(agendaEdit,q,candidates,followups,selected,owner);if(a.done)agendaEdit=null;if(a.save){
