@@ -506,6 +506,27 @@ async function andyWeeklyPerson(question){
  const r=matches[0],fmt=v=>v||"Sin registrar";
  return {text:"Encontré a "+r.full_name+" en tu resumen semanal (semana "+r.week_start+").\n• Zona: "+fmt(r.zone)+"\n• Experiencia: "+fmt(r.experience)+"\n• Observaciones: "+fmt(r.information)+"\n• Viabilidad registrada: "+fmt(r.viable)+"\n• Contratación: "+fmt(r.hired)+"\n• Cita: "+(r.appointment_at?new Intl.DateTimeFormat("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}).format(new Date(r.appointment_at)):"Sin fecha confirmada")+"\nLos datos son los registrados por la reclutadora; no son una nueva evaluación.",target:"resumen"};
 }
+function andyDossierTerms(question){
+ const u=andyUnderstand(question),q=u.q.replace(/[.,;:]/g," ").replace(/\s+/g," ").trim();if(u.action||u.negated||u.hypothetical||u.count)return null;
+ const m=q.match(/(?:resumen|informacion|datos|expediente|estado|seguimiento|experiencia|telefono|cita|sabes|conoces|hablame|cuentame)\s+(?:sobre |acerca de |de la |del |de |para )?(?:(?:la |el )?candidat[oa] )?(.+)$/);
+ if(!m)return null;const name=m[1].replace(/\s+(?:por favor|gracias)$/,"").trim();
+ if(!/^[a-z ]{3,100}$/.test(name)||/^(los|las|mis|todos|todas|una|un|que|cuantos|cuantas|hoy|manana|esta semana|candidatos|candidatas|reclutamiento|pendientes|publicidad|campanas|mi|su|sus|resultados|equipo|trabajo|general|la semana|el mes|conversaciones|mensajes|ayer|meta|marketing|actividades|entrevistas|agenda)\b/.test(name))return null;
+ return name.split(/\s+/);
+}
+async function andyDossierAnswer(question,valid){
+ const terms=andyDossierTerms(question);if(!terms||!dossiersAllowed())return null;const actor=user?.id,admin=teamAdmin();
+ const matchesName=v=>{const words=String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/\s+/);return terms.every(t=>words.includes(t));};
+ const rows=[];for(let offset=0;offset<10000;offset+=200){let q=db.from("cl360_preliminary_dossiers").select("id,source_kind,display_name,summary,evidence,pending_fields").eq("workspace_id",WS);if(!admin)q=q.eq("owner_user_id",actor);const res=await q.order("id").range(offset,offset+199);if(!valid()||user?.id!==actor||!dossiersAllowed())return {text:"La sesión cambió. Vuelve a consultar."};if(res.error||!Array.isArray(res.data))return {text:"No pude consultar los expedientes autorizados. Actualiza el CRM."};rows.push(...res.data);if(res.data.length<200)break;if(offset===9800)return {text:"La consulta alcanzó su límite. Busca el nombre en Candidatos.",target:"expedientes"};}
+ const hits=rows.filter(r=>matchesName(r.display_name)||(!r.evidence?.intake?.conflicts?.name&&matchesName(r.evidence?.intake?.fields?.name?.value)));
+ const formal=candidates.filter(c=>(admin||c.assigned_user_id===actor)&&matchesName(c.full_name));
+ if(!hits.length&&!formal.length)return null;
+ if(hits.length+formal.length>1)return {text:"Encontré varias coincidencias autorizadas. No combinaré registros sin verificar su identidad.\n"+hits.slice(0,8).map(r=>"• "+(r.display_name||"Sin nombre")+" · "+(r.source_kind==="weekly"?"Registro semanal "+(r.evidence?.week_start||""):"Messenger")).concat(formal.slice(0,8).map(r=>"• "+r.full_name+" · Postulación formal")).join("\n")+"\nConsulta los expedientes para distinguirlos.",target:"expedientes"};
+ if(formal.length){const c=formal[0];return {text:c.full_name+" · Postulación formal\nVacante: "+title(c.job_slug)+"\nEtapa registrada: "+(stageNames[c.stage]||c.stage)+"\nExperiencia registrada: "+(c.experience||"Sin información"),links:[{kind:"candidate",id:c.id,name:"Abrir expediente"}]};}
+ const r=hits[0],e=r.evidence||{},i=e.intake||{},f=i.fields||{},val=k=>i.conflicts?.[k]?"Información contradictoria; revisar":f[k]?.value||"Sin información",lines=[r.display_name||"Contacto sin nombre confirmado",r.source_kind==="weekly"?"Origen: registro semanal "+(e.week_start||""):"Origen: Messenger · expediente preliminar",r.summary];
+ if(r.source_kind==="weekly"){for(const [label,value] of [["Zona",e.zone],["Experiencia",e.experience],["Observación original",e.original_note],["Cita",e.appointment_at],["Contratación registrada",e.human_hired]])lines.push(label+": "+(value||"Sin información"));}
+ else if(!i.declined){for(const [label,key] of [["Nombre declarado","name"],["Zona","zone"],["Experiencia","experience"],["Turno","shift"]])lines.push(label+": "+val(key));}
+ lines.push("Pendiente de confirmar: "+((r.pending_fields||[]).join(", ")||"Sin campos señalados"));lines.push("Información de origen, pendiente de revisión humana.");return {text:lines.join("\n"),target:"expedientes"};
+}
 async function andyOperationalAnswer(question){
  const weeklyPerson=await andyWeeklyPerson(question);if(weeklyPerson)return weeklyPerson;
  const agendaRead=await andyReadAgenda(question);if(agendaRead)return agendaRead;
@@ -702,7 +723,7 @@ function andyUnderstand(question){
  }
  let read=q;
  if(/\b(que tengo por hacer|que me falta hacer|que tengo que hacer|que hay por hacer|que me toca hacer|que tengo para hoy|como esta mi agenda|que sigue hoy|que me falta atender)\b/.test(q))read="que pendientes tengo";
- else if(/\b(como (?:vamos|va el reclutamiento|van los resultados)|dame un resumen|como va todo|como estamos)\b/.test(q)&&!/\b(publicidad|campana|candidato|entrevista)\b/.test(q))read="como van las conversaciones y resultados";
+ else if(/^(como (?:vamos|va el reclutamiento|van los resultados)|dame un resumen(?: general| del reclutamiento| de resultados)?|como va todo|como estamos)$/.test(q)&&!/\b(publicidad|campana|candidato|entrevista)\b/.test(q))read="como van las conversaciones y resultados";
  else if(count&&person&&!/\b(contactad|contrat|entrevist|calific|pendiente|rechaz|seleccion)\w*/.test(q))read=q.replace(/\b(aspirantes?|postulaciones?|postulantes?)\b/g,"candidatos");
  return {q,read,action,negated,hypothetical,count,kind:/entrevista/.test(q)?"interview":/llamada/.test(q)?"call":null,agendaAction:/cancel/.test(q)?"cancel":/complet|finalizar|dar por|ya (?:termine|realice|hice)/.test(q)?"done":"move"};
 }
@@ -968,10 +989,11 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   launch.setAttribute("aria-label",positive.length?"Hablar con Andy, "+positive.length+" áreas por revisar":"Hablar con Andy");
  }
  pane._andyProactive=updateProactive;
- let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
+ let previousTopic=null;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!canLoad||user?.id!==owner||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{const understood=andyUnderstand(q);const corrected=andyDossierTerms(q)?understood.q:understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
  const memory=andyMemoryIntent(q);
  const performance=andyPerformanceIntent(contextual);const strategy=andyStrategyIntent(q);
- if(!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&(goalDraft||strategy)){
+ const dossierRequest=!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&!goalDraft&&andyDossierTerms(q);const dossierAnswer=dossierRequest?await andyDossierAnswer(q,()=>canLoad&&user?.id===owner&&pane.isConnected):null;
+ if(dossierAnswer){a=dossierAnswer;}else if(!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&(goalDraft||strategy)){
   const permitted=()=>canLoad&&user?.id===owner&&pane.isConnected&&["owner","admin","manager"].includes(staffRole);
   if(!permitted()){goalDraft=null;a={text:"Las metas del equipo requieren permisos de dirección."};}
   else if(goalDraft){
