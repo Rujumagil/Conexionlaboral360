@@ -22,7 +22,7 @@ self.addEventListener("push",event=>{
     if(daily[key]===1)event.waitUntil(self.registration.showNotification(title,{body,tag:"cl360-"+key,renotify:false,silent:false,data:{cl360View:"seguimientos"}}));
    }
   }
-  const labels={calls:"Solicitudes de llamada",handoff:"Atención humana",review:"Expedientes por revisar",interviews:"Entrevistas próximas",overdue:"Seguimientos vencidos"};
+  const labels={calls:"Solicitudes de llamada",handoff:"Atención humana",review:"Expedientes por revisar",interviews:"Entrevistas próximas",overdue:"Seguimientos vencidos",interview_hour:"Entrevistas en menos de una hora",call_hour:"Llamadas en menos de una hora"};
   const counts=payload?.counts;
   const body=counts&&typeof counts==="object"?Object.entries(labels).filter(([k])=>Number.isInteger(counts[k])&&counts[k]>0&&counts[k]<=1000).map(([k,label])=>counts[k]+" · "+label).join(" | "):"";
   if(!body)return;
