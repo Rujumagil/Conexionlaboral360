@@ -487,7 +487,27 @@ async function andyReadAgenda(question){
  if(p.kind==="appointment"||p.kind==="all"){if(weekly.error)lines.push("No pude consultar las citas del resumen semanal.");else{lines.push("Resumen semanal: "+appointments.length+(weekly.data?.length===500?" o más":"")+" citas con fecha registrada.");for(const t of appointments.slice(0,8))lines.push("• "+(t.full_name||"Sin nombre")+" · "+fmtAgenda(t.appointment_at));lines.push("Las dos fuentes se muestran por separado para no contar dos veces una misma cita. No incluyo citas sin fecha confirmada.");}}
  return {text:lines.join("\n"),target:"seguimientos"};
 }
+function andyPersonSearch(question){
+ const q=andyUnderstand(question).q.replace(/[.,;:]/g," ").trim();
+ if(andyUnderstand(question).action)return null;
+ const m=q.match(/(?:informacion|datos|expediente|estado|seguimiento|experiencia|telefono|cita|sabes|conoces|hablame|cuentame)\s+(?:(?:sobre|acerca de|de|del|de la|para)\s+)?(?:la candidata|el candidato|candidata|candidato)?\s*(.+)$/);
+ if(!m)return null;const name=m[1].replace(/\s+(?:por favor|gracias)$/,"").trim();
+ if(!/^[a-zñ ]{3,100}$/.test(name)||/^(los|las|mis|todos|todas|una|un|que|cuantos|cuantas|hoy|manana|esta semana|candidatos|candidatas|reclutamiento|pendientes|publicidad|campanas|mi|su|sus)\b/.test(name))return null;
+ return name.split(/\s+/).filter(Boolean);
+}
+async function andyWeeklyPerson(question){
+ const terms=andyPersonSearch(question);if(!terms?.length)return null;const actor=user?.id;if(!actor)return null;
+ const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ const rows=[];for(let offset=0;offset<10000;offset+=200){const res=await db.from("cl360_weekly_work_records").select("full_name,zone,experience,information,viable,hired,departure,work_date,appointment_at,hired_on,week_start,source_sheet,source_row").eq("workspace_id",WS).eq("recruiter_user_id",actor).order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);if(!canLoad||user?.id!==actor)return {text:"La sesión cambió. Vuelve a consultar."};if(res.error)return {text:"No pude consultar tus registros semanales.",target:"resumen"};rows.push(...(res.data||[]));if((res.data||[]).length<200)break;if(offset===9800)return {text:"La búsqueda supera el límite de consulta. Revisa el resumen semanal.",target:"resumen"};}
+ const matches=rows.filter(r=>terms.every(t=>norm(r.full_name).split(/\s+/).some(w=>w===t)));
+ if(!matches.length)return null;
+ const owned=candidates.filter(c=>c.assigned_user_id===actor&&terms.every(t=>norm(c.full_name).split(/\s+/).includes(t)));
+ if(matches.length>1||owned.length){return {text:"Encontré "+matches.length+" coincidencias en tu resumen semanal"+(owned.length?" y "+owned.length+" en tus expedientes CRM":"")+". No voy a combinar registros sin verificar que corresponden a la misma persona.\n"+matches.slice(0,8).map(r=>"• "+r.full_name+" · "+(r.zone||"Zona sin dato")+" · semana "+r.week_start).join("\n")+"\nRevisa el resumen semanal para distinguirlos.",target:"resumen"};}
+ const r=matches[0],fmt=v=>v||"Sin registrar";
+ return {text:"Encontré a "+r.full_name+" en tu resumen semanal (semana "+r.week_start+").\n• Zona: "+fmt(r.zone)+"\n• Experiencia: "+fmt(r.experience)+"\n• Observaciones: "+fmt(r.information)+"\n• Viabilidad registrada: "+fmt(r.viable)+"\n• Contratación: "+fmt(r.hired)+"\n• Cita: "+(r.appointment_at?new Intl.DateTimeFormat("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}).format(new Date(r.appointment_at)):"Sin fecha confirmada")+"\nLos datos son los registrados por la reclutadora; no son una nueva evaluación.",target:"resumen"};
+}
 async function andyOperationalAnswer(question){
+ const weeklyPerson=await andyWeeklyPerson(question);if(weeklyPerson)return weeklyPerson;
  const agendaRead=await andyReadAgenda(question);if(agendaRead)return agendaRead;
  const q=String(question||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  if(/publicidad|campana|marketing|meta ads|inversion|impresiones|clics/.test(q)&&!/candidato seleccionado|su campaña/.test(q)){
