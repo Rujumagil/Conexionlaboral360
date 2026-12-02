@@ -10,6 +10,14 @@ self.addEventListener("fetch",event=>{
 
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
+ if(event.notification.data?.cl360View==="appointment-calendar"){
+  event.waitUntil((async()=>{const destination=new URL("../crm/",self.registration.scope);
+   destination.searchParams.set("vista","resumen");destination.searchParams.set("tab","agenda");
+   const day=event.notification.data?.day;if(typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day))destination.searchParams.set("day",day);
+   const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});const existing=clients.find(c=>c.url.startsWith(destination.origin+destination.pathname));
+   if(existing){await existing.navigate(destination.href);await existing.focus();}else await self.clients.openWindow(destination.href);
+  })());return;
+ }
  if(event.notification.data?.cl360View!=="seguimientos")return;
  event.waitUntil((async()=>{
   const destination=new URL("../crm/seguimientos/",self.registration.scope);
@@ -27,8 +35,12 @@ self.addEventListener("push",event=>{
  if(type==="operations"){
   const daily=payload?.counts;
   if(daily&&typeof daily==="object"){
-   for(const [key,title,body] of [["daily_start","Andy · Inicio de jornada","Revisa tus prioridades de reclutamiento en el CRM."],["daily_end","Andy · Cierre de jornada","Revisa tus pendientes y prepara la siguiente jornada."]]){
-    if(daily[key]===1)event.waitUntil(self.registration.showNotification(title,{body,tag:"cl360-"+key,renotify:false,silent:false,data:{cl360View:"seguimientos"}}));
+   for(const [key,countKey,title,offset] of [["daily_start","appointments_today","Andy · Citas de hoy",0],["daily_end","appointments_tomorrow","Andy · Citas de mañana",1]]){
+    if(daily[key]!==1)continue;
+    const count=daily[countKey],parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Mexico_City",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const local=["year","month","day"].map(k=>parts.find(x=>x.type===k).value).join("-");const date=new Date(local+"T12:00:00Z");date.setUTCDate(date.getUTCDate()+offset);const day=date.toISOString().slice(0,10);
+    const body=Number.isInteger(count)&&count>=0?count===0?"No tienes citas pendientes para "+(offset?"mañana.":"hoy."):count+" cita"+(count===1?"":"s")+" pendiente"+(count===1?"":"s")+". Abre tu calendario para consultar horarios.":"Abre tu calendario para revisar tus próximas citas.";
+    event.waitUntil(self.registration.showNotification(title,{body,tag:"cl360-"+key+"-"+day,renotify:false,silent:false,data:{cl360View:"appointment-calendar",day}}));
    }
   }
   const labels={calls:"Solicitudes de llamada",handoff:"Atención humana",review:"Expedientes por revisar",interviews:"Entrevistas próximas",overdue:"Seguimientos vencidos",interview_hour:"Entrevistas en menos de una hora",call_hour:"Llamadas en menos de una hora"};

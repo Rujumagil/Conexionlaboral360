@@ -32,8 +32,18 @@ Deno.serve(async req=>{
  const u=await fetch(url+"/auth/v1/user",{headers:{apikey:key,authorization:auth}});if(!u.ok)return reply(401,{ok:false});
  const user=await u.json();if(user.is_anonymous||!/^[a-f0-9-]{36}$/i.test(user.id||""))return reply(403,{ok:false});
  const priv={apikey:secret,authorization:"Bearer "+secret,"content-type":"application/json"};
- const m=await fetch(url+"/rest/v1/workspace_members?select=role&workspace_id=eq."+ws+"&user_id=eq."+user.id+"&status=eq.active",{headers:priv});
- if(!m.ok||!(await m.json()).some((x:any)=>["owner","admin","manager"].includes(x.role)))return reply(403,{ok:false});
+ const [m,w]=await Promise.all([fetch(url+"/rest/v1/workspace_members?select=role,status&workspace_id=eq."+ws+"&user_id=eq."+user.id,{headers:priv}),fetch(url+"/rest/v1/workspaces?select=status&id=eq."+ws+"&status=eq.active",{headers:priv})]);
+ if(!m.ok||!w.ok||!(await w.json()).length)return reply(403,{ok:false});
+ const member=(await m.json())[0];let permitted=member?.status==="active"&&["owner","admin","manager"].includes(member.role);
+ if(!permitted&&member?.role==="viewer"&&member?.status==="inactive"){
+  const p=await fetch(url+"/rest/v1/cl360_recruiter_profiles?select=team_id&workspace_id=eq."+ws+"&user_id=eq."+user.id+"&status=eq.active",{headers:priv});
+  if(!p.ok)return reply(403,{ok:false});const profile=(await p.json())[0];
+  if(profile&&/^[a-f0-9-]{36}$/i.test(profile.team_id||"")){
+   const t=await fetch(url+"/rest/v1/cl360_recruitment_teams?select=id&workspace_id=eq."+ws+"&id=eq."+profile.team_id+"&status=eq.active",{headers:priv});
+   permitted=t.ok&&Boolean((await t.json()).length);
+  }
+ }
+ if(!permitted)return reply(403,{ok:false});
  const raw=await req.text();if(raw.length>6000)return reply(413,{ok:false});const data=JSON.parse(raw);
  const rawPub=Deno.env.get("CL360_VAPID_PUBLIC_KEY"),rawPk=Deno.env.get("CL360_VAPID_PRIVATE_KEY");
  if(!rawPub||!rawPk)return reply(503,{ok:false,error:"vapid_missing"});
