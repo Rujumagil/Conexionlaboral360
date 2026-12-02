@@ -1,0 +1,6 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const app=fs.readFileSync(path.join(__dirname,"../crm/app.js"),"utf8");
+const view=app.slice(app.indexOf(" function drawPerformance(){"),app.indexOf(" async function loadPerformance(){"));
+test("dashboard displays chart, primary KPIs, and a compact paginated queue",()=>{assert.ok(view.includes("conic-gradient"));assert.ok(view.includes("const pageSize=5"));assert.ok(view.includes("stats.followups.filter"));assert.ok(view.includes("cur.cancelled"));});
+test("attendance actions require explicit confirmation and target the original scoped row",()=>{assert.ok(view.includes('confirm(next==="attended"'));assert.ok(view.includes('.eq("workspace_id",WS).eq("week_start",r.week_start).eq("source_sheet",r.source_sheet).eq("source_row",r.source_row).eq("appointment_at",r.appointment_at).eq("updated_at",r.updated_at)'));assert.ok(view.includes("await loadPerformance();void loadCalendar()"));});
+test("unconfirmed attendance remains distinct from confirmed absences",()=>{assert.ok(view.includes('status==="no_show"?"No asistió":"Sin confirmar"'));assert.ok(view.includes("Sin asistencia confirmada todavía"));assert.ok(view.includes("openEditor(weeklyWorkPeriod(r.week_start),r)"));});
