@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1"
+  },
+  "name": "cl360-chatito-qa",
+  "scripts": {
+    "test": "node --test chatito-qa.test.mjs"
+  }
+}
