@@ -71,20 +71,43 @@ test("Selector limitado a personal activo del workspace", () => {
  assert.ok(sql.indexOf("pg_advisory_xact_lock") < sql.indexOf("candidate_already_exists_use_manual_link"));
  });
 
-test("El expediente renderiza las tres etiquetas completas y sus respuestas", () => {
-  const source = js.match(/function extractIntakeEvidence\(messages\)\{[\s\S]*?\n\}/)?.[0];
-  const render = js.match(/function appendIntakeReview\(panel,messages\)\{[\s\S]*?\n\}/)?.[0];
-  const element = () => ({children:[],textContent:"",append(...items){this.children.push(...items);}});
+function renderIntakeForTest(live) {
+  const rows = js.match(/function intakeReviewRows\(live\)\{[\s\S]*?\n\}/)?.[0];
+  const render = js.match(/function appendIntakeReview\(panel,messages,live\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(rows && render, "Existe el renderizado del expediente basado en la revisión del servidor");
+  const element = () => ({
+    children:[], textContent:"",
+    append(...items){this.children.push(...items);},
+    setAttribute(){}
+  });
   const document = {createElement:element};
   const panel = element();
-  const declarations = js.match(/function extractMessengerDeclarations\(messages\)\{[\s\S]*?\n\}/)?.[0];
-  assert.ok(declarations);
-  vm.runInNewContext(source+"\n"+declarations+"\n"+render+"\nappendIntakeReview(panel,messages)",{document,panel,messages:[
-    {source:"staff",body:"¿Con quién tengo el gusto?"},{source:"candidate",body:"María Ejemplo"},
-    {source:"staff",body:"¿Por qué colonia o zona vives?"},{source:"candidate",body:"Zapopan"},
-    {source:"staff",body:"¿Tienes experiencia trabajando en seguridad privada?"},{source:"candidate",body:"Dos años"}
-  ]});
-  assert.deepEqual(panel.children[0].children.slice(2,5).map(row=>row.children.map(c=>c.textContent)),[
-    ["Nombre declarado","María Ejemplo"],["Zona declarada","Zapopan"],["Experiencia declarada","Dos años"]
+  vm.runInNewContext(rows + "\n" + render + "\nappendIntakeReview(panel,[],live)", {document,panel,live});
+  const detail = panel.children[0];
+  return {
+    title: detail.children[0].textContent,
+    entries: detail.children.filter(row => row.className?.startsWith("context-row ")).map(row => row.children.map(child => child.textContent))
+  };
+}
+
+test("El expediente muestra las declaraciones del servidor y deja sin confirmar los datos faltantes", () => {
+  const result = renderIntakeForTest({fields:{
+    name:{value:"María Ejemplo"},
+    zone:{value:"Zapopan"},
+    experience:{value:"Dos años"}
+  }});
+  assert.match(result.title,/3\/5 datos por revisar/);
+  assert.deepEqual(result.entries,[
+    ["Nombre declarado","María Ejemplo"],
+    ["Teléfono sugerido","Por confirmar"],
+    ["Zona declarada","Zapopan"],
+    ["Experiencia declarada","Dos años"],
+    ["Turno mencionado","Por confirmar"]
   ]);
+});
+
+test("El expediente no muestra datos declarados si la persona pidió no continuar", () => {
+  const result = renderIntakeForTest({declined:true,fields:{name:{value:"María Ejemplo"}}});
+  assert.equal(result.entries.length,5);
+  assert.ok(result.entries.every(([,value])=>value==="Revisar solicitud de no contacto"));
 });
