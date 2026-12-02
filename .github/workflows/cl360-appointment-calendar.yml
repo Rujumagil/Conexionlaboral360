@@ -25,4 +25,4 @@ jobs:
           node --check crm/app.js
           node --check crm/sw.js
           node --check mensajes/sw.js
-          node --test tests/cl360-appointment-calendar.test.cjs
+          node --test tests/cl360-appointment-calendar.test.cjs tests/cl360-shared-candidate-directory.test.cjs
