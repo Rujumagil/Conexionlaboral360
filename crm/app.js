@@ -4,6 +4,8 @@ const KEY="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
 const WS="c7ab2a78-08e0-4a29-8a3b-fadaf244002f";
 const db=window.supabase?.createClient(URL,KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
 const $=(id)=>document.getElementById(id);
+// Own recovery route; applies to all CRM entry pages without changing shared Auth Site URL.
+(()=>{const form=$("login-form");if(!form)return;const link=document.createElement("a");link.href="https://conexionlaboral360.app/recuperar-contrasena/";link.textContent="¿Olvidaste tu contraseña?";link.style.cssText="display:block;margin:14px 0;color:#145bc2;font-weight:600";form.append(link);})();
 let deferredInstallPrompt=null;
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;});
 window.addEventListener("appinstalled",()=>{$("install-crm-status").textContent="App instalada";deferredInstallPrompt=null;});
