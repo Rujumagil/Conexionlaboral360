@@ -1824,6 +1824,7 @@ function renderWeeklyWork(pilot=null){
  const pfScope=el("select",undefined,"field"),pfReload=el("button","Actualizar indicadores","btn ghost"),pfControls=el("div",undefined,"pf-row"),pfResult=el("div"),pfMessage=el("p","Consultando indicadores…","small"),andyPriorities=el("section",undefined,"panel");
  pfScope.setAttribute("aria-label","Responsable de indicadores");pfReload.type="button";pfMessage.setAttribute("role","status");pfControls.append(pfScope,pfReload);
  performancePanel.append(performanceStyle,el("h3","Rendimiento de reclutamiento"),el("p","Semana del "+p.start+" al "+appointmentShiftDay(p.start,6)+" · citas por fecha real, de lunes a domingo. Contrataciones: registros de origen y fecha declarada por separado.","small"),pfControls,pfMessage,pfResult);output.append(performancePanel);andyPriorities.append(el("h3","Andy · Prioridades de seguimiento"),el("p","Consultando citas autorizadas…","small"));andy.append(andyPriorities);
+ const pfShortcut=el("section",undefined,"panel");const pfShortcutButton=el("button","Ver rendimiento y seguimiento","btn yellow");pfShortcutButton.type="button";pfShortcutButton.onclick=()=>switchTab("performance");const pfShortcutText=el("p","Consultando indicadores de citas…","small");pfShortcut.append(el("h3","Indicadores de asistencia"),pfShortcutText,pfShortcutButton);output.querySelector("[data-ww-tab=summary]")?.prepend(pfShortcut);
  let pfRows=[],pfRun=0;
  const pfValid=()=>valid()&&run===request&&performancePanel.isConnected;
  const pct=v=>v===null?"Sin datos":v.toFixed(1)+"%";
@@ -1837,20 +1838,21 @@ function renderWeeklyWork(pilot=null){
   pfResult.append(el("h3","Resultados por responsable"),buildTable(["Responsable","Registros","Citas","Asistió","No asistió","Pendientes","Efectividad","Contratados"],owners.map(([id,name])=>{const m=recruitmentPerformance(pfRows,p.start,Date.now(),id).current;return [name,m.records,m.scheduled,m.attended,m.noShow,m.pending,pct(m.attendance),m.hired];})));
   const follow=el("section");follow.append(el("h3","Citas que requieren seguimiento"),el("p","Candidatos con inasistencia registrada o cita vencida sin resultado. Revisa antes de contactar o reprogramar.","small"));
   for(const r of stats.followups){const row=el("article",undefined,"pf-follow"),b=el("button","Abrir expediente","btn ghost");b.type="button";b.onclick=()=>{if(pfValid())openEditor(weeklyWorkPeriod(r.week_start),r);};row.append(el("strong",r.full_name||"Sin nombre"),el("p",(appointmentStatus(r)==="no_show"?"No asistió":"Pendiente de confirmar asistencia")+" · "+new Date(r.appointment_at).toLocaleString("es-MX",{timeZone:"America/Mexico_City"}),"small"),el("p",(r.recruiter||"Sin responsable")+" · Teléfono: "+(r.phone||"Sin teléfono"),"small"),b);follow.append(row);}if(!stats.followups.length)follow.append(el("p","No hay citas pendientes de revisión en este periodo.","small"));pfResult.append(follow);
-  const teamStats=recruitmentPerformance(pfRows,p.start,Date.now(),""),team=teamStats.current;andyPriorities.replaceChildren(el("h3","Andy · Prioridades de seguimiento"),el("p","Semana seleccionada · registros autorizados del equipo.","small"),el("p",team.noShow+" inasistencias registradas. Contacta para confirmar interés antes de reprogramar."),el("p",team.overdue+" citas vencidas sin resultado. Confirma si asistieron; no se marcarán automáticamente como inasistencia."),el("p",teamStats.today+" citas pendientes hoy · "+teamStats.tomorrow+" mañana (fechas reales, hora CDMX)."));
+  const teamStats=recruitmentPerformance(pfRows,p.start,Date.now(),""),team=teamStats.current;pfShortcutText.textContent=team.scheduled+" citas · "+team.attended+" asistieron · "+team.noShow+" no asistieron · "+team.overdue+" vencidas sin resultado · Efectividad: "+pct(team.attendance)+" (equipo autorizado)";andyPriorities.replaceChildren(el("h3","Andy · Prioridades de seguimiento"),el("p","Semana seleccionada · registros autorizados del equipo.","small"),el("p",team.noShow+" inasistencias registradas. Contacta para confirmar interés antes de reprogramar."),el("p",team.overdue+" citas vencidas sin resultado. Confirma si asistieron; no se marcarán automáticamente como inasistencia."),el("p",teamStats.today+" citas pendientes hoy · "+teamStats.tomorrow+" mañana (fechas reales, hora CDMX)."));
   const action=el("button","Revisar seguimiento de citas","btn ghost");action.type="button";action.onclick=()=>{pfScope.value="";drawPerformance();switchTab("performance");};andyPriorities.append(action);
  }
  async function loadPerformance(){
   const v=++pfRun;pfMessage.textContent="Consultando indicadores…";pfReload.disabled=true;pfScope.disabled=true;pfResult.replaceChildren();andyPriorities.replaceChildren(el("h3","Andy · Prioridades de seguimiento"),el("p","Consultando registros autorizados…","small"));
   try{
-   const prior=appointmentShiftDay(p.start,-7),end=appointmentShiftDay(p.start,7),today=appointmentLocalDay(new Date()),tomorrowEnd=appointmentShiftDay(today,2),rangeStart=today<prior?today:prior,rangeEnd=tomorrowEnd>end?tomorrowEnd:end;
+   const prior=appointmentShiftDay(p.start,-7),end=appointmentShiftDay(p.start,7),today=appointmentLocalDay(new Date()),tomorrowEnd=appointmentShiftDay(today,2);
    const columns="week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,age,experience,information,viable,hired,departure,work_date,appointment_at,appointment_status,hired_on,updated_at";
    const combined=new Map();
-   for(const mode of ["cohort","appointments","hires"]){for(let offset=0;offset<10000;offset+=200){
+   for(const mode of ["cohort","appointments","hires","daily"]){for(let offset=0;offset<10000;offset+=200){
     let q=db.from("cl360_weekly_work_records").select(columns).eq("workspace_id",WS);
     if(!pilot&&!teamAdmin()){if(astridTeam)q=q.in("recruiter_user_id",teamRoster);else q=q.eq("recruiter_user_id",actor);}
     if(mode==="cohort")q=q.gte("week_start",prior).lte("week_start",p.start);
-    else if(mode==="appointments")q=q.gte("appointment_at",rangeStart+"T00:00:00-06:00").lt("appointment_at",rangeEnd+"T00:00:00-06:00");
+    else if(mode==="appointments")q=q.gte("appointment_at",prior+"T00:00:00-06:00").lt("appointment_at",end+"T00:00:00-06:00");
+    else if(mode==="daily")q=q.gte("appointment_at",today+"T00:00:00-06:00").lt("appointment_at",tomorrowEnd+"T00:00:00-06:00");
     else q=q.gte("hired_on",prior).lt("hired_on",end);
     const res=await q.order("week_start").order("source_sheet").order("source_row").range(offset,offset+199);
     if(!pfValid()||v!==pfRun)return;if(res.error||!Array.isArray(res.data))throw Error("read");for(const r of res.data)combined.set(JSON.stringify([r.week_start,r.source_sheet,r.source_row]),r);
@@ -1858,7 +1860,7 @@ function renderWeeklyWork(pilot=null){
    }}
    pfRows=[...combined.values()];const selected=pfScope.value;pfScope.replaceChildren();const all=el("option","Todos los responsables");all.value="";pfScope.append(all);for(const [id,name] of Array.from(new Map(pfRows.map(r=>[r.recruiter_user_id||"unassigned",r.recruiter||"Sin responsable"]))).sort((a,b)=>a[1].localeCompare(b[1],"es"))){const o=el("option",name);o.value=id;pfScope.append(o);}if(Array.from(pfScope.options).some(o=>o.value===selected))pfScope.value=selected;
    pfMessage.textContent="Indicadores calculados desde los registros autorizados. El selector afecta el resumen y seguimiento; el comparativo por responsable muestra todo el equipo.";drawPerformance();
-  }catch{if(pfValid()&&v===pfRun){pfRows=[];pfResult.replaceChildren();pfMessage.textContent="No se pudieron consultar los indicadores. Actualiza e inténtalo nuevamente.";andyPriorities.replaceChildren(el("h3","Andy · Prioridades de seguimiento"),el("p","No se pudo comprobar la información.","small"));}}
+  }catch{if(pfValid()&&v===pfRun){pfRows=[];pfResult.replaceChildren();pfShortcutText.textContent="No fue posible verificar los indicadores.";pfMessage.textContent="No se pudieron consultar los indicadores. Actualiza e inténtalo nuevamente.";andyPriorities.replaceChildren(el("h3","Andy · Prioridades de seguimiento"),el("p","No se pudo comprobar la información.","small"));}}
   finally{if(pfValid()&&v===pfRun){pfReload.disabled=false;pfScope.disabled=false;}}
  }
  pfScope.onchange=drawPerformance;pfReload.onclick=loadPerformance;void loadPerformance();
