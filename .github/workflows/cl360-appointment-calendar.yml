@@ -1,0 +1,28 @@
+name: CL360 Appointment Calendar QA
+on:
+  pull_request:
+    paths:
+      - 'crm/**'
+      - 'mensajes/sw.js'
+      - 'docs/cl360-appointment-*.sql'
+      - 'supabase/functions/cl360-push/**'
+      - 'tests/cl360-appointment-calendar.test.cjs'
+      - '.github/workflows/cl360-appointment-calendar.yml'
+permissions:
+  contents: read
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check crm/app.js
+          node --check crm/sw.js
+          node --check mensajes/sw.js
+          node --test tests/cl360-appointment-calendar.test.cjs
