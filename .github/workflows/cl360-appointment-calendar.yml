@@ -10,6 +10,7 @@ on:
       - 'tests/cl360-shared-candidate-directory.test.cjs'
       - 'tests/cl360-recruitment-performance.test.cjs'
       - 'tests/cl360-performance-dashboard-v2.test.cjs'
+      - 'tests/cl360-astrid-unified-performance.test.cjs'
       - '.github/workflows/cl360-appointment-calendar.yml'
 permissions:
   contents: read
@@ -28,4 +29,4 @@ jobs:
           node --check crm/app.js
           node --check crm/sw.js
           node --check mensajes/sw.js
-          node --test tests/cl360-appointment-calendar.test.cjs tests/cl360-shared-candidate-directory.test.cjs tests/cl360-recruitment-performance.test.cjs tests/cl360-performance-dashboard-v2.test.cjs
+          node --test tests/cl360-appointment-calendar.test.cjs tests/cl360-shared-candidate-directory.test.cjs tests/cl360-recruitment-performance.test.cjs tests/cl360-performance-dashboard-v2.test.cjs tests/cl360-astrid-unified-performance.test.cjs
