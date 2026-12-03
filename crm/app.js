@@ -1045,7 +1045,7 @@ function mountPrivateAndy(pilot=null){
    const status=await fetch(base+"/v1/status",{headers,signal:run.signal,redirect:"error",cache:"no-store"});if(!current())return;if(!status.ok)throw Error("status");const info=await status.json();if(!current())return;if(info.enabled!==true||info.mode!=="neural")throw Error("disabled");
    const u=info.usage;
    const integer=n=>Number.isSafeInteger(n)&&n>=0;
-   if(u?.unit!=="utf8_bytes"||![u.monthlyLimit,u.dailyLimit,u.reservedCharacters,u.reservedToday,u.monthlyRemaining,u.dailyRemaining].every(integer)||u.monthlyLimit<1||u.monthlyLimit>10000||u.dailyLimit<1||u.dailyLimit>500||u.monthlyRemaining!==Math.max(0,u.monthlyLimit-u.reservedCharacters)||u.dailyRemaining!==Math.max(0,u.dailyLimit-u.reservedToday))throw Error("quota_unknown");
+   if(u?.unit!=="utf8_bytes"||![u.monthlyLimit,u.dailyLimit,u.reservedCharacters,u.reservedToday,u.monthlyRemaining,u.dailyRemaining].every(integer)||u.monthlyLimit<1||u.monthlyLimit>90000||u.dailyLimit<1||u.dailyLimit>3000||u.monthlyRemaining!==Math.max(0,u.monthlyLimit-u.reservedCharacters)||u.dailyRemaining!==Math.max(0,u.dailyLimit-u.reservedToday))throw Error("quota_unknown");
    quota.textContent=(u.reservedToday/u.dailyLimit>=.8||u.reservedCharacters/u.monthlyLimit>=.8?"Aviso: presupuesto al 80% o más. ":"")+"Antes de esta muestra: "+u.dailyRemaining+" bytes diarios globales y "+u.monthlyRemaining+" bytes mensuales CL360 disponibles.";
    const required=new TextEncoder().encode(fallbackText).byteLength;
    if(required>u.dailyRemaining||required>u.monthlyRemaining)throw Error("quota");
