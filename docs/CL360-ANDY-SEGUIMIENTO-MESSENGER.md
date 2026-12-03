@@ -17,3 +17,16 @@ node --test tests/cl360-andy-handoff-outcome.test.cjs
 npm --prefix qa/andy-handoff ci --ignore-scripts
 npm --prefix qa/andy-handoff test
 ```
+
+### Qué cubre el piloto de Compás One
+
+La prueba local comienza con una conversación ficticia ya recibida en la bandeja:
+no llama el webhook de Meta, no envía mensajes y no crea registros externos.
+Usa las funciones SQL reales de toma de control, alta revisada y seguimiento
+privado. Dos intentos de registrar el mismo chat devuelven el mismo expediente.
+Verifica también que no haya una entrevista antes de la confirmación, que un
+reintento no duplique la actividad y que el permiso caduque al soltar el chat.
+
+La entrega del webhook y la deduplicación del mensaje entrante se verifican
+separadamente en Compás One. Sin esas verificaciones en un entorno aislado
+con el esquema instalado, no se considera certificado Meta → One → CL360.
