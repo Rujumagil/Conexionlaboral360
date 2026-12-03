@@ -995,6 +995,7 @@ function mountPrivateAndy(pilot=null){
  const launch=el("button","btn andy-private-launch","Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
  const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
  const head=el("div","andy-private-head"),h=el("div","andy-identity"),close=el("button","btn ghost","Cerrar");close.type="button";const identity=el("div","andy-identity-copy"),state=el("span","andy-state","Disponible");state.setAttribute("role","status");identity.append(el("span","","Andy · Compás Fly"),state);h.append(identity);head.append(h,close);pane.dataset.voiceState="ready";
+ const handoff=el("section","andy-proactive-brief");handoff.hidden=true;
  const brief=el("details","andy-proactive-brief"),briefTitle=el("summary","","Prioridades de hoy"),briefBody=el("div","");brief.append(briefTitle,briefBody);const note=el("p","small","Operaciones privadas con confirmación. La IA opcional recibe únicamente consultas generales predefinidas e indicadores agregados.");
  const aiToggle=el("input","");aiToggle.type="checkbox";aiToggle.disabled=!["owner","admin","manager"].includes(staffRole);
  const aiLabel=el("label","small");aiLabel.style.cssText="display:flex;gap:7px;align-items:center";aiLabel.append(aiToggle,document.createTextNode("Orientación con IA generativa"));
@@ -1071,6 +1072,22 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   for(const x of rows){const line=el("button","btn ghost",x.label+": "+(x.count===null?"No disponible":x.count));line.type="button";line.onclick=()=>{if(!memoryValid())return;stopVoice();pane.classList.add("hide");navigate(x.target);};briefBody.append(line);}
   launch.textContent=positive.length?"Hablar con Andy · "+positive.length:"Hablar con Andy";launch.dataset.count=String(positive.length);launch.setAttribute("aria-label",launch.textContent);
   launch.setAttribute("aria-label",positive.length?"Hablar con Andy, "+positive.length+" áreas por revisar":"Hablar con Andy");
+ }
+ async function loadHandoffQuestions(){
+  if(pilot||!memoryValid())return;
+  handoff.hidden=true;handoff.replaceChildren();
+  try{
+   const {data,error}=await db.rpc("cl360_messenger_handoff_pending");
+   if(!memoryValid()||error||!Array.isArray(data)||!data.length)return;
+   const list=el("ul","");
+   for(const item of data){
+    if(!/^[0-9a-f-]{36}$/i.test(String(item.id||"")))continue;
+    const row=el("li",""), link=el("a","btn ghost","Revisar resultado");
+    link.href=new window.URL("../mensajes/?conversation="+encodeURIComponent(item.id),routeBase).href;
+    row.append(el("p","","¿Qué pasó con "+(item.full_name||"este candidato")+"?"),link);list.append(row);
+   }
+   if(list.children.length){handoff.append(el("h3","","Andy · Seguimientos de Messenger"),list);handoff.hidden=false;}
+  }catch{/* Keep the rest of Andy available when this service is not deployed. */}
  }
  pane._andyProactive=updateProactive;
  let previousTopic=null;let createChoice=false;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!andyValid()||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{if(pilot){a=await andyTeamWeeklyAnswer(q,pilot,()=>andyValid()&&pane.isConnected);}else{const understood=andyUnderstand(q);const corrected=andyDossierTerms(q)?understood.q:understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
@@ -1202,9 +1219,9 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!andyValid()||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;if((auto.checked||liveActive)&&validVoice()){if(liveActive){const safeTopic=andyGeneralTopic(q);const safeGreeting=andySmallTalk(q);if(a.generated&&safeTopic||safeGreeting){playVoice(lastSpeech);}else{endLive();if(auto.checked)playVoice(lastSpeech);else voiceStatus.textContent="Respuesta disponible en texto. El modo continuo se pausó para proteger los datos del CRM.";}}else playVoice(lastSpeech);}if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{if(!andyValid())return;pane.classList.add("hide");if(pilot)pilot.openWeekly();else navigate(a.target);};b.append(action);}};
 
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;const keepLive=liveActive; if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(utterance){utterance=null;speaking=false;synth.cancel();}if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}if(!keepLive)stopVoice();input.value="";ask(q);};
- launch.onclick=()=>{refreshSelect();updateProactive();pane.classList.toggle("hide");if(!pane.classList.contains("hide")){input.focus();if(!greetingRead&&auto.checked&&!auto.disabled&&lastSpeech&&!asking){greetingRead=true;playVoice(lastSpeech);}}};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
+ launch.onclick=()=>{refreshSelect();updateProactive();pane.classList.toggle("hide");if(!pane.classList.contains("hide")){void loadHandoffQuestions();input.focus();if(!greetingRead&&auto.checked&&!auto.disabled&&lastSpeech&&!asking){greetingRead=true;playVoice(lastSpeech);}}};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
  bubble("Andy","¡Hola! Soy Andy. Estoy aquí para ayudarte con el reclutamiento. Podemos revisar tus pendientes, hablar de un candidato o consultar cómo van los resultados. ¿Por dónde empezamos?");
- if(pilot){note.textContent="Consulta privada de Trabajo semanal. Andy utiliza los registros autorizados del equipo; no envía datos a IA generativa ni realiza cambios desde el chat.";pane.append(head,note,brief,log,voiceControls,form,voiceStatus);}else pane.append(head,note,brief,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);updateProactive();if(!pilot)void loadPrefs();lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
+ if(pilot){note.textContent="Consulta privada de Trabajo semanal. Andy utiliza los registros autorizados del equipo; no envía datos a IA generativa ni realiza cambios desde el chat.";pane.append(head,note,brief,log,voiceControls,form,voiceStatus);}else pane.append(head,note,brief,handoff,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);updateProactive();if(!pilot)void loadPrefs();lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
 }
 
 function mountAndyExecutive(){

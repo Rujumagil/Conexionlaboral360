@@ -1,0 +1,25 @@
+name: CL360 · Seguimiento privado de Andy
+on:
+  pull_request:
+    paths:
+      - "mensajes/app.js"
+      - "crm/app.js"
+      - "supabase/migrations/*cl360_andy_handoff*"
+      - "tests/cl360-andy-handoff-outcome.test.cjs"
+      - "qa/andy-handoff/**"
+      - ".github/workflows/cl360-andy-handoff.yml"
+  workflow_dispatch:
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check mensajes/app.js && node --check crm/app.js
+      - run: node --test tests/cl360-andy-handoff-outcome.test.cjs
+      - run: npm --prefix qa/andy-handoff ci --ignore-scripts
+      - run: npm --prefix qa/andy-handoff test

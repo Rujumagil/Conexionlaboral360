@@ -59,7 +59,7 @@ async function refresh(silent=false){
  if(!silent)$("count").textContent="Actualizando conversaciones…";
  const [t,c,j,m,fb]=await Promise.all([
   db.from("cl360_conversations").select("id,candidate_id,status,handler_id,last_message_at,fly_session_hash,live_chat_enabled").eq("workspace_id",WS).order("last_message_at",{ascending:false}).limit(300),
-  db.from("cl360_candidates").select("id,full_name,phone,job_slug,stage").eq("workspace_id",WS).limit(500),
+  db.from("cl360_candidates").select("id,full_name,phone,job_slug,stage,assigned_user_id").eq("workspace_id",WS).limit(500),
   db.from("cl360_jobs").select("slug,title,status").eq("workspace_id",WS).limit(100),
   db.from("cl360_chat_messages").select("conversation_id,source,visibility,body,created_at").eq("workspace_id",WS).order("created_at",{ascending:false}).limit(500),
   db.rpc("cl360_messenger_pipeline")
@@ -561,6 +561,74 @@ function appendCandidateRegistration(wrap,t){
  };
 }
 
+function canReviewMessengerOutcome(thread,actor,record){
+ return !!actor&&thread.channel==="messenger"&&thread.status==="human"&&thread.handler_id===actor&&
+  !!record&&record.id===thread.candidate_id&&!String(record.id).startsWith("messenger:")&&record.assigned_user_id===actor;
+}
+function appendMessengerOutcome(wrap,t){
+ const actor=user?.id,record=candidate(t.candidate_id);
+ if(!canReviewMessengerOutcome(t,actor,record))return;
+ const question=document.createElement("div");question.className="andy-handoff-prompt";
+ const prompt=document.createElement("strong");prompt.textContent="Andy: ¿Qué pasó con "+(record.full_name||"este candidato")+"?";
+ const privateLabel=document.createElement("small");privateLabel.textContent="Solo para ti. No se envía al candidato.";
+ const open=document.createElement("button");open.type="button";open.className="subtle";open.textContent="Revisar resultado";
+ question.append(prompt,privateLabel,open);wrap.append(question);
+ const active=()=>activeId===t.id&&user?.id===actor;
+ open.onclick=async()=>{
+  if(!active()||open.disabled)return;
+  open.disabled=true;
+  try{
+   const read=await db.rpc("cl360_messenger_handoff_outcome",{p_conversation:t.externalId});
+   if(read.error||!read.data?.available)throw Error("NOT_AVAILABLE");
+   if(!active())return;
+   const snapshot=read.data;
+   const dialog=document.createElement("dialog");dialog.className="andy-handoff-dialog";
+   const title=document.createElement("h2");title.textContent=prompt.textContent;
+   const note=document.createElement("p");
+   const labels={no_answer:"No respondió",contacted:"Ya lo contacté",interview:"Confirmé una entrevista"};
+   note.textContent=snapshot.outcome?"Último resultado: "+(labels[snapshot.outcome]||"registrado")+(snapshot.next_at?" · "+fmt(snapshot.next_at):"")+".":"No hay un resultado registrado. Solo se actualizará el CRM cuando tú confirmes.";
+   const form=document.createElement("form");
+   const resultLabel=document.createElement("label");resultLabel.textContent="¿Qué pasó?";
+   const result=document.createElement("select");
+   for(const [value,text] of [["","Selecciona un resultado"],...Object.entries(labels)]){const o=document.createElement("option");o.value=value;o.textContent=text;result.append(o);}
+   result.required=true;resultLabel.append(result);
+   const dateLabel=document.createElement("label");const dateText=document.createElement("span");
+   const date=document.createElement("input");date.type="datetime-local";dateLabel.append(dateText,date);
+   function syncDate(){
+    date.required=result.value==="interview"||result.value==="no_answer";
+    dateText.textContent=result.value==="interview"?"Fecha y hora acordadas (hora de este dispositivo)":"Próximo seguimiento (hora de este dispositivo)"+(date.required?"":" · opcional");
+   }
+   result.onchange=()=>{date.value="";syncDate();};syncDate();
+   const confirmation=document.createElement("label");confirmation.className="handoff-confirm";
+   const checked=document.createElement("input");checked.type="checkbox";checked.required=true;
+   confirmation.append(checked,document.createTextNode("Confirmo el resultado. Si elegí entrevista, acordé esa fecha con el candidato."));
+   const info=document.createElement("p");info.setAttribute("role","status");
+   const save=document.createElement("button");save.type="submit";save.className="subtle";save.textContent="Guardar resultado en el CRM";
+   const close=document.createElement("button");close.type="button";close.className="subtle";close.textContent="Cerrar sin cambios";close.onclick=()=>dialog.close();
+   form.append(resultLabel,dateLabel,confirmation,info,save,close);
+   dialog.append(title,note,form);dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+   form.onsubmit=async e=>{
+    e.preventDefault();
+    if(!active()){dialog.close();return;}
+    if(save.disabled||!Object.hasOwn(labels,result.value)||!checked.checked)return;
+    const next=date.value?new Date(date.value):null;
+    if((date.required&&!next)||(next&&(!Number.isFinite(next.getTime())||next.getTime()<=Date.now()))){info.textContent="Elige una fecha y hora futura.";return;}
+    save.disabled=true;
+    try{
+     const {data,error}=await db.rpc("cl360_messenger_handoff_outcome",{
+      p_conversation:t.externalId,p_outcome:result.value,p_next_at:next?.toISOString()||null,p_confirm:true,p_expected_stage:snapshot.stage,p_expected_updated_at:snapshot.updated_at||null
+     });
+     if(error||!data?.available){info.textContent="No se guardó. Verifica que conservas el control humano, actualiza el chat y revisa la etapa o la fecha.";return;}
+     dialog.close();
+     if(active()){await refresh(true);if(active())$("reply-hint").textContent=data.outcome==="interview"?"Entrevista confirmada en la Agenda del CRM. No se envió un mensaje.":"Resultado guardado en el CRM. No se envió un mensaje.";}
+    }catch{info.textContent="No se pudo confirmar el resultado. Vuelve a abrir la revisión antes de reintentar.";}
+    finally{save.disabled=false;}
+   };
+   document.body.append(dialog);dialog.showModal();
+  }catch{if(active())$("reply-hint").textContent="No se pudo consultar el resultado. Revisa permisos y si el servicio ya está habilitado.";}
+  finally{open.disabled=false;}
+ };
+}
 function renderActions(t){
  const wrap=$("human-controls");wrap.replaceChildren();
  if(t.channel==="messenger"){const info=document.createElement("span");info.className="control-note";info.textContent=t.status==="closed"?"Conversación cerrada.":t.handler_id===user?.id?"Atención humana · Tienes el control.":t.handler_id?"Atención humana · Asignada a otro integrante.":"Andy supervisado · Solo borradores.";wrap.append(info);
@@ -572,6 +640,7 @@ function renderActions(t){
  }
  appendCandidateLink(wrap,t);
  appendCandidateRegistration(wrap,t);
+ appendMessengerOutcome(wrap,t);
  appendAndyMemoryControls(wrap,t);
  if(!t.handler_id)appendAndyDraftControls(wrap,t);if(messengerPending(t)&&messengerPending(t)!=="unavailable"){const b=document.createElement("button");b.type="button";b.className="subtle";b.textContent="Verifiqué en Meta";b.onclick=()=>{if(messengerSending)return;if(confirm("Confirma que revisaste el historial en Meta. Esto desbloquea un nuevo envío, no reenvía el anterior.")){sessionStorage.removeItem(messengerKey(t));updateComposer();renderActions(t);}};wrap.append(b);}updateComposer();return;}
  const c=candidate(t.candidate_id),mine=t.status==="human"&&t.handler_id===user?.id;
