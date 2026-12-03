@@ -30,3 +30,13 @@ reintento no duplique la actividad y que el permiso caduque al soltar el chat.
 La entrega del webhook y la deduplicación del mensaje entrante se verifican
 separadamente en Compás One. Sin esas verificaciones en un entorno aislado
 con el esquema instalado, no se considera certificado Meta → One → CL360.
+
+### Comprobación local de la interfaz
+
+`npm --prefix qa/andy-handoff test` ejecuta también la interfaz real de
+Mensajes y el renderizador de Agenda inteligente en un DOM simulado, con
+PostgreSQL en memoria. Comprueba que el control humano antecede a la pregunta,
+que el formulario no guarda sin marcar la confirmación, y que el filtro
+**Entrevistas** muestra una sola fila incluso si se repite la operación.
+No carga recursos externos, no usa candidatos reales y no afirma que una
+vista previa de Cloudflare o un inicio de sesión real ya estén verificados.

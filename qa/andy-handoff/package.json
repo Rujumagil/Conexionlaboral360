@@ -1,1 +1,11 @@
-{"name":"cl360-andy-handoff-qa","private":true,"scripts":{"test":"node --test"},"dependencies":{"@electric-sql/pglite":"0.6.1"}}
+{
+  "name": "cl360-andy-handoff-qa",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "jsdom": "28.1.0"
+  }
+}
