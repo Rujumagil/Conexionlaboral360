@@ -1016,13 +1016,33 @@ function mountPrivateAndy(pilot=null){
  const voiceControls=el("div","");voiceControls.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap";voiceControls.append(voice,autoLabel);
  const live=el("button","btn ghost","Iniciar voz");live.type="button";live.disabled=mic.disabled||voice.disabled;live.setAttribute("aria-pressed","false");voiceControls.append(live);form.insertBefore(mic,send);
  let recognition=null,lastSpeech="",speaking=false,listening=false,utterance=null,liveActive=false,liveTimer=null;
+ let neuralRun=null,neuralAudio=null,neuralUrl=null;
+ const neuralGreeting="Hola, soy Andy, asistente virtual. ¿En qué puedo ayudarte?";
+ const engine=el("p","small","Motor: voz del navegador");engine.setAttribute("role","status");
+ const neuralButton=el("button","btn ghost","Probar saludo neuronal");neuralButton.type="button";
+ const neuralAllowed=!pilot&&["owner","admin","manager"].includes(staffRole)&&location.origin==="https://conexionlaboral360.app";
+ if(neuralAllowed){voiceControls.append(neuralButton,engine);}
+ function clearNeural(){if(neuralRun){neuralRun.abort();neuralRun=null;}if(neuralAudio){neuralAudio.pause();neuralAudio.removeAttribute("src");neuralAudio=null;}if(neuralUrl){window.URL.revokeObjectURL(neuralUrl);neuralUrl=null;}neuralButton.disabled=false;}
+ neuralButton.onclick=async()=>{
+  if(!neuralAllowed||!validVoice()||asking||!auto.checked)return;
+  stopVoice();const run=new AbortController();neuralRun=run;neuralButton.disabled=true;engine.textContent="Motor: verificando Compás Fly Voice";
+  const current=()=>neuralRun===run&&validVoice()&&auto.checked;
+  const timer=setTimeout(()=>run.abort(),15000);
+  try{const {data:{session},error}=await db.auth.getSession();if(!current())return;if(error||!session?.access_token||session.user?.id!==owner)throw Error("session");
+   const base="https://compas-fly-voice-gateway.proyectocompas-info.workers.dev";const headers={Authorization:"Bearer "+session.access_token};
+   const status=await fetch(base+"/v1/status",{headers,signal:run.signal,redirect:"error",cache:"no-store"});if(!current())return;if(!status.ok)throw Error("status");const info=await status.json();if(!current())return;if(info.enabled!==true||info.mode!=="neural")throw Error("disabled");
+   const response=await fetch(base+"/v1/speech",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({phraseId:"greeting"}),signal:run.signal,redirect:"error",cache:"no-store"});if(!current())return;if(!response.ok||!/^audio\\/mpeg(?:;|$)/i.test(response.headers.get("Content-Type")||""))throw Error("audio");const blob=await response.blob();if(!current())return;if(!blob.size||blob.size>2000000)throw Error("size");
+   neuralUrl=window.URL.createObjectURL(blob);const audio=new Audio(neuralUrl);neuralAudio=audio;audio.onended=()=>{if(!current())return;clearNeural();speaking=false;syncState();voiceStatus.textContent="";};audio.onerror=()=>{if(!current())return;clearNeural();speaking=false;syncState();engine.textContent="Motor: respaldo del navegador";playVoice(neuralGreeting);};await audio.play();if(!current())return;speaking=true;syncState();engine.textContent="Motor: Compás Fly Voice · Celeste";voiceStatus.textContent="Andy está hablando…";
+  }catch{if(current()){clearNeural();speaking=false;syncState();playVoice(neuralGreeting);engine.textContent="Motor: respaldo del navegador";}}finally{clearTimeout(timer);}
+ };
  const validVoice=()=>andyValid()&&pane.isConnected&&!pane.classList.contains("hide");
  const syncState=()=>{const next=listening?"listening":speaking?"speaking":asking?"thinking":"ready";pane.dataset.voiceState=next;state.textContent=({ready:"Disponible",listening:"Escuchando",thinking:"Procesando",speaking:"Hablando"})[next];};
  const setListening=active=>{listening=active;syncState();mic.setAttribute("aria-pressed",String(active));mic.textContent=active?"■":"🎙";mic.title=active?"Detener dictado":"Dictar mensaje";mic.setAttribute("aria-label",mic.title);};
  function endLive(){liveActive=false;if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}live.textContent="Iniciar voz";live.setAttribute("aria-pressed","false");}
- function stopVoice(){endLive();if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(synth&&utterance){utterance=null;speaking=false;synth.cancel();}syncState();voice.textContent="🔊";voice.setAttribute("aria-label","Leer última respuesta");voice.title="Leer última respuesta";voiceStatus.textContent="";}
+ function stopVoice(){clearNeural();speaking=false;engine.textContent="Motor: voz del navegador";endLive();if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(synth&&utterance){utterance=null;speaking=false;synth.cancel();}syncState();voice.textContent="🔊";voice.setAttribute("aria-label","Leer última respuesta");voice.title="Leer última respuesta";voiceStatus.textContent="";}
  function playVoice(value){
   if(!validVoice()||!synth||!window.SpeechSynthesisUtterance||!value)return;
+  clearNeural();speaking=false;engine.textContent="Motor: voz del navegador";
   if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}
   if(utterance){utterance=null;speaking=false;synth.cancel();}
   const u=new SpeechSynthesisUtterance(andySpeechText(value).replace(/\*\*/g,""));u.lang="es-MX";u.rate=.96;u.pitch=1.05;
@@ -1034,8 +1054,8 @@ function mountPrivateAndy(pilot=null){
   u.onend=()=>{if(utterance!==u)return;finish();if(liveActive&&validVoice()&&!asking){liveTimer=setTimeout(()=>{liveTimer=null;if(liveActive&&validVoice()&&!asking)startDictation(true);},350);}};u.onerror=()=>{if(utterance!==u)return;endLive();finish();if(validVoice())voiceStatus.textContent="No se pudo reproducir la voz. Puedes seguir leyendo el chat.";};
   try{synth.speak(u);}catch{endLive();finish();voiceStatus.textContent="No se pudo iniciar la voz."; }
  }
- voice.onclick=()=>{if(utterance){stopVoice();return;}if(!lastSpeech){voiceStatus.textContent="Todavía no hay una respuesta para leer.";return;}playVoice(lastSpeech);};
- auto.onchange=()=>{voiceSessionOverride=auto.checked;if(!auto.checked&&(utterance||liveActive))stopVoice();};
+ voice.onclick=()=>{if(utterance||neuralRun){stopVoice();return;}if(!lastSpeech){voiceStatus.textContent="Todavía no hay una respuesta para leer.";return;}playVoice(lastSpeech);};
+ auto.onchange=()=>{voiceSessionOverride=auto.checked;if(!auto.checked&&(utterance||liveActive||neuralRun))stopVoice();};
  let dictationConsent=false;
  function startDictation(inLive=false){
   if(!validVoice()||!SpeechRecognition)return;
@@ -1056,7 +1076,7 @@ function mountPrivateAndy(pilot=null){
  voiceObserver.observe(pane,{attributes:true,attributeFilter:["class"]});voiceObserver.observe(root,{childList:true});
 const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
  let prefs={},memoryDraft=null,goalDraft=null;const memoryValid=()=>andyValid()&&pane.isConnected;
- async function loadPrefs(){const result=await db.from('cl360_andy_preferences').select('preference,value').eq('workspace_id',WS).eq('user_id',owner);if(!memoryValid()||result.error)return false;prefs=Object.fromEntries((result.data||[]).filter(x=>ANDY_PREFS[x.preference]?.values[x.value]).map(x=>[x.preference,x.value]));if(!auto.disabled){auto.checked=voiceSessionOverride??(prefs.voice!=='off');if(!auto.checked&&(utterance||liveActive))stopVoice();}updateProactive();return true;}
+ async function loadPrefs(){const result=await db.from('cl360_andy_preferences').select('preference,value').eq('workspace_id',WS).eq('user_id',owner);if(!memoryValid()||result.error)return false;prefs=Object.fromEntries((result.data||[]).filter(x=>ANDY_PREFS[x.preference]?.values[x.value]).map(x=>[x.preference,x.value]));if(!auto.disabled){auto.checked=voiceSessionOverride??(prefs.voice!=='off');if(!auto.checked&&(utterance||liveActive||neuralRun))stopVoice();}updateProactive();return true;}
  
  function updateProactive(){
   if(!memoryValid())return;
@@ -1201,7 +1221,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  }else a=andySmallTalk(q)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);
  }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!andyValid()||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;if((auto.checked||liveActive)&&validVoice()){if(liveActive){const safeTopic=andyGeneralTopic(q);const safeGreeting=andySmallTalk(q);if(a.generated&&safeTopic||safeGreeting){playVoice(lastSpeech);}else{endLive();if(auto.checked)playVoice(lastSpeech);else voiceStatus.textContent="Respuesta disponible en texto. El modo continuo se pausó para proteger los datos del CRM.";}}else playVoice(lastSpeech);}if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{if(!andyValid())return;pane.classList.add("hide");if(pilot)pilot.openWeekly();else navigate(a.target);};b.append(action);}};
 
- form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;const keepLive=liveActive; if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(utterance){utterance=null;speaking=false;synth.cancel();}if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}if(!keepLive)stopVoice();input.value="";ask(q);};
+ form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;const keepLive=liveActive; if(neuralRun){clearNeural();speaking=false;} if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(utterance){utterance=null;speaking=false;synth.cancel();}if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}if(!keepLive)stopVoice();input.value="";ask(q);};
  launch.onclick=()=>{refreshSelect();updateProactive();pane.classList.toggle("hide");if(!pane.classList.contains("hide")){input.focus();if(!greetingRead&&auto.checked&&!auto.disabled&&lastSpeech&&!asking){greetingRead=true;playVoice(lastSpeech);}}};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
  bubble("Andy","¡Hola! Soy Andy. Estoy aquí para ayudarte con el reclutamiento. Podemos revisar tus pendientes, hablar de un candidato o consultar cómo van los resultados. ¿Por dónde empezamos?");
  if(pilot){note.textContent="Consulta privada de Trabajo semanal. Andy utiliza los registros autorizados del equipo; no envía datos a IA generativa ni realiza cambios desde el chat.";pane.append(head,note,brief,log,voiceControls,form,voiceStatus);}else pane.append(head,note,brief,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);updateProactive();if(!pilot)void loadPrefs();lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
