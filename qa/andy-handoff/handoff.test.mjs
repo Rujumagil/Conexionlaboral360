@@ -76,6 +76,23 @@ test('Ruta privada de ANDY con PostgreSQL y datos sintéticos', async t=>{
   assert.equal(await getStage(),'new');
   assert.deepEqual(await getTasks(),[{title:'Revisar postulación recibida por Messenger',status:'pending'}]);
  });
+ await t.test('se instala apagado y no muestra ni cambia casos sin habilitación',async()=>{
+  assert.deepEqual(await pending(owner),[]);
+  assert.deepEqual(await rpc(owner,'interview',date,true,'new'),{available:false});
+  assert.equal(await getStage(),'new');
+ });
+ await db.query("insert into cl360_messenger_handoff_pilot(conversation_id,actor_id,expires_at) values ($1,$2,now()+interval '1 hour')",[chat,owner]);
+ await t.test('habilitar un caso no abre otro del mismo responsable',async()=>{
+  const otherChat='18181000-0000-4000-8000-000000000007',otherCandidate='18181000-0000-4000-8000-000000000008';
+  await db.query("insert into conversations(id,workspace_id,channel,assigned_user_id,status) values ($1,$2,'messenger',$3,'open')",[otherChat,ws,owner]);
+  await db.query("insert into cl360_candidates(id,workspace_id,full_name,stage,assigned_user_id,consent_at) values ($1,$2,'Otra candidata QA','new',$3,now())",[otherCandidate,ws,owner]);
+  await db.query("insert into cl360_messenger_candidate_links values ($1,$2,$3,$4)",[otherChat,ws,otherCandidate,owner]);
+  const data=await act(owner,tx=>tx.query("select cl360_messenger_handoff_outcome($1,'interview',$2,true,'new',null) as data",[otherChat,date])).then(r=>r.rows[0].data);
+  assert.deepEqual(data,{available:false});
+  assert.deepEqual((await pending(owner)).map(x=>x.id),[chat]);
+  assert.equal((await db.query("select has_table_privilege('authenticated','public.cl360_messenger_handoff_pilot','SELECT') as access")).rows[0].access,false);
+ });
+
  await t.test('solo el responsable ve la pregunta y la consulta no mueve la etapa',async()=>{
   assert.deepEqual(await pending(other),[]);
   assert.equal((await pending(owner))[0].full_name,'Candidata QA');
@@ -99,7 +116,7 @@ test('Ruta privada de ANDY con PostgreSQL y datos sintéticos', async t=>{
   const read=await rpc(owner);
   await rpc(owner,'contacted',null,true,'new',read.updated_at);
   assert.equal(await getStage(),'contacted');
-  assert.equal((await db.query('select last_contact_at is not null as saved from cl360_candidates')).rows[0].saved,true);
+  assert.equal((await db.query('select last_contact_at is not null as saved from cl360_candidates where id=$1',[candidate])).rows[0].saved,true);
  });
  await t.test('la entrevista confirmada aparece una vez en la agenda y desaparece de pendientes',async()=>{
   const read=await rpc(owner);
@@ -109,6 +126,11 @@ test('Ruta privada de ANDY con PostgreSQL y datos sintéticos', async t=>{
   assert.equal(await getStage(),'interview');
   assert.deepEqual((await getTasks()).filter(f=>f.status==='pending'),[{title:'Entrevista confirmada · Messenger',status:'pending'}]);
   assert.deepEqual(await pending(owner),[]);
+ });
+ await t.test('expirar la prueba impide un nuevo cambio aunque el actor conserve el chat',async()=>{
+  await db.query("update cl360_messenger_handoff_pilot set created_at=now()-interval '2 hours',expires_at=now()-interval '1 hour'");
+  assert.deepEqual(await rpc(owner,'interview',date,true,'interview'),{available:false});
+  assert.equal((await getTasks()).filter(f=>f.title==='Entrevista confirmada · Messenger').length,1);
  });
  await t.test('al soltar el chat el servidor bloquea incluso una confirmación anterior',async()=>{
   assert.equal((await control(owner,'release')).mode,'supervised');

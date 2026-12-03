@@ -31,6 +31,7 @@ test('Mensajes and the actual Agenda renderer display one synthetic interview on
  await query("insert into conversations(id,workspace_id,channel,status) values ($1,$2,'messenger','open')",[chat,workspace]);
  await query("insert into cl360_candidates(id,workspace_id,full_name,job_slug,stage,assigned_user_id,consent_at) values ($1,$2,'Candidata de prueba','vacante-qa','new',$3,now())",[candidate,workspace,actor]);
  await query("insert into cl360_messenger_candidate_links values ($1,$2,$3,$4)",[chat,workspace,candidate,actor]);
+ await query("insert into cl360_messenger_handoff_pilot(conversation_id,actor_id,expires_at) values ($1,$2,now()+interval '1 hour')",[chat,actor]);
 
  const data=(d)=>({data:d,error:null});
  const recorded=[];

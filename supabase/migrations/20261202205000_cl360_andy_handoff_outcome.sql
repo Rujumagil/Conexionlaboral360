@@ -1,6 +1,18 @@
 -- Internal, human-confirmed outcomes for owned Messenger conversations.
 -- Install this migration before publishing the new Messenger UI.
 begin;
+-- Starts empty: the same Supabase may host the trial, but never enables all
+-- candidates. Each row delegates one conversation to its human owner for a short window.
+create table public.cl360_messenger_handoff_pilot (
+  conversation_id uuid primary key references public.conversations(id) on delete cascade,
+  actor_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  check (expires_at > created_at and expires_at <= created_at + interval '24 hours')
+);
+alter table public.cl360_messenger_handoff_pilot enable row level security;
+revoke all on public.cl360_messenger_handoff_pilot from public,anon,authenticated;
+
 create table public.cl360_messenger_handoff_outcomes (
   conversation_id uuid primary key references public.conversations(id) on delete cascade,
   candidate_id uuid not null references public.cl360_candidates(id) on delete cascade,
@@ -37,6 +49,11 @@ begin
     where c.id=p_conversation and c.workspace_id=ws and c.channel='messenger'
       and c.assigned_user_id=actor and c.status not in ('closed','archived') for update;
   if not found then raise exception 'human_control_required' using errcode='42501'; end if;
+  -- Serialize with trial revocation and use the current statement time.
+  perform 1 from public.cl360_messenger_handoff_pilot p
+    where p.conversation_id=p_conversation and p.actor_id=actor
+      and p.expires_at>statement_timestamp() for share;
+  if not found then return jsonb_build_object('available',false); end if;
   select c.id,c.stage,c.assigned_user_id into target
   from public.cl360_messenger_candidate_links l join public.cl360_candidates c
     on c.id=l.candidate_id and c.workspace_id=l.workspace_id
@@ -132,6 +149,8 @@ begin
       join public.cl360_candidates c on c.workspace_id=l.workspace_id and c.id=l.candidate_id
       left join public.cl360_messenger_handoff_outcomes o on o.conversation_id=v.id and o.candidate_id=c.id and o.actor_id=actor
       where v.workspace_id=ws and v.channel='messenger' and v.status not in ('closed','archived') and v.assigned_user_id=actor
+        and exists (select 1 from public.cl360_messenger_handoff_pilot p
+          where p.conversation_id=v.id and p.actor_id=actor and p.expires_at>statement_timestamp())
         and c.assigned_user_id=actor and c.consent_at is not null and c.stage in ('new','contacted','screening')
         and (o.outcome is null or (o.outcome<>'interview' and o.next_at<=now()))
       order by o.next_at nulls first,v.id limit 10

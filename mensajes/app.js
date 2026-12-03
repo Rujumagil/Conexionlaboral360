@@ -572,8 +572,13 @@ function appendMessengerOutcome(wrap,t){
  const prompt=document.createElement("strong");prompt.textContent="Andy: ¿Qué pasó con "+(record.full_name||"este candidato")+"?";
  const privateLabel=document.createElement("small");privateLabel.textContent="Solo para ti. No se envía al candidato.";
  const open=document.createElement("button");open.type="button";open.className="subtle";open.textContent="Revisar resultado";
- question.append(prompt,privateLabel,open);wrap.append(question);
+ question.append(prompt,privateLabel,open);
+ const slot=document.createComment("ANDY private pilot");
+ wrap.append(slot);
  const active=()=>activeId===t.id&&user?.id===actor;
+ void db.rpc("cl360_messenger_handoff_outcome",{p_conversation:t.externalId}).then(({data,error})=>{
+  if(slot.isConnected&&active()&&!error&&data?.available)slot.replaceWith(question);
+ }).catch(()=>{});
  open.onclick=async()=>{
   if(!active()||open.disabled)return;
   open.disabled=true;

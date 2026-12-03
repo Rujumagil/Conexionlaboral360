@@ -40,3 +40,20 @@ que el formulario no guarda sin marcar la confirmación, y que el filtro
 **Entrevistas** muestra una sola fila incluso si se repite la operación.
 No carga recursos externos, no usa candidatos reales y no afirma que una
 vista previa de Cloudflare o un inicio de sesión real ya estén verificados.
+
+### Piloto cerrado en el mismo proyecto
+
+La migración instala la función **apagada**: la tabla de autorización empieza
+vacía. La pregunta y su registro requieren una habilitación para una
+conversación y su responsable concretos, con vigencia máxima de 24 horas.
+Se mantienen las comprobaciones de control humano, responsable del expediente
+y consentimiento. Este permiso no se concede a usuarios desde el navegador.
+
+Antes de habilitar: verificar que es el chat de prueba autorizado, comprobar
+teléfono y vacante sin inventar datos, y verificar que el responsable actual
+está autorizado y es también el del expediente. No incluir otras conversaciones,
+no enviar mensajes de prueba a Meta, y no hacer pruebas en la agenda semanal.
+Al terminar, revocar la habilitación; hacerlo no borra ni modifica resultados
+guardados. En producción, cualquier cita de ensayo requiere acordar antes
+cómo identificarla y retirarla de la agenda de operación. No aplicar con una
+activación por defecto ni mezclado con la publicación de Compás One.
