@@ -1,0 +1,10 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const app=fs.readFileSync(path.join(__dirname,"..","crm/app.js"),"utf8");
+const source=app.slice(app.indexOf("function weeklyPhoneKey("),app.indexOf("// CL360: Astrid uses two login accounts"));
+const {weeklyPhoneKey,deleteWeeklyRecord}=new Function(source+"\nreturn {weeklyPhoneKey,deleteWeeklyRecord};")();
+test("phone matching supports Mexican country prefixes",()=>{assert.equal(weeklyPhoneKey("+52 331 234 5678"),"3312345678");assert.equal(weeklyPhoneKey("+5213312345678"),"3312345678");assert.equal(weeklyPhoneKey(null),"");});
+function fixture(result){const calls=[];const q={delete(){calls.push(["delete"]);return this},eq(...a){calls.push(a);return this},select(...a){calls.push(["select",...a]);return this},single(){return Promise.resolve(result)}};return {calls,client:{from(t){calls.push(["table",t]);return q}}};}
+const record={source_sheet:"manual:example",source_row:2,updated_at:"2026-12-16T00:00:00Z"};
+test("deletion targets only one versioned record, never all matching phone numbers",async()=>{const f=fixture({data:{source_row:2}});assert.equal(await deleteWeeklyRecord(f.client,"workspace","2026-12-14",record),true);assert.deepEqual(f.calls,[["table","cl360_weekly_work_records"],["delete"],["workspace_id","workspace"],["week_start","2026-12-14"],["source_sheet","manual:example"],["source_row",2],["updated_at","2026-12-16T00:00:00Z"],["select","source_row"]]);});
+test("stale or unauthorized responses fail; missing key never sends delete",async()=>{const f=fixture({error:{code:"PGRST116"}});await assert.rejects(deleteWeeklyRecord(f.client,"workspace","2026-12-14",record));const g=fixture({data:null});await assert.rejects(deleteWeeklyRecord(g.client,"workspace","2026-12-14",{}));assert.equal(g.calls.length,0);});
+test("agenda and weekly candidates expose confirmed deletion",()=>{assert.ok(app.includes("weeklyDeleteButton(r.week_start,r,calendarValid)"));assert.ok(app.includes("weeklyDeleteButton(p.start,r,()=>valid()&&run===request)"));assert.ok(app.includes('if(!confirm("¿Eliminar el registro de '));});
