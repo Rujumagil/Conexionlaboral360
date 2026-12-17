@@ -23,12 +23,12 @@ const db={from(table){
 `;
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||"/usr/bin/google-chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
- try{for(const width of [1440,390]){
+ try{for(const [width,personal] of [[1440,false],[390,false],[390,true]]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
   await page.clock.setFixedTime(new Date("2026-12-16T20:00:00Z"));
   await page.route("**/*",r=>r.request().isNavigationRequest()?r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="es"><meta name="viewport" content="width=device-width, initial-scale=1"><section id="pilot-weekly-work"></section></html>'}):r.abort());
   await page.goto("https://fixture.invalid/crm/?tab=agenda&day=2026-12-16");await page.addStyleTag({content:css});
-  await page.addScriptTag({content:fixture+appCode+'\nrenderWeeklyWork({panel:$("pilot-weekly-work"),actorId:user.id,actorName:"Reclutadora de ejemplo",initialTab:"agenda",isValid:()=>true});'});
+  await page.addScriptTag({content:fixture+appCode+(personal?'window.fixture.records.push({...base,source_row:8,recruiter_user_id:"someone-else",full_name:"Otra reclutadora mismo equipo"},{...base,source_row:9,recruiter_user_id:null,full_name:"Sin asignar"});':'')+'\nrenderWeeklyWork({panel:$("pilot-weekly-work"),actorId:user.id,actorName:"Reclutadora de ejemplo",initialTab:"agenda",personal:'+personal+',isValid:()=>true});'});
   const agenda=page.locator(".ww-appointment-calendar"),list=agenda.locator(".ac-list");
   await list.getByRole("button",{name:"Persona ficticia C"}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
@@ -36,7 +36,8 @@ const db={from(table){
   assert.equal(await page.getByRole("button",{name:"Exportar PDF"}).isVisible(),false);
   assert.match(await agenda.locator(".ac-counts").innerText(),/2 citas no canceladas[\s\S]*Cancelada: 1/);
   assert.equal(await list.locator("article").count(),3);
-  assert.doesNotMatch(await list.innerText(),/5550100001|Fuera del alcance/);
+  assert.doesNotMatch(await list.innerText(),/5550100001|Fuera del alcance|Otra reclutadora mismo equipo|Sin asignar/);
+  if(personal)assert.equal(await agenda.getByText("MIS CITAS · HORA CDMX").isVisible(),true);
   assert.equal(await agenda.getByRole("button",{name:"Posibles citas sin fecha: 1"}).count(),1);
   await agenda.getByRole("button",{name:"Posibles citas sin fecha: 1"}).click();
   assert.equal(await agenda.getByRole("button",{name:"Persona ficticia D · Agendar"}).isVisible(),true);
@@ -65,12 +66,13 @@ const db={from(table){
   await page.locator(".ww-editor").getByRole("button",{name:"Cancelar",exact:true}).click();
   await page.getByRole("tab",{name:"Resumen"}).click();
   assert.equal(await page.getByRole("button",{name:"Exportar PDF"}).isVisible(),true);
+  if(personal)assert.equal(await page.getByLabel("Origen de resultados").locator("option").first().textContent(),"Registros asignados a mi cuenta");
   await page.getByRole("tab",{name:"Agenda"}).click();
   await page.evaluate(()=>window.fixture.fail=true);
   await agenda.getByRole("button",{name:"Periodo siguiente"}).click();
   await agenda.getByText("No fue posible consultar el calendario",{exact:false}).waitFor();
   assert.equal(await agenda.locator(".ac-counts").textContent(),"");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
-  assert.deepEqual(errors,[]);await page.close();console.log("PASS agenda de entrevistas "+width+"px");
+  assert.deepEqual(errors,[]);await page.close();console.log("PASS agenda de entrevistas "+width+"px · "+(personal?"personal":"equipo"));
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

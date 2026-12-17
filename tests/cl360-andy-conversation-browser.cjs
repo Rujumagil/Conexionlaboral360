@@ -14,12 +14,15 @@ const records=[
   {...row,source_row:5,full_name:"Cita Cancelada",appointment_at:"2026-12-17T10:00:00-06:00",appointment_status:"cancelled"},
   {...row,source_row:6,full_name:"Fuera de empresa",workspace_id:"other",appointment_at:"2026-12-17T09:00:00-06:00"},
   {...row,source_row:7,full_name:"Doble Registro"},
-  {...row,source_row:8,full_name:"Doble Registro",recruiter_user_id:"staff-b"}
-];window.fixture={records,reads:[],fail:false};
+  {...row,source_row:8,full_name:"Doble Registro",recruiter_user_id:"staff-b"},
+  {...row,source_row:9,full_name:"Doble Registro"},
+  {...row,source_row:10,full_name:"No asignado",recruiter_user_id:null,appointment_at:"2026-12-17T12:00:00-06:00"},
+  {...row,source_row:11,full_name:"Solo De Otra Cuenta",recruiter_user_id:"staff-b",hired:"SI",hired_on:"2026-12-16"}
+];window.fixture={records,reads:[],fail:false,ignoreScope:false};
 const db={from(table){
-  let fields="",predicates=[];
+  let fields="",predicates=[],request;
   const run=(from,to)=>Promise.resolve(window.fixture.fail?{error:"offline"}:{data:(table==="cl360_weekly_work_records"?records:[]).filter(r=>predicates.every(p=>p(r))).slice(from,to+1).map(r=>Object.fromEntries(fields.split(",").map(k=>[k,r[k]])))});
-  const q={select(v){fields=v;window.fixture.reads.push({table,fields});return q},eq(k,v){predicates.push(r=>r[k]===v);return q},neq(k,v){predicates.push(r=>r[k]!==v);return q},not(k){predicates.push(r=>r[k]!=null);return q},gte(k,v){predicates.push(r=>r[k]!=null&&r[k]>=v);return q},lt(k,v){predicates.push(r=>r[k]!=null&&r[k]<v);return q},order(){return q},range:run,limit(n){return run(0,n-1)},then(resolve,reject){return run(0,999).then(resolve,reject)}};
+  const q={select(v){fields=v;request={table,fields,eq:{}};window.fixture.reads.push(request);return q},eq(k,v){request.eq[k]=v;if(!(window.fixture.ignoreScope&&k==="recruiter_user_id"))predicates.push(r=>r[k]===v);return q},neq(k,v){predicates.push(r=>r[k]!==v);return q},not(k){predicates.push(r=>r[k]!=null);return q},gte(k,v){predicates.push(r=>r[k]!=null&&r[k]>=v);return q},lt(k,v){predicates.push(r=>r[k]!=null&&r[k]<v);return q},order(){return q},range:run,limit(n){return run(0,n-1)},then(resolve,reject){return run(0,999).then(resolve,reject)}};
   return q;
 }};
 `;
@@ -35,7 +38,7 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.clock.setFixedTime(new Date("2026-12-16T21:00:00Z"));await page.route(/^https?:\/\//,r=>r.abort());
   await page.setContent('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="dashboard"></div><nav style="position:fixed;bottom:0;z-index:70">Menú del CRM</nav></html>');
-  await page.addStyleTag({content:css});await page.addScriptTag({content:source+(mode==="pilot"?'mountPrivateAndy({root:$("dashboard"),actorId:user.id,valid:()=>true,openWeekly:(r,t)=>window.lastTarget=t||"resumen",openDirectory:()=>window.lastTarget="candidatos"});':'mountPrivateAndy();')});
+  await page.addStyleTag({content:css});await page.addScriptTag({content:source+(mode==="pilot"?'mountPrivateAndy({root:$("dashboard"),actorId:user.id,valid:()=>true,openWeekly:(r,t,personal,day)=>{window.lastTarget=t||"resumen";window.lastPersonal=personal;window.lastDay=day;},openDirectory:()=>window.lastTarget="candidatos"});':'mountPrivateAndy();')});
   await page.getByRole("button",{name:/Hablar con Andy/}).click();
   const dialog=page.getByRole("dialog",{name:"Chat privado con Andy"}),input=dialog.getByRole("textbox",{name:"Pregunta privada"}),options=dialog.locator("summary").filter({hasText:"Opciones"});
   const last=dialog.locator(".andy-private-bubble:not(.mine)").last();
@@ -48,10 +51,10 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
   assert.ok(metrics.scroll<=width&&metrics.log>150);if(width===390){assert.equal(metrics.top,0);assert.equal(metrics.width,width);}
   const ask=async(q,pattern)=>{await input.fill(q);await dialog.getByRole("button",{name:"Enviar"}).click();await page.waitForFunction(p=>new RegExp(p).test([...document.querySelectorAll(".andy-private-bubble:not(.mine)")].at(-1)?.textContent||""),pattern);return last.innerText();};
   if(mode==="pilot"){
-   await ask("¿Cuántas de mis citas tengo hoy?","1 cita no cancelada");
-   await ask("¿Y mañana?","1 cita no cancelada y 1 cancelada");
+   await ask("¿Qué citas tengo hoy?","1 cita por atender");
+   const tomorrow=await ask("¿Y mañana?","Mañana: 1 cita por atender");assert.doesNotMatch(tomorrow,/Otra reclutadora|No asignado|Fuera de empresa/);
    const first=await ask("¿Qué hago primero?","Persona Mañana");assert.doesNotMatch(first,/Otra reclutadora|Fuera de empresa/);
-   await last.getByRole("button",{name:"Abrir módulo"}).click();assert.equal(await page.evaluate(()=>window.lastTarget),"agenda");
+   await last.getByRole("button",{name:"Ver mi agenda"}).click();assert.deepEqual(await page.evaluate(()=>[window.lastTarget,window.lastPersonal,window.lastDay]),["agenda",true,"2026-12-17"]);
    await page.getByRole("button",{name:/Hablar con Andy/}).click();
    await ask("Háblame de Ana Ejemplo","Encontré el expediente de Ana Ejemplo");
    assert.equal(await page.evaluate(()=>window.fixture.reads.some(r=>r.fields.includes("phone"))),false);
@@ -60,8 +63,16 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
    await ask("Reprograma su cita","No hice cambios");
    await ask("Háblame de Doble Registro","2 registros que coinciden");
    await ask("¿Y su teléfono?","Puedo seguir el hilo");
-   await ask("¿Cuántas contrataciones del equipo esta semana?","1 contratación registrada");
+   const reads=await page.evaluate(()=>window.fixture.reads.length);
+   await ask("¿Cuántas contrataciones del equipo esta semana?","solo consulto tu gestión");
+   assert.equal(await page.evaluate(()=>window.fixture.reads.length),reads);
+   await ask("¿Cuántas contrataciones registré esta semana?","1 contratación registrada");
    await ask("¿Y la semana pasada?","0 contrataciones registradas");
+   await ask("Háblame de Solo De Otra Cuenta","No encontré ese expediente asignado");
+   assert.equal(await page.evaluate(()=>window.fixture.reads.every(r=>r.eq.recruiter_user_id==="staff-a"&&r.eq.workspace_id==="qa")),true);
+   await page.evaluate(()=>window.fixture.ignoreScope=true);
+   await ask("Citas de mañana","No pude verificar los datos");
+   await page.evaluate(()=>window.fixture.ignoreScope=false);
    await ask("Cambiemos de tema","Empecemos de nuevo");
    await ask("¿Y mañana?","Quieres revisar citas");
    await page.evaluate(()=>window.fixture.fail=true);
