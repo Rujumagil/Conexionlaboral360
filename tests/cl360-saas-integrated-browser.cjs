@@ -44,9 +44,31 @@ await as(actor(1),"select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true)
 const vacB=await as(actor(4),"select public.cl360_saas_create_vacancy($1,'E2E02','Vacante B QA','Zona B',2) value",[B]);
 await as(actor(4),"select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true) value",[B,vacB,actor(5)]);
 const executable=process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));browser=await chromium.launch({...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']});
-async function open(uid){const page=await browser.newPage({viewport:{width:1280,height:850},timezoneId:'America/Mexico_City'});await page.route('http**://**',r=>r.request().url().startsWith('https://cdn.jsdelivr.net/')?r.fulfill({status:200,contentType:'application/javascript',body:''}):r.abort());await page.exposeFunction('qaRpc',(name,p)=>rpc(uid,name,p));
- await page.addInitScript(uid=>{window.supabase={createClient:()=>({auth:{onAuthStateChange:()=>{},getSession:async()=>({data:{session:{user:{id:uid}}}}),signOut:async()=>({error:null})},rpc:(name,p={})=>window.qaRpc(name,p)})}},uid);
- await page.goto(pathToFileURL(path.join(root,'saas/recruiter/index.html')).href);await page.getByText('Información autorizada actualizada.').waitFor();return page;}
+async function open(uid){
+ const page=await browser.newPage({viewport:{width:1280,height:850},timezoneId:'America/Mexico_City'});
+ page.setDefaultTimeout(15000);
+ const errors=[],rpcCalls=[],network=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ // Stop the real Supabase library from replacing the synthetic auth bridge.
+ // RegExp matches all HTTP(S) requests without depending on glob slash rules.
+ await page.route(/^https?:\/\//,r=>{
+  const url=new URL(r.request().url());
+  network.push(url.hostname+url.pathname);
+  return url.origin==='https://cdn.jsdelivr.net'&&url.pathname.includes('/@supabase/supabase-js@')
+   ?r.fulfill({status:200,contentType:'application/javascript',body:'/* isolated QA bridge installed by addInitScript */'}):r.abort();
+ });
+ await page.exposeFunction('qaRpc',async(name,p)=>{try{const result=await rpc(uid,name,p);rpcCalls.push({name,code:result.error?.code||'ok'});return result;}catch(e){rpcCalls.push({name,code:e.code||'bridge_error'});throw e;}});
+ await page.addInitScript(uid=>{
+  const bridge={createClient:()=>({auth:{onAuthStateChange:()=>{},getSession:async()=>({data:{session:{user:{id:uid}}}}),signOut:async()=>({error:null})},rpc:(name,p={})=>window.qaRpc(name,p)})};
+  Object.defineProperty(window,'supabase',{value:bridge,writable:false,configurable:false});
+ },uid);
+ await page.goto(pathToFileURL(path.join(root,'saas/recruiter/index.html')).href);
+ try{await page.getByText('Información autorizada actualizada.').waitFor();}
+ catch(e){console.error('Synthetic startup diagnostics',JSON.stringify({status:await page.locator('#status').textContent(),errors,rpcCalls,network}));throw e;}
+ assert.ok(rpcCalls.some(x=>x.name==='cl360_saas_recruiter_snapshot'&&x.code==='ok'),'real SQL snapshot used');
+ assert.ok(network.every(n=>n.startsWith('cdn.jsdelivr.net/')),'no calls to an external API');
+ return page;
+}
 const page=await open(actor(2));
 await page.locator('#person').fill('Persona A QA integrada');await page.locator('#vacancy').selectOption(vac);await page.getByRole('button',{name:'Registrar',exact:true}).click();await page.locator('#applications').getByText('Persona A QA integrada',{exact:true}).waitFor();const app=(await rpc(actor(2),'cl360_saas_recruiter_snapshot',{p_workspace:A})).data.applications[0].id;
 await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
