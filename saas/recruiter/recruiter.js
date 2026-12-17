@@ -5,7 +5,7 @@ const client=window.supabase?.createClient('https://qwxydjotwhniahaovrff.supabas
 let user=null,workspace=null,seq=0,hseq=0,rows=[],vacancies=[],busy=false,pending=null;
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
 const hideHistory=()=>{hseq++;$('history').hidden=true;$('history-name').textContent='';$('events').replaceChildren();};
-function clear(){hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
+function clear(){hideAndyReminders();hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
 function resetForm(){pending=null;$('create-form').reset();}
 function resetAuth(){seq++;user=null;workspace=null;busy=false;clear();resetForm();$('workspace').replaceChildren();$('app').hidden=true;$('logout').hidden=true;$('login').hidden=false;}
 function td(tr,text){const x=document.createElement('td');x.textContent=String(text??'—');tr.append(x);return x;}
@@ -56,7 +56,7 @@ async function interviewCommand(action,r=null,dates=null){
  try{const {data,error}=await client.rpc('cl360_saas_interview_command',{...payload,p_request:interviewPending.id});ok=!error&&!!data?.id;}catch{}
  if(n!==interviewSeq||ws!==workspace||uid!==user||interviewApp?.id!==app.id)return;
  interviewBusy=false;if(ok){interviewPending=null;resetInterviewForm();}const refreshed=await readInterviews(app,n);
- if(n===interviewSeq&&refreshed){interviewControls(false);interviewMessage(ok?'Cambio registrado.':'El cambio no se confirmó. Revisa el historial antes de reintentar.',!ok);if(kpiVisible)void loadKpis();if(calendarVisible)void loadCalendar();if(followVisible&&followApp?.id===app.id)void loadFollowups();}
+ if(n===interviewSeq&&refreshed){interviewControls(false);interviewMessage(ok?'Cambio registrado.':'El cambio no se confirmó. Revisa el historial antes de reintentar.',!ok);if(andyOpen)void loadAndyReminders();if(kpiVisible)void loadKpis();if(calendarVisible)void loadCalendar();if(followVisible&&followApp?.id===app.id)void loadFollowups();}
 }
 $('interview-form').addEventListener('submit',e=>{e.preventDefault();const start=validLocal($('interview-start').value),end=validLocal($('interview-end').value);if(!start||!end||Date.parse(end)<=Date.parse(start)){interviewMessage('Revisa las fechas de inicio y fin.',true);return;}void interviewCommand(interviewEdit?'reschedule':'schedule',interviewEdit,{start,end,mode:$('interview-mode').value,location:$('interview-location').value.trim()||null});});
 $('interview-close').addEventListener('click',hideInterviews);$('interview-reset').addEventListener('click',resetInterviewForm);
@@ -155,7 +155,7 @@ async function followCommand(action,r=null,dates=null){
  try{const {data,error}=await client.rpc('cl360_saas_followup_command',{...payload,p_request:followPending.id});ok=!error&&!!data?.id;}catch{}
  if(n!==followSeq||workspace!==ws||user!==uid)return;
  followBusy=false;for(const el of $('follow-body').querySelectorAll('button,input,select'))el.disabled=false;if(ok){followPending=null;resetFollowForm();}
- if(kpiVisible)void loadKpis();const expected=followSeq+1;await loadFollowups();if(!ok&&followSeq===expected&&!$('follow-status').classList.contains('error'))followMessage('No se confirmó la acción. Revisa el historial antes de reintentar.',true);
+ if(andyOpen)void loadAndyReminders();if(kpiVisible)void loadKpis();const expected=followSeq+1;await loadFollowups();if(!ok&&followSeq===expected&&!$('follow-status').classList.contains('error'))followMessage('No se confirmó la acción. Revisa el historial antes de reintentar.',true);
 }
 $('follow-open').addEventListener('click',()=>followVisible?hideFollowups():void openFollowups());
 $('follow-all').addEventListener('click',()=>void openFollowups());
@@ -193,6 +193,38 @@ async function loadKpis(){
 }
 $('kpi-open').addEventListener('click',()=>{if(kpiVisible){hideKpis();return;}kpiVisible=true;$('kpi-body').hidden=false;$('kpi-open').setAttribute('aria-expanded','true');$('kpi-open').textContent='Cerrar indicadores';$('kpi-date').value=dateKey(today());void loadKpis();});
 $('kpi-period').addEventListener('change',()=>void loadKpis());$('kpi-date').addEventListener('change',()=>void loadKpis());$('kpi-refresh').addEventListener('click',()=>void loadKpis());
+
+let andySeq=0,andyOpen=false,andyPage=1,andyVersion=null,andyEnabled=false,andyBusy=false;
+const reminderLabels={followup_overdue:'Seguimiento vencido',followup_due:'Seguimiento próximo',interview_result:'Registrar resultado de entrevista',interview_in_progress:'Entrevista en curso',interview_upcoming:'Entrevista próxima'};
+function clearAndyRows(){$('andy-reminder-list').replaceChildren();$('andy-reminder-pages').hidden=true;$('andy-reminder-page').textContent='';}
+function hideAndyReminders(){andySeq++;andyOpen=false;andyPage=1;andyVersion=null;andyEnabled=false;andyBusy=false;clearAndyRows();$('andy-reminder-body').hidden=true;$('andy-reminder-open').setAttribute('aria-expanded','false');$('andy-reminder-open').textContent='Abrir prioridades';$('andy-reminder-status').textContent='';$('andy-reminder-toggle').disabled=true;}
+async function loadAndyReminders(){
+ if(!andyOpen||!workspace||!user||andyBusy)return;
+ const n=++andySeq,ws=workspace,uid=user,pg=andyPage;andyVersion=null;$('andy-reminder-toggle').disabled=true;clearAndyRows();$('andy-reminder-status').textContent='Consultando consentimiento y prioridades…';
+ try{
+ const {data:d,error}=await client.rpc('cl360_saas_andy_reminders',{p_workspace:ws,p_page:pg});
+ if(n!==andySeq||ws!==workspace||uid!==user)return;
+ const validCount=v=>Number.isSafeInteger(v)&&v>=0;
+ if(error||!d||d.workspace_id!==ws||d.recruiter_id!==uid||typeof d.enabled!=='boolean'||!validCount(d.version)||d.page!==pg||d.page_size!==100||!validCount(d.total)||!Array.isArray(d.reminders)||d.reminders.length>100||d.reminders.length>d.total||!Number.isFinite(Date.parse(d.as_of))||(!d.enabled&&(d.total!==0||d.reminders.length!==0))||!d.reminders.every(r=>r&&['followup','interview'].includes(r.source)&&Object.hasOwn(reminderLabels,r.reason)&&r.reason.startsWith(r.source+'_')&&typeof r.id==='string'&&typeof r.application_id==='string'&&typeof r.vacancy_label==='string'&&validCount(r.version)&&r.version>0&&Number.isFinite(Date.parse(r.action_at)))||new Set(d.reminders.map(r=>r.source+':'+r.id+':'+r.version)).size!==d.reminders.length)throw Error();
+ andyVersion=d.version;andyEnabled=d.enabled;$('andy-reminder-toggle').disabled=false;$('andy-reminder-toggle').textContent=d.enabled?'Desactivar recordatorios':'Activar recordatorios internos';
+ if(!d.enabled){$('andy-reminder-status').textContent='Desactivados. Actívalos solo si quieres ver prioridades internas en este espacio.';return;}
+ if(pg>1&&!d.reminders.length){andyPage=Math.max(1,Math.ceil(d.total/100));void loadAndyReminders();return;}
+ $('andy-reminder-status').textContent=d.total+' prioridades internas verificadas · '+interviewDate(d.as_of)+'.';
+ for(const r of d.reminders){const card=document.createElement('article'),title=document.createElement('strong'),description=document.createElement('p'),action=document.createElement('button');card.className='andy-reminder-card';title.textContent=reminderLabels[r.reason];description.textContent=r.vacancy_label+' · '+interviewDate(r.action_at);action.type='button';action.textContent=r.source==='followup'?'Abrir seguimientos':'Abrir agenda';action.onclick=()=>{if(n!==andySeq||ws!==workspace||uid!==user)return;if(r.source==='followup'){const app=rows.find(x=>x.id===r.application_id);void openFollowups(app||null);}else{const app=rows.find(x=>x.id===r.application_id);if(app)void openInterviews(app);else if(!calendarVisible)$('calendar-open').click();}};card.append(title,description,action);$('andy-reminder-list').append(card);}
+ if(!d.reminders.length){const p=document.createElement('p');p.textContent='Sin prioridades en las próximas 24 horas ni vencidas.';$('andy-reminder-list').append(p);}
+ $('andy-reminder-pages').hidden=d.total<=100;$('andy-reminder-prev').disabled=pg<=1;$('andy-reminder-next').disabled=pg>=Math.ceil(d.total/100);$('andy-reminder-page').textContent='Página '+pg+' de '+Math.max(1,Math.ceil(d.total/100));
+ }catch{if(n===andySeq){clearAndyRows();andyVersion=null;$('andy-reminder-status').textContent='No se pudo verificar tu consentimiento o tus prioridades. No se muestran datos anteriores.';}}
+}
+$('andy-reminder-open').addEventListener('click',()=>{if(andyOpen){hideAndyReminders();return;}andyOpen=true;$('andy-reminder-body').hidden=false;$('andy-reminder-open').setAttribute('aria-expanded','true');$('andy-reminder-open').textContent='Cerrar prioridades';void loadAndyReminders();});
+$('andy-reminder-refresh').addEventListener('click',()=>void loadAndyReminders());
+$('andy-reminder-prev').addEventListener('click',()=>{if(andyPage>1){andyPage--;void loadAndyReminders();}});
+$('andy-reminder-next').addEventListener('click',()=>{andyPage++;void loadAndyReminders();});
+$('andy-reminder-toggle').addEventListener('click',async()=>{
+ if(!andyOpen||andyBusy||andyVersion===null||!workspace||!user)return;
+ const ws=workspace,uid=user,version=andyVersion,enabled=!andyEnabled,n=++andySeq;andyBusy=true;clearAndyRows();$('andy-reminder-toggle').disabled=true;$('andy-reminder-status').textContent='Guardando tu decisión…';
+ try{const {data:d,error}=await client.rpc('cl360_saas_andy_reminder_consent',{p_workspace:ws,p_enabled:enabled,p_version:version});if(n!==andySeq||ws!==workspace||uid!==user)return;if(error||!d||d.workspace_id!==ws||d.recruiter_id!==uid||d.enabled!==enabled||!Number.isSafeInteger(d.version))throw Error();}catch{if(n===andySeq)$('andy-reminder-status').textContent='Consentimiento no confirmado. Consultando estado actual…';}
+ finally{if(n===andySeq&&ws===workspace&&uid===user){andyBusy=false;andyPage=1;await loadAndyReminders();}}
+});
 
 async function mutate(rpc,params,isCreate){if(busy||!workspace||!user)return;const ws=workspace,uid=user;busy=true;render();let ok=false;msg('Registrando cambio…');try{const {data,error}=await client.rpc(rpc,{p_workspace:ws,...params});ok=!error&&!!data?.id;}catch{}finally{busy=false;if(uid===user&&ws===workspace){if(ok&&isCreate)resetForm();await snapshot();if(!ok&&uid===user&&ws===workspace)msg('El cambio no se confirmó. Revisa el resultado antes de reintentar.',true);}else if(user&&workspace)render();}}
 $('create-form').addEventListener('submit',e=>{e.preventDefault();if(busy||!workspace||!user)return;const payload={p_name:$('person').value.trim(),p_phone:$('phone').value.trim(),p_vacancy_id:$('vacancy').value};if(!pending||pending.ws!==workspace||JSON.stringify(payload)!==pending.payload)pending={ws:workspace,payload:JSON.stringify(payload),id:crypto.randomUUID()};void mutate('cl360_saas_create_linked_application',{...payload,p_request:pending.id},true);});
