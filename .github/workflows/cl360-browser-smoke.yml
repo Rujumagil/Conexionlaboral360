@@ -87,6 +87,11 @@ jobs:
             if(!await page.locator('#fly-home-alerts .priority-item.new').isVisible())throw Error('Falta prioridad del candidato sin contactar');
             await page.locator('#fly-home-alerts .priority-item.new').getByRole('button',{name:'Programar'}).click();
             await page.locator('.priority-quick-form input[type="text"]').fill('Llamar para confirmar interés');
+            const past=await page.evaluate(()=>{const d=new Date(Date.now()-48*3600000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)});
+            await page.locator('.priority-quick-form input[type="datetime-local"]').fill(past);
+            if(!await page.locator('.priority-quick-form input[type="datetime-local"]').evaluate(e=>e.validity.rangeUnderflow))throw Error('La fecha pasada debe ser inválida');
+            await page.locator('.priority-quick-form button[type="submit"]').click();
+            if(await page.evaluate(()=>window.__testFollowups.length)!==0)throw Error('Se guardó una tarea con fecha pasada');
             // Dates relative to the browser clock: never expire with calendar time.
             const future=await page.evaluate(()=>{const d=new Date(Date.now()+48*3600000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)});
             await page.locator('.priority-quick-form input[type="datetime-local"]').fill(future);
