@@ -1311,21 +1311,26 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
  if(!actor||user?.id!==actor||!valid())return {text:"No pude confirmar tu sesión. Vuelve a abrir el chat.",context:null};
  const u=andyUnderstand(question),q=u.q.replace(/[.,;:]+/g," ").replace(/\bohy\b/g,"hoy").replace(/\s+/g," ").trim();
  const reply=(text,target=null,context=undefined)=>({text,target,context});
- if(/^(?:cambiemos de tema|otro tema|empezar de nuevo|reiniciar(?: el)? contexto)$/.test(q))return reply("Listo. Empecemos de nuevo. ¿Vemos citas, candidatos o resultados?",null,null);
+ if(/^(?:cambiemos de tema|otro tema|empezar de nuevo|reiniciar(?: el)? contexto)$/.test(q))return reply("Claro. ¿Qué quieres revisar primero?",null,null);
+ const sameTopic=prior?.actor===actor&&prior.scope==="mine";
+ const justPeriod=/^(?:y )?(?:hoy|ayer|manana|pasado manana|esta semana|la semana pasada|semana anterior|este mes|el mes pasado|los ultimos (?:7|30|90) dias)$/.test(q);
+ const justCount=/^(?:y )?(?:cuantos|cuantas)(?: hay| hubo| tengo| son)?$/.test(q);
  const greeting=andySmallTalk(question);if(greeting)return greeting;
  const write=/\b(?:crea|crear|registra|registrar|edita|editar|agrega|agregar|cambia|cambiar|guarda|guardar|reprograma|reprogramar|agenda(?:la|lo|me)|agendar|cancela|cancelar|elim(?:ina|inar)|borra|borrar|manda|mandar|envia|enviar|contacta|contactar|mueve|mover|marca|marcar|programa|programar)\b/;
  if(u.negated||u.hypothetical||u.action||write.test(q)) {
   if(!u.action&&!u.negated&&!u.hypothetical&&/^\b(?:cuantos|cuantas)\b/.test(q)&&/\bregistrar\b/.test(q)&&!/\b(guardar|crea|borra|envia)\b/.test(q))return reply("Puedo consultar lo registrado, no iniciar cambios. ¿Qué dato quieres revisar?",null,null);
-  return reply("No hice cambios. Desde aquí puedo revisar el contexto y orientarte; si quieres registrar o reprogramar una cita, confírmalo en la agenda.","agenda");
+  const appointmentChange=/\b(cita|entrevista|agenda|agendar|reprograma(?:r)?)\b/.test(q);
+  return reply(appointmentChange?"No hice cambios. Si quieres ajustar una cita, hazlo desde tu agenda.":"No hice cambios. Este chat solo consulta tu gestión.",appointmentChange?"agenda":null);
  }
  if(/\b(messenger|publicidad|campanas?|marketing|pipeline|meta ads)\b/.test(q))return reply("Este chat ve el trabajo semanal y la agenda. No tengo acceso aquí a Messenger, campañas ni al pipeline formal.",null,null);
  // El plural coloquial no amplía el alcance: solo una referencia explícita al equipo.
  const asksTeam=/\b(del equipo|todo el equipo|en equipo|compartid[oa]s?|todos los reclutadores|gestion de otr[oa]|otros reclutadores|en toda la empresa|de toda la empresa|total general|general de la empresa)\b/.test(q);
- if(asksTeam)return reply("Aquí solo consulto tu gestión. Para ver el total del equipo, abre Rendimiento compartido.","shared-performance");
+ if(asksTeam)return reply("Para ver el total del equipo, abre Rendimiento compartido. Aquí puedo revisar tus propios registros.","shared-performance",null);
  const scopeLabel="tu gestión";
  const period=andyTeamPeriod(q,now);
  const followupExplicit=/\b(seguimientos?|tareas(?: pendientes| vencidas)?|pendientes vencidos)\b/.test(q);
- const followupContinuation=prior?.actor===actor&&prior.mode==="followups"&&/^(?:y )?(?:cual atiendo primero|por donde empiezo|que hago primero|cual vencio primero|quien va primero|cuantos(?: hay)?|cuantas(?: hay)?)$/.test(q.replace(/[¿?]/g,"").trim());
+ const asksFirst=/^(?:y )?(?:cual atiendo primero|por donde empiezo|que hago primero|cual vencio primero|quien va primero)$/.test(q);
+ const followupContinuation=sameTopic&&prior.mode==="followups"&&(justPeriod||justCount||asksFirst);
  const candidateFollowup=/\b(ella|el candidato|la candidata|esta persona|ese candidato|esa candidata|su|sus)\b/.test(q);
  if((followupExplicit&&!candidateFollowup)||followupContinuation){
   const dueBefore=new Date(now).toISOString();
@@ -1350,10 +1355,12 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
   }
   const label=overdue?"vencidos":"pendientes";
   const context={mode:"followups",scope:"mine",actor,overdue,period:p,label:"Seguimientos · "+label+" · tu gestión"};
-  if(!rows.length)return reply("No veo seguimientos "+label+" con fecha asignados a ti"+(p?" "+p.label:"")+" en el CRM. Las entrevistas se revisan aparte.",null,context);
+  if(!rows.length)return reply("No encontré seguimientos "+label+" con fecha para ti"+(p?" "+p.label:"")+".",null,context);
   rows.sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at));
   const due=new Intl.DateTimeFormat("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}).format(new Date(rows[0].due_at));
-  return reply("Tienes "+rows.length+" seguimiento"+(rows.length===1?" ":"s ")+(rows.length===1?(overdue?"vencido":"pendiente"):label)+(p?" "+p.label:"")+". Empieza por el de "+due+": revisa si ya se atendió antes de contactar a alguien. Las entrevistas se cuentan aparte.",null,context);
+  const countLine="Tienes "+rows.length+" seguimiento"+(rows.length===1?" ":"s ")+(rows.length===1?(overdue?"vencido":"pendiente"):label)+(p?" "+p.label:"")+".";
+  if(justCount||u.count)return reply(countLine,null,context);
+  return reply(countLine+" Empieza por el de "+due+". Antes de contactar a alguien, revisa si ya se atendió.",null,context);
  }
  const clean=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g," ").trim();
  const columns="week_start,source_sheet,source_row,imported_at,recruiter,full_name,appointment_at,appointment_status,viable,hired,hired_on";
@@ -1406,10 +1413,12 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
   if(/asistio|cita|entrevista/.test(q)&&!named?.length)return reply(context.label+": "+scheduled,"agenda",context);
   return reply("Encontré el expediente de "+context.label+". "+scheduled+" "+(r.hired_on&&clean(r.hired)==="si"?"Contratación registrada el "+r.hired_on+".":clean(r.hired)==="si"?"Está marcada la contratación, pero sin fecha efectiva.":"No veo una contratación confirmada en ese registro.")+" ¿Te interesa la cita o algún dato del expediente?","resumen",context);
  }
- const follow=Boolean(prior?.actor===actor&&prior.mode!=="followups"&&(period||next)&&!agendaWord&&!hiring&&!candidatesWord&&!metric);
- const mode=agendaWord?"agenda":hiring?"hired":metric||candidatesWord?"summary":follow&&prior.mode!=="person"?prior.mode:next||/\bpendientes\b/.test(q)?"agenda":null;
- if(!mode)return reply(period?"¿Quieres revisar citas, contrataciones o registros "+period.label+"?":"Puedo seguir el hilo sobre citas, resultados y candidatos. ¿Qué quieres revisar?");
- const p=period||((prior?.actor===actor&&!["person","followups"].includes(prior.mode)&&(follow||agendaWord||hiring||metric))?prior.period:null)||andyTeamPeriod(mode==="agenda"?"hoy":"esta semana",now);
+ if(agendaWord&&hiring&&!pronoun)return reply("Puedo revisar las dos cosas. ¿Quieres empezar por las citas o por las contrataciones?",null,null);
+ const follow=Boolean(sameTopic&&["agenda","hired","summary"].includes(prior.mode)&&!agendaWord&&!hiring&&!candidatesWord&&!metric&&(justPeriod||justCount||(next&&prior.mode==="agenda")));
+ const mode=agendaWord?"agenda":hiring?"hired":metric||candidatesWord?"summary":follow?prior.mode:next||/\bpendientes\b/.test(q)?"agenda":null;
+ if(!mode)return reply(period?"¿Qué quieres revisar "+period.label+": citas, contrataciones o registros?":justCount?"¿Cuántas citas, contrataciones o postulaciones?":"¿Quieres revisar tus citas, tus contrataciones o algún candidato?");
+ const inherited=(follow||(sameTopic&&prior.mode===mode&&/^y\b/.test(q)))?prior.period:null;
+ const p=period||inherited||andyTeamPeriod(mode==="agenda"?"hoy":"esta semana",now);
  const context={mode,scope:"mine",actor,period:p,metric:metric||(follow?prior.metric:null),label:(mode==="agenda"?"Citas":mode==="hired"?"Contrataciones":"Registros")+" · "+p.label+" · "+scopeLabel};
  if(mode==="agenda"){
   const rows=await read("appointment_at,appointment_status,full_name",v=>range(v.not("appointment_at","is",null),"appointment_at",p,true));
@@ -1421,9 +1430,11 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
    return reply(first?(overdue.length?"Primero verifica el resultado de la cita de ":"Primero revisa la próxima cita de ")+(first.full_name||"un candidato sin nombre")+" · "+formatDate(first.appointment_at)+". "+(overdue.length?"Sigue sin resultado; no la cuento como inasistencia.":"Todavía no tiene resultado."):"No hay citas pendientes de atender "+p.label+" en "+scopeLabel+".","agenda",context);
   }
   if(/\b(asistieron|asistencia|inasistencias?|no llegaron)\b/.test(q))return reply("En "+scopeLabel+" "+p.label+": "+tally.attended+" asistieron y "+tally.no_show+" no asistieron. Las "+tally.pending+" sin resultado y las "+tally.cancelled+" canceladas se cuentan aparte.","agenda",context);
-  const focus=overdue[0]||upcoming,focusLine=focus?" "+(overdue.length?"Primero revisa la cita de ":"Tu próxima cita es con ")+(focus.full_name||"un candidato sin nombre")+" · "+formatDate(focus.appointment_at)+".":"";
-  const when=p.label.charAt(0).toUpperCase()+p.label.slice(1);
-  return reply(when+": "+tally.pending+" "+(tally.pending===1?"cita por atender":"citas por atender")+(overdue.length?" ("+overdue.length+(overdue.length===1?" vencida":" vencidas")+")":"")+". "+tally.active+" "+(tally.active===1?"cita registrada":"citas registradas")+" sin contar canceladas"+(tally.cancelled?" ("+tally.cancelled+(tally.cancelled===1?" cancelada":" canceladas")+")":"")+"."+focusLine,"agenda",context);
+  const focus=overdue[0]||upcoming,when=p.label.charAt(0).toUpperCase()+p.label.slice(1);
+  if(justCount||u.count)return reply(when+": "+tally.active+" "+(tally.active===1?"cita registrada":"citas registradas")+(tally.cancelled?". "+tally.cancelled+(tally.cancelled===1?" cita cancelada no se cuenta.":" citas canceladas no se cuentan."):"."),"agenda",context);
+  const pendingLine=tally.pending?tally.pending+(tally.pending===1?" cita por atender":" citas por atender")+(overdue.length?" ("+overdue.length+(overdue.length===1?" vencida":" vencidas")+")":""):"no hay citas por atender";
+  const focusLine=focus?" "+(overdue.length?"Lo primero es confirmar el resultado de la cita de ":"La próxima es con ")+(focus.full_name||"un candidato sin nombre")+" · "+formatDate(focus.appointment_at)+".":"";
+  return reply(when+": "+pendingLine+"."+focusLine,"agenda",context);
  }
  if(mode==="hired"){
   const rows=await read("hired,hired_on",v=>range(v.not("hired_on","is",null),"hired_on",p));
@@ -1718,7 +1729,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  launch.onclick=()=>{refreshSelect();updateProactive();if(!pane.classList.contains("hide")){close.click();return;}pane.classList.remove("hide");launch.setAttribute("aria-expanded","true");if(mobileChat.matches){pane.setAttribute("aria-modal","true");adjustViewport();close.focus();}else{pane.removeAttribute("aria-modal");input.focus();}if(!greetingRead&&auto.checked&&!auto.disabled&&lastSpeech&&!asking){greetingRead=true;readAndy(lastSpeech);}};
  close.onclick=()=>{stopVoice();pane.classList.add("hide");launch.setAttribute("aria-expanded","false");pane.removeAttribute("aria-modal");launch.focus();};
  viewport?.addEventListener("resize",adjustViewport);viewport?.addEventListener("scroll",adjustViewport);
- bubble("Andy","¡Hola! ¿Vemos las citas de hoy o revisamos cómo va el reclutamiento? También puedes preguntarme por un candidato.");updateShortcuts();
+ bubble("Andy",pilot?"Hola, soy Andy. ¿Quieres que revisemos tus citas de hoy o cómo vas con tus contrataciones?":"¡Hola! ¿Vemos las citas de hoy o revisamos cómo va el reclutamiento? También puedes preguntarme por un candidato.");updateShortcuts();
  if(pilot)note.textContent="Andy consulta solo los registros asignados a tu cuenta. No cambia datos ni los envía a IA externa. La lectura usa voces locales.";
  const opts=el("details","andy-chat-options"),optsSummary=el("summary","","Opciones"),optsBody=el("div","andy-chat-option-body");
  opts.append(optsSummary,optsBody);optsBody.append(note,brief);
