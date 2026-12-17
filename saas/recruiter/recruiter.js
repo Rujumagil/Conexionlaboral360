@@ -1,7 +1,8 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),labels={new:'Nuevo',contacted:'Contactado',interview:'Entrevista',evaluation:'Evaluación',hired:'Contratado',closed:'Cerrado'};
 const next={new:['contacted','closed'],contacted:['interview','evaluation','closed'],interview:['contacted','evaluation','closed'],evaluation:['interview','hired','closed'],hired:[],closed:[]};
-const client=window.supabase?.createClient('https://qwxydjotwhniahaovrff.supabase.co','sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+const [serviceUrl,publicKey]=['https://qwxydjotwhniahaovrff.supabase.co','sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3'];
+const client=window.supabase?.createClient(serviceUrl,publicKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:"pkce"}});
 let user=null,workspace=null,seq=0,hseq=0,rows=[],vacancies=[],busy=false,pending=null;
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
 const hideHistory=()=>{hseq++;$('history').hidden=true;$('history-name').textContent='';$('events').replaceChildren();};
@@ -231,5 +232,8 @@ $('create-form').addEventListener('submit',e=>{e.preventDefault();if(busy||!work
 $('history-close').addEventListener('click',hideHistory);$('search').addEventListener('input',render);$('workspace').addEventListener('change',()=>{workspace=$('workspace').value;resetForm();void snapshot();});$('refresh').addEventListener('click',()=>{if(user)void spaces(user);});
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();if(!client)return;const b=e.target.querySelector('button');b.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)throw Error();session(data.session);}catch{msg('No se pudo iniciar sesión.',true);}finally{$('password').value='';b.disabled=false;}});
 $('logout').addEventListener('click',async()=>{resetAuth();try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw Error();msg('Sesión cerrada.');}catch{msg('No se pudo confirmar cierre de sesión; cierra esta pestaña.',true);}});
-if(!client){msg('Autenticación no disponible.',true);return;}client.auth.onAuthStateChange((event,s)=>{if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(event))setTimeout(()=>session(s),0);});client.auth.getSession().then(({data,error})=>{if(error){resetAuth();msg('Sesión no verificable.',true);}else session(data.session);}).catch(()=>{resetAuth();msg('Sesión no verificable.',true);});
+if(!client){msg('Autenticación no disponible.',true);return;}
+let googleMessage='';const googleAuth=window.cl360GoogleAuth?.mount({client,serviceUrl,publicKey,form:$('login-form'),message:t=>{googleMessage=t;msg(t,Boolean(t));}});
+void googleAuth?.check();
+(async()=>{await googleAuth?.finish();client.auth.onAuthStateChange((event,s)=>{if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(event))setTimeout(()=>session(s),0);});const {data,error}=await client.auth.getSession();if(error)throw Error();session(data.session);if(!data.session&&googleMessage)msg(googleMessage,true);})().catch(()=>{resetAuth();msg('Sesión no verificable.',true);});
 })();
