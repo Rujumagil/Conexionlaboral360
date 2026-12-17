@@ -146,36 +146,203 @@ function mountRecruiterMonth(root,content,actor,valid){
  }
  monthInput.onchange=scope.onchange=reload.onclick=refresh;void refresh();return refresh;
 }
+// ATS: show only explicit recorded facts, without inferring CRM stages.
+function pilotDirectoryStatus(r){
+ const norm=value=>String(value??"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+ if(norm(r.departure)==="SI")return {key:"departure",label:"Baja registrada"};
+ if(norm(r.hired)==="SI")return {key:"hired",label:"Contratación registrada"};
+ if(norm(r.viable)==="SI")return {key:"viable",label:"Viable · valoración humana"};
+ if(norm(r.viable)==="NO")return {key:"notviable",label:"No viable · valoración humana"};
+ return {key:"unreviewed",label:"Sin valoración registrada"};
+}
+function pilotDirectoryAppointment(r,now=Date.now()){
+ const timestamp=Date.parse(r.appointment_at);
+ if(!Number.isFinite(timestamp))return {key:"none",label:"Sin cita registrada",action:"Revisar expediente"};
+ const state=appointmentStatus(r);
+ if(state==="attended")return {key:"attended",label:"Asistencia confirmada",action:"Revisar resultado"};
+ if(state==="no_show")return {key:"no_show",label:"Inasistencia confirmada",action:"Revisar seguimiento"};
+ if(state==="cancelled")return {key:"cancelled",label:"Cancelada",action:"Revisar expediente"};
+ if(timestamp<now)return {key:"overdue",label:"Resultado pendiente",action:"Confirmar resultado"};
+ return {key:"scheduled",label:"Cita programada",action:"Ver cita"};
+}
+// Phase 2A: candidate review. Phone matches are suggestions, never identity links.
+function pilotDossierRecordKey(r){return JSON.stringify([r.week_start,r.source_sheet,r.source_row]);}
+function pilotDossierPhone(value){
+ const digits=String(value??"").replace(/\D/g,"");
+ const key=/^(?:52|521)\d{10}$/.test(digits)?digits.slice(-10):digits;
+ return /^[1-9]\d{9}$/.test(key)&&!/^([0-9])\1{9}$/.test(key)?key:"";
+}
+function pilotDossierMatches(record,records){
+ const key=pilotDossierPhone(record.phone),origin=pilotDossierRecordKey(record);
+ if(!key)return [];
+ return records.filter(r=>pilotDossierRecordKey(r)!==origin&&pilotDossierPhone(r.phone)===key).sort((a,b)=>String(b.work_date||b.week_start).localeCompare(String(a.work_date||a.week_start))||pilotDossierRecordKey(a).localeCompare(pilotDossierRecordKey(b)));
+}
+function pilotIdentityGeneration(r){return JSON.stringify([r.week_start,r.source_sheet,r.source_row,r.imported_at]);}
+function pilotIdentityEndpoint(link,prefix){return JSON.stringify([link[prefix+"_week"],link[prefix+"_sheet"],link[prefix+"_row"],link[prefix+"_imported_at"]]);}
+function pilotIdentityCompare(a,b){
+ if(a.week_start!==b.week_start)return a.week_start<b.week_start?-1:1;
+ const x=Array.from(a.source_sheet),y=Array.from(b.source_sheet);
+ for(let i=0;i<Math.min(x.length,y.length);i++){const d=x[i].codePointAt(0)-y[i].codePointAt(0);if(d)return d;}
+ return x.length-y.length||a.source_row-b.source_row;
+}
+function pilotIdentityPair(a,b,workspace){
+ if(!workspace||!a.imported_at||!b.imported_at||!pilotDossierPhone(a.phone)||pilotDossierPhone(a.phone)!==pilotDossierPhone(b.phone)||!pilotIdentityCompare(a,b))return null;
+ if(pilotIdentityCompare(a,b)>0)[a,b]=[b,a];
+ return {workspace_id:workspace,a_week:a.week_start,a_sheet:a.source_sheet,a_row:a.source_row,a_imported_at:a.imported_at,b_week:b.week_start,b_sheet:b.source_sheet,b_row:b.source_row,b_imported_at:b.imported_at};
+}
+// The display groups are derived from active confirmed links, never from names or phones.
+// A component may change following revocation; its key is not a permanent candidate ID.
+function pilotIdentityGroups(records,links){
+ const byKey=new Map(),parent=new Map();
+ for(const r of records){const key=pilotIdentityGeneration(r);if(byKey.has(key))throw Error("duplicate source snapshot");byKey.set(key,r);parent.set(key,key);}
+ const find=key=>{let root=key;while(parent.get(root)!==root)root=parent.get(root);while(key!==root){const next=parent.get(key);parent.set(key,root);key=next;}return root;};
+ for(const link of links){
+  if(link.revoked_at)continue;
+  const a=pilotIdentityEndpoint(link,"a"),b=pilotIdentityEndpoint(link,"b");
+  if(a===b||!byKey.has(a)||!byKey.has(b))continue;
+  const ra=find(a),rb=find(b);if(ra!==rb)parent.set(ra<rb?rb:ra,ra<rb?ra:rb);
+ }
+ const groups=new Map();
+ for(const [key,record] of byKey){const root=find(key);if(!groups.has(root))groups.set(root,[]);groups.get(root).push(record);}
+ return Array.from(groups,([key,members])=>({key,members:members.sort((a,b)=>String(b.work_date||b.week_start).localeCompare(String(a.work_date||a.week_start))||pilotIdentityCompare(a,b))}));
+}
+function pilotIdentityGroupFilter(groups,matchingRecords){
+ const matches=new Set(matchingRecords.map(pilotIdentityGeneration));
+ return groups.map(group=>({...group,matched:group.members.filter(r=>matches.has(pilotIdentityGeneration(r)))})).filter(group=>group.matched.length);
+}
 async function mountTeamPilot(actor,profile){
  canLoad=false;user=actor;staffRole=null;authScreen(true);$("auth-screen").classList.add("hide");$("signout").classList.remove("hide");$("signed").textContent=actor.email||"";
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=String(t);if(cls)n.className=cls;return n;};
- const root=el("main",null,"workspace");root.id="cl360-team-pilot";$("dashboard").before(root);const sidebar=el("aside",null,"app-sidebar"),main=el("div",null,"app-main"),top=el("div",null,"app-toolbar"),content=el("div",null,"app-content");root.append(sidebar,main);main.append(top,content);const brand=el("div",null,"side-logo"),logo=el("img"),brandText=el("div");logo.src=new window.URL("../assets/logo-oficial.svg",document.baseURI).href;logo.alt="";brandText.append(el("b","Conexión 360"),el("small","Recruitment Hub"));brand.append(logo,brandText);sidebar.append(brand,el("div","MI EQUIPO","nav-subtitle"));const menu=el("nav",null,"app-menu");menu.setAttribute("aria-label","Módulos del equipo");sidebar.append(menu);const foot=el("div",null,"sidebar-foot");foot.append(el("div","CL","user-dot"),el("div",profile.display_name));sidebar.append(foot);const heading=el("div");heading.append(el("p","CONEXIÓN LABORAL 360 · CRM","eyebrow"),el("h1","Resumen semanal de trabajo"));top.append(heading);
+ const root=el("main",null,"workspace");root.id="cl360-team-pilot";$("dashboard").before(root);const sidebar=el("aside",null,"app-sidebar"),main=el("div",null,"app-main"),top=el("div",null,"app-toolbar"),content=el("div",null,"app-content");root.append(sidebar,main);main.append(top,content);const brand=el("div",null,"side-logo"),logo=el("img"),brandText=el("div");logo.src=new window.URL("../assets/logo-oficial.svg",document.baseURI).href;logo.alt="";brandText.append(el("b","Conexión 360"),el("small","Gestión de reclutamiento"));brand.append(logo,brandText);sidebar.append(brand,el("div","MI EQUIPO","nav-subtitle"));const menu=el("nav",null,"app-menu");menu.setAttribute("aria-label","Módulos del equipo");sidebar.append(menu);const foot=el("div",null,"sidebar-foot");foot.append(el("div","CL","user-dot"),el("div",profile.display_name));sidebar.append(foot);const heading=el("div");heading.append(el("p","CONEXIÓN LABORAL 360","eyebrow"),el("h1","Gestión de candidatos"));top.append(heading);
  const valid=()=>root.isConnected&&user?.id===actor.id&&!canLoad;
  top.append(el("p",profile.display_name+" · Equipo de Astrid","small"));
  const exit=el("button","Cerrar sesión","btn ghost");exit.type="button";exit.id="team-pilot-signout";exit.addEventListener("click",()=> $("signout").click());top.append(exit);
- const status=el("p","Consultando expedientes del equipo…"),search=el("input",null,"field"),list=el("div"),nav=el("div"),prev=el("button","‹ Anterior","btn ghost"),next=el("button","Siguiente ›","btn ghost"),pageLabel=el("span",null,"small"),refresh=el("button","Actualizar","btn ghost");search.type="search";search.placeholder="Buscar nombre, teléfono, zona o reclutador";search.setAttribute("aria-label","Buscar candidato");nav.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px";prev.type=next.type=refresh.type="button";nav.append(prev,pageLabel,next);const tabs=el("div"),dossierArea=el("section");tabs.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0";content.append(tabs,dossierArea);dossierArea.className="panel";const ownerFilter=el("select",null,"field"),weekFilter=el("select",null,"field");ownerFilter.setAttribute("aria-label","Filtrar por responsable");weekFilter.setAttribute("aria-label","Filtrar por semana de origen");const filters=el("div");filters.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0";filters.append(search,ownerFilter,weekFilter);dossierArea.append(el("h2","Todos los candidatos del equipo"),el("p","Registros compartidos de todas las semanas. Se conservan sus responsables e historial, sin duplicar ni trasladar expedientes.","small"),refresh,status,filters,list,nav);
+ const status=el("p","Consultando expedientes del equipo…"),search=el("input",null,"field"),list=el("div"),nav=el("div"),prev=el("button","‹ Anterior","btn ghost"),next=el("button","Siguiente ›","btn ghost"),pageLabel=el("span",null,"small"),refresh=el("button","Actualizar","btn ghost");search.type="search";search.placeholder="Buscar nombre, teléfono, zona o reclutador";search.setAttribute("aria-label","Buscar candidato");nav.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px";prev.type=next.type=refresh.type="button";nav.append(prev,pageLabel,next);const tabs=el("div"),dossierArea=el("section");tabs.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0";content.append(tabs,dossierArea);dossierArea.className="panel";const ownerFilter=el("select",null,"field"),weekFilter=el("select",null,"field");ownerFilter.setAttribute("aria-label","Filtrar por responsable");weekFilter.setAttribute("aria-label","Filtrar por semana de origen");const situationFilter=el("select",null,"field"),appointmentFilter=el("select",null,"field");
+ situationFilter.setAttribute("aria-label","Filtrar por situación registrada");appointmentFilter.setAttribute("aria-label","Filtrar por estado de cita");
+ const options=(select,items)=>{for(const [value,label] of items){const o=el("option",label);o.value=value;select.append(o);}};
+ options(situationFilter,[["","Todas las situaciones"],["hired","Contratación registrada"],["departure","Baja registrada"],["viable","Viable · valoración humana"],["notviable","No viable · valoración humana"],["unreviewed","Sin valoración registrada"]]);
+ options(appointmentFilter,[["","Todas las citas"],["scheduled","Programadas"],["overdue","Resultado pendiente"],["attended","Asistencias confirmadas"],["no_show","Inasistencias confirmadas"],["cancelled","Canceladas"],["none","Sin cita registrada"]]);
+ const filters=el("div",null,"ats-filters");const labeled=(label,control)=>{const field=el("label",label);field.append(control);return field;};filters.append(labeled("Buscar",search),labeled("Responsable",ownerFilter),labeled("Semana de origen",weekFilter),labeled("Situación",situationFilter),labeled("Cita",appointmentFilter));
+ const dirHead=el("div",null,"ats-dir-head"),dirCopy=el("div");dirCopy.append(el("h2","Directorio de candidatos"),el("p","Registros autorizados de todas las semanas · conserva el expediente de origen.","small"));dirHead.append(dirCopy,refresh);
+ status.setAttribute("role","status");status.className="ats-result";list.className="ats-directory-list";
+ const viewMode=el("select",null,"field"),viewMessage=el("p","Consultando disponibilidad de agrupaciones…","small");viewMode.setAttribute("aria-label","Vista de candidatos");options(viewMode,[["records","Registros de origen"],["groups","Expedientes agrupados"]]);viewMode.disabled=true;viewMessage.setAttribute("role","status");const viewBar=el("div",null,"ats-viewbar"),viewLabel=el("label","Vista");viewLabel.append(viewMode);viewBar.append(viewLabel,viewMessage);dossierArea.append(dirHead,viewBar,filters,status,list,nav);const candidatePanel=el("section",null,"panel ats-dossier");candidatePanel.id="pilot-candidate-dossier";candidatePanel.hidden=true;content.append(candidatePanel);
  const weeklyPanel=el("section",null,"app-view");weeklyPanel.id="pilot-weekly-work";content.append(weeklyPanel);const refreshMonth=mountRecruiterMonth(root,content,actor,valid);
- const weeklyTab=el("button","▥ Trabajo semanal","btn"),dossierTab=el("button","♙ Todos los candidatos","btn ghost"),sideWeek=el("button","▥ Trabajo semanal","nav-item active"),sideDossier=el("button","♙ Todos los candidatos","nav-item");for(const b of [weeklyTab,dossierTab,sideWeek,sideDossier])b.type="button";tabs.append(weeklyTab,dossierTab);menu.append(sideWeek,sideDossier);const pilotStyle=el("style");pilotStyle.textContent="#cl360-team-pilot [hidden]{display:none!important}#cl360-team-pilot .app-content{max-width:none;width:100%;box-sizing:border-box}@media(min-width:901px){#cl360-team-pilot .app-content>div:first-of-type{display:none!important}}";root.append(pilotStyle);
- function showWeekly(record=null){dossierArea.hidden=true;weeklyPanel.hidden=false;heading.lastElementChild.textContent="Resumen semanal de trabajo";weeklyTab.className="btn";dossierTab.className="btn ghost";sideWeek.classList.add("active");sideDossier.classList.remove("active");renderWeeklyWork({panel:weeklyPanel,actorId:actor.id,actorName:profile.display_name,initialRecord:record?.week_start?record:null,onChange:refreshMonth,isValid:()=>valid()&&!weeklyPanel.hidden});}
- function showDossiers(){weeklyPanel.hidden=true;weeklyPanel.replaceChildren();dossierArea.hidden=false;heading.lastElementChild.textContent="Todos los candidatos del equipo";weeklyTab.className="btn ghost";dossierTab.className="btn";sideWeek.classList.remove("active");sideDossier.classList.add("active");void loadPilot();}
+ const weeklyTab=el("button","▥ Trabajo semanal","btn"),dossierTab=el("button","♙ Todos los candidatos","btn ghost"),sideWeek=el("button","▥ Trabajo semanal","nav-item active"),sideDossier=el("button","♙ Todos los candidatos","nav-item");for(const b of [weeklyTab,dossierTab,sideWeek,sideDossier])b.type="button";tabs.append(weeklyTab,dossierTab);menu.append(sideWeek,sideDossier);const pilotStyle=el("style");pilotStyle.textContent="#cl360-team-pilot [hidden]{display:none!important}#cl360-team-pilot .app-content{max-width:none;width:100%;box-sizing:border-box}@media(min-width:901px){#cl360-team-pilot .app-content>div:first-of-type{display:none!important}}";pilotStyle.textContent+="#cl360-team-pilot .ats-dir-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}\n#cl360-team-pilot .ats-dir-head h2{margin:0 0 5px;color:#142d49;font-size:23px}\n#cl360-team-pilot .ats-dir-head p{margin:0;color:#526078}\n#cl360-team-pilot .ats-filters{display:grid;grid-template-columns:minmax(190px,1.4fr) repeat(4,minmax(135px,1fr));gap:10px;margin:20px 0 12px}\n#cl360-team-pilot .ats-filters label{min-width:0;display:grid;gap:6px;font-size:12px;font-weight:650;color:#34475c}\n#cl360-team-pilot .ats-filters .field{width:100%;min-width:0;margin:0;box-sizing:border-box}\n#cl360-team-pilot .ats-result{font-size:12px;color:#54647a;padding:8px 0;margin:0}\n#cl360-team-pilot .ats-directory-list{overflow-x:auto}\n#cl360-team-pilot .ats-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}\n#cl360-team-pilot .ats-table th{background:#f1f5f9;color:#44566c;font-size:12px;padding:12px 10px;border-bottom:1px solid #dce4ef;vertical-align:bottom}\n#cl360-team-pilot .ats-table td{border-bottom:1px solid #e5eaf1;padding:14px 10px;vertical-align:top;overflow-wrap:anywhere}\n#cl360-team-pilot .ats-table tr:hover td{background:#f8fafc}\n#cl360-team-pilot .ats-contact,#cl360-team-pilot .ats-vertical{display:grid;gap:5px}\n#cl360-team-pilot .ats-contact strong{font-size:14px;color:#142d49}\n#cl360-team-pilot .ats-phone{font-variant-numeric:tabular-nums;color:#24568e;font-weight:600}\n#cl360-team-pilot .ats-table small{color:#53647b;font-size:12px}\n#cl360-team-pilot .ats-pill{display:inline-block;width:fit-content;max-width:100%;font-size:11px;font-weight:650;border-radius:8px;padding:5px 8px;background:#eef2f7;color:#43556e}\n#cl360-team-pilot .ats-pill[data-state=\"hired\"],#cl360-team-pilot .ats-pill[data-state=\"viable\"],#cl360-team-pilot .ats-pill[data-state=\"attended\"]{background:#dcfce7;color:#166534}\n#cl360-team-pilot .ats-pill[data-state=\"departure\"],#cl360-team-pilot .ats-pill[data-state=\"notviable\"],#cl360-team-pilot .ats-pill[data-state=\"no_show\"]{background:#fee2e2;color:#991b1b}\n#cl360-team-pilot .ats-pill[data-state=\"scheduled\"]{background:#dbeafe;color:#1e40af}\n#cl360-team-pilot .ats-pill[data-state=\"overdue\"]{background:#fef3c7;color:#92400e}\n#cl360-team-pilot .ats-open{white-space:normal;text-align:center;min-height:36px}\n#cl360-team-pilot .ats-note{font-size:12px;color:#506785}\n#cl360-team-pilot .ats-note summary{cursor:pointer;color:#24568e}\n#cl360-team-pilot .ats-note p{white-space:pre-wrap;margin:6px 0}\n#cl360-team-pilot .ats-empty{padding:24px;text-align:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;color:#526078}\n@media(max-width:1150px){#cl360-team-pilot .ats-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}\n@media(max-width:700px){#cl360-team-pilot .ats-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#cl360-team-pilot .ats-filters label:first-child{grid-column:1/-1}#cl360-team-pilot .ats-table,#cl360-team-pilot .ats-table tbody{display:block;min-width:0;width:100%}#cl360-team-pilot .ats-directory-list{min-width:0}#cl360-team-pilot .ats-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}#cl360-team-pilot .ats-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:9px 0;padding:13px;border:1px solid #dce4ef;border-radius:12px}#cl360-team-pilot .ats-table td{border:0;padding:0;min-width:0}#cl360-team-pilot .ats-table td:first-child,#cl360-team-pilot .ats-table td:last-child{grid-column:1/-1}#cl360-team-pilot .ats-table td:not(:first-child):not(:last-child):before{content:attr(data-label);display:block;font-size:11px;color:#64748b;margin-bottom:5px}#cl360-team-pilot .ats-open{width:100%;min-height:44px}#cl360-team-pilot .ats-table tr:hover td{background:transparent}}";pilotStyle.textContent+="#cl360-team-pilot .ats-dossier{display:grid;gap:18px;scroll-margin-top:16px}\n#cl360-team-pilot .ats-dossier-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #dce4ef;padding-bottom:16px}\n#cl360-team-pilot .ats-dossier-head h2{margin:5px 0;font-size:26px;color:#142d49}\n#cl360-team-pilot .ats-dossier-head p{margin:0}\n#cl360-team-pilot .ats-dossier-actions{display:flex;flex-wrap:wrap;gap:8px}\n#cl360-team-pilot .ats-dossier-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}\n#cl360-team-pilot .ats-fact{display:grid;gap:5px;min-width:0;border:1px solid #dce4ef;background:#f8fafc;border-radius:10px;padding:12px;overflow-wrap:anywhere}\n#cl360-team-pilot .ats-fact small{font-size:12px;color:#53647b}\n#cl360-team-pilot .ats-fact strong{font-size:14px;color:#142d49}\n#cl360-team-pilot .ats-dossier-section{border:1px solid #dce4ef;border-radius:12px;padding:16px}\n#cl360-team-pilot .ats-dossier-section h3{margin:0 0 8px;color:#142d49;font-size:17px}\n#cl360-team-pilot .ats-dossier-note{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0}\n#cl360-team-pilot .ats-match{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #e5eaf1;margin-top:10px;padding-top:10px}\n#cl360-team-pilot .ats-match p{margin:4px 0}\n#cl360-team-pilot .ats-match-hint{color:#92400e!important;font-weight:600}\n@media(max-width:760px){#cl360-team-pilot .ats-dossier-facts{grid-template-columns:repeat(2,minmax(0,1fr))}#cl360-team-pilot .ats-dossier-actions{width:100%}#cl360-team-pilot .ats-dossier-actions button{flex:1;min-height:44px}#cl360-team-pilot .ats-match button{min-height:44px;width:100%}}\n@media(max-width:360px){#cl360-team-pilot .ats-dossier-facts{grid-template-columns:1fr}}";pilotStyle.textContent+="#cl360-team-pilot .ats-viewbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f8fafc;border:1px solid #dce4ef;border-radius:10px;margin:16px 0 0;padding:12px}\n#cl360-team-pilot .ats-viewbar label{display:grid;gap:4px;font-size:12px;font-weight:650;color:#34475c}\n#cl360-team-pilot .ats-viewbar .field{margin:0;min-width:210px}\n#cl360-team-pilot .ats-viewbar p{margin:0;flex:1;min-width:160px}\n#cl360-team-pilot .ats-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}\n#cl360-team-pilot .ats-group-card{display:grid;gap:12px;border:1px solid #dce4ef;border-radius:12px;padding:16px;background:#fff;min-width:0}\n#cl360-team-pilot .ats-group-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}\n#cl360-team-pilot .ats-group-head h3{font-size:17px;color:#142d49;margin:0 0 4px}\n#cl360-team-pilot .ats-group-card p{margin:0}\n#cl360-team-pilot .ats-group-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n#cl360-team-pilot .ats-group-facts>div{display:grid;gap:4px;background:#f8fafc;border-radius:8px;padding:9px;overflow-wrap:anywhere}\n#cl360-team-pilot .ats-group-facts small{font-size:11px;color:#53647b}\n#cl360-team-pilot .ats-group-facts strong{font-size:13px;color:#142d49}\n#cl360-team-pilot .ats-group-card>button{min-height:40px}\n@media(max-width:760px){#cl360-team-pilot .ats-group-grid{grid-template-columns:1fr}#cl360-team-pilot .ats-viewbar label,#cl360-team-pilot .ats-viewbar .field{width:100%;min-width:0}#cl360-team-pilot .ats-viewbar p{min-width:0}#cl360-team-pilot .ats-group-card>button{min-height:44px}}";pilotStyle.textContent+='#cl360-team-pilot .ats-pill[data-state="linked"]{background:#dcfce7;color:#166534}';root.append(pilotStyle);
+ function showWeekly(record=null){candidatePanel.hidden=true;candidatePanel.replaceChildren();dossierArea.hidden=true;weeklyPanel.hidden=false;heading.lastElementChild.textContent="Resumen semanal de trabajo";weeklyTab.className="btn";dossierTab.className="btn ghost";sideWeek.classList.add("active");sideDossier.classList.remove("active");renderWeeklyWork({panel:weeklyPanel,actorId:actor.id,actorName:profile.display_name,initialRecord:record?.week_start?record:null,onChange:refreshMonth,isValid:()=>valid()&&!weeklyPanel.hidden});}
+ function showDossiers(){candidatePanel.hidden=true;candidatePanel.replaceChildren();weeklyPanel.hidden=true;weeklyPanel.replaceChildren();dossierArea.hidden=false;heading.lastElementChild.textContent="Gestión de candidatos";weeklyTab.className="btn ghost";dossierTab.className="btn";sideWeek.classList.remove("active");sideDossier.classList.add("active");void loadPilot();}
  weeklyTab.onclick=sideWeek.onclick=showWeekly;dossierTab.onclick=sideDossier.onclick=showDossiers;
- let rows=[],page=1,version=0;const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ let rows=[],page=1,version=0,loadState="idle",identityGroups=[],groupState="idle";
+ function openPilotDossier(record){
+  if(!valid()||loadState!=="ready")return;
+  const r=rows.find(item=>pilotDossierRecordKey(item)===pilotDossierRecordKey(record));if(!r)return;
+  const now=Date.now(),state=pilotDirectoryStatus(r),appointment=pilotDirectoryAppointment(r,now),matches=pilotDossierMatches(r,rows);
+  dossierArea.hidden=true;weeklyPanel.hidden=true;weeklyPanel.replaceChildren();candidatePanel.hidden=false;candidatePanel.replaceChildren();heading.lastElementChild.textContent="Expediente del candidato";
+  const btn=(label,fn)=>{const b=el("button",label,"btn ghost");b.type="button";b.onclick=()=>{if(valid()&&!candidatePanel.hidden)fn();};return b;};
+  const head=el("div",null,"ats-dossier-head"),name=el("div"),buttons=el("div",null,"ats-dossier-actions");
+  name.append(el("p","EXPEDIENTE DE ORIGEN","small"),el("h2",r.full_name||"Sin nombre"),el("p",r.phone||"Sin teléfono registrado","ats-phone"));
+  buttons.append(btn("Volver a candidatos",showDossiers),btn("Editar registro original",()=>showWeekly(r)));head.append(name,buttons);candidatePanel.append(head);
+  const facts=el("section",null,"ats-dossier-facts");
+  const fact=(label,value)=>{const item=el("div",null,"ats-fact");item.append(el("small",label),el("strong",value??"Sin dato registrado"));return item;};
+  const dateTime=value=>{const timestamp=Date.parse(value);return Number.isFinite(timestamp)?new Date(timestamp).toLocaleString("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}):"Sin fecha registrada";};
+  facts.append(fact("Ubicación",r.zone||"Sin dato registrado"),fact("Responsable",r.recruiter||"Sin responsable"),fact("Situación",state.label),fact("Experiencia declarada",r.experience||"Sin información"),fact("Cita",dateTime(r.appointment_at)),fact("Resultado de cita",appointment.label),fact("Fecha de contratación",r.hired_on||"Sin fecha registrada"),fact("Fecha de trabajo",r.work_date||"Sin fecha individual"),fact("Semana de origen",r.week_start),fact("Última actualización",dateTime(r.updated_at)));
+  candidatePanel.append(facts);
+  const detail=el("section",null,"ats-dossier-section");detail.append(el("h3","Observaciones del registro"),el("p",r.information||"Sin observaciones registradas","ats-dossier-note"));candidatePanel.append(detail);
+  const history=el("section",null,"ats-dossier-section"),linkMessage=el("p","Consultando vínculos confirmados…","small"),linkList=el("div");
+  linkMessage.setAttribute("role","status");history.append(el("h3","Identidad y registros relacionados"),el("p","Los registros sugeridos no están vinculados ni fusionados automáticamente. Confirma únicamente si verificaste que pertenecen a la misma persona.","small"),linkMessage,linkList);
+  const linkValid=()=>valid()&&!candidatePanel.hidden&&candidatePanel.contains(history);
+  let linkBusy=false;
+  async function loadIdentityLinks(){
+   if(!linkValid())return;linkList.replaceChildren();linkMessage.textContent="Consultando vínculos confirmados…";
+   try{
+    const links=[];
+    for(let offset=0;offset<10000;offset+=200){
+     const result=await db.from("cl360_ats_identity_links").select("id,a_week,a_sheet,a_row,a_imported_at,b_week,b_sheet,b_row,b_imported_at,confirmed_at").eq("workspace_id",WS).is("revoked_at",null).order("id").range(offset,offset+199);
+     if(!linkValid())return;if(result.error||!Array.isArray(result.data))throw Error("link read");links.push(...result.data);if(result.data.length<200)break;if(offset===9800)throw Error("link limit");
+    }
+    const origin=pilotIdentityGeneration(r),active=links.filter(l=>pilotIdentityEndpoint(l,"a")===origin||pilotIdentityEndpoint(l,"b")===origin),related=new Set();const component=pilotIdentityGroups(rows,links).find(g=>g.members.some(m=>pilotIdentityGeneration(m)===origin));const componentPeers=(component?.members||[]).filter(m=>pilotIdentityGeneration(m)!==origin);
+    linkMessage.textContent=active.length+" vínculo(s) directo(s) confirmado(s) · "+(component?.members.length||1)+" registro(s) en este grupo visible. No modifica los indicadores de contratación.";
+    const cardFor=other=>{const card=el("div",null,"ats-match"),info=el("div");info.append(el("strong",other.full_name||"Sin nombre"),el("p",(other.phone||"Sin teléfono")+" · "+(other.recruiter||"Sin responsable")+" · Semana "+other.week_start,"small"),el("small",pilotDirectoryStatus(other).label+" · "+pilotDirectoryAppointment(other,now).label));card.append(info,btn("Revisar registro",()=>openPilotDossier(other)));return card;};
+    async function changeLink(action,other,link){
+     if(!linkValid()||linkBusy)return;
+     const pair=action==="confirm"?pilotIdentityPair(r,other,WS):null;if(action==="confirm"&&!pair)return;
+     const prompt=action==="confirm"?"¿Confirmas que "+(r.full_name||"este registro")+" y "+(other.full_name||"el otro registro")+" corresponden a la misma persona? No se borrará ni fusionará ningún registro.":"¿Revocar el vínculo? Los registros y la evidencia de la confirmación se conservarán. Pueden seguir agrupados si existen otros vínculos confirmados.";
+     if(!window.confirm(prompt))return;linkBusy=true;
+     const controls=Array.from(linkList.querySelectorAll("button"));for(const button of controls)button.disabled=true;
+     try{
+      const result=action==="confirm"?await db.from("cl360_ats_identity_links").insert(pair).select("id").single():await db.from("cl360_ats_identity_links").update({revoked_at:new Date().toISOString()}).eq("workspace_id",WS).eq("id",link.id).is("revoked_at",null).select("id").single();
+      if(!linkValid())return;if(result.error||!result.data?.id)throw Error("link write");
+      await loadIdentityLinks();
+     }catch{if(linkValid()){linkMessage.textContent="No se pudo confirmar el cambio. Vuelve a consultar antes de reintentar.";for(const button of controls)button.disabled=false;}}
+     finally{linkBusy=false;}
+    }
+    for(const link of active){
+     const peer=pilotIdentityEndpoint(link,pilotIdentityEndpoint(link,"a")===origin?"b":"a");related.add(peer);
+     const other=rows.find(item=>pilotIdentityGeneration(item)===peer);if(!other)continue;
+     const card=cardFor(other);card.append(el("strong","Vínculo confirmado"),el("small","Confirmación: "+dateTime(link.confirmed_at)),btn("Revocar vínculo",()=>changeLink("revoke",other,link)));linkList.append(card);
+    }
+    const indirect=componentPeers.filter(other=>!related.has(pilotIdentityGeneration(other)));if(indirect.length){linkList.append(el("h3","Otros registros del grupo confirmado"));for(const other of indirect){const card=cardFor(other);card.append(el("small","Relacionado mediante otros vínculos confirmados; no es un vínculo directo."));linkList.append(card);}}for(const peer of componentPeers)related.add(pilotIdentityGeneration(peer));linkList.append(el("h3","Coincidencias por revisar"));
+    if(!pilotDossierPhone(r.phone))linkList.append(el("p","No hay un teléfono válido para comparar.","ats-empty"));
+    const pending=matches.filter(other=>!related.has(pilotIdentityGeneration(other)));
+    for(const other of pending){const card=cardFor(other);const confirmLink=btn("Confirmar misma persona",()=>changeLink("confirm",other,null));confirmLink.disabled=!pilotIdentityPair(r,other,WS);card.append(confirmLink);linkList.append(card);}
+    if(!pending.length&&pilotDossierPhone(r.phone))linkList.append(el("p","No hay otras coincidencias de teléfono pendientes en los registros autorizados.","ats-empty"));
+   }catch{if(linkValid()){linkMessage.textContent="Vinculación todavía no disponible o no autorizada. No se cambió ningún registro.";for(const other of matches){const card=el("div",null,"ats-match");card.append(el("strong",other.full_name||"Sin nombre"),el("small","Semana "+other.week_start),btn("Revisar registro",()=>openPilotDossier(other)));linkList.append(card);}}}
+  }
+  candidatePanel.append(history);void loadIdentityLinks();candidatePanel.scrollIntoView({block:"start"});head.querySelector("button")?.focus({preventScroll:true});
+ }
+ const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  function draw(){
- if(!valid()||dossierArea.hidden)return;const q=norm(search.value.trim()),found=rows.filter(r=>(!ownerFilter.value||r.recruiter_user_id===ownerFilter.value)&&(!weekFilter.value||r.week_start===weekFilter.value)&&(!q||[r.full_name,r.phone,r.zone,r.recruiter,r.information].some(v=>norm(v).includes(q))));
- const max=Math.max(1,Math.ceil(found.length/8));page=Math.min(max,Math.max(1,page));status.textContent=found.length+" de "+rows.length+" registros autorizados de todas las semanas";pageLabel.textContent="Página "+page+" de "+max;prev.disabled=page===1;next.disabled=page===max;list.replaceChildren();
- const statusLabels={pending:"Pendiente",attended:"Asistió",no_show:"No asistió",cancelled:"Cancelada"};
- for(const r of found.slice((page-1)*8,page*8)){const d=el("details");d.style.cssText="padding:12px;border:1px solid #dce4ef;border-radius:10px;margin:8px 0";const sum=el("summary",(r.full_name||"Sin nombre")+" · "+(r.zone||"Sin zona"));sum.style.cursor="pointer";const open=el("button","Abrir y actualizar expediente","btn yellow");open.type="button";open.onclick=()=>{if(valid())showWeekly(r);};
- d.append(sum,el("p","Responsable de origen: "+(r.recruiter||"Sin responsable")+" · Semana: "+r.week_start,"small"),el("p","Teléfono registrado: "+(r.phone||"Sin dato")),el("p","Cita: "+(r.appointment_at?new Date(r.appointment_at).toLocaleString("es-MX",{timeZone:"America/Mexico_City"})+" · "+statusLabels[appointmentStatus(r)]:"Sin fecha registrada")),el("p","Observaciones: "+(r.information||"Sin dato")),open);list.append(d);}
- if(!found.length)list.append(el("p","No hay coincidencias."));
+ if(!valid()||dossierArea.hidden||loadState!=="ready")return;const now=Date.now(),q=norm(search.value.trim()),found=rows.filter(r=>(!ownerFilter.value||r.recruiter_user_id===ownerFilter.value)&&(!weekFilter.value||r.week_start===weekFilter.value)&&(!situationFilter.value||pilotDirectoryStatus(r).key===situationFilter.value)&&(!appointmentFilter.value||pilotDirectoryAppointment(r,now).key===appointmentFilter.value)&&(!q||[r.full_name,r.phone,r.zone,r.recruiter,r.information].some(v=>norm(v).includes(q))));
+ if(viewMode.value==="groups"&&groupState==="ready"){drawGroups(found);return;}const max=Math.max(1,Math.ceil(found.length/12));page=Math.min(max,Math.max(1,page));status.textContent=found.length+" de "+rows.length+" registros autorizados · no equivale a personas únicas";pageLabel.textContent="Página "+page+" de "+max;prev.disabled=page===1;next.disabled=page===max;nav.hidden=!found.length;list.replaceChildren();
+ if(!found.length){list.append(el("p","No hay registros que coincidan con los filtros.","ats-empty"));return;}
+ const table=el("table",null,"ats-table"),head=el("thead"),headRow=el("tr"),body=el("tbody");
+ for(const label of ["Candidato / contacto","Responsable / semana","Situación registrada","Cita / asistencia","Acción"]){const th=el("th",label);th.scope="col";headRow.append(th);}head.append(headRow);table.append(head,body);
+ for(const r of found.slice((page-1)*12,page*12)){
+  const tr=el("tr"),situation=pilotDirectoryStatus(r),appointment=pilotDirectoryAppointment(r,now);
+  const cell=(label,...children)=>{const td=el("td");td.dataset.label=label;td.append(...children);return td;};
+  const name=el("strong",r.full_name||"Sin nombre"),phone=el("span",r.phone||"Sin teléfono","ats-phone");
+  const contact=el("div",null,"ats-contact");contact.append(name,phone,el("small",r.zone||"Sin zona"));
+  const owner=el("div",null,"ats-vertical");owner.append(el("strong",r.recruiter||"Sin responsable"),el("small","Semana del "+r.week_start));
+  const pill=(type)=>{const b=el("span",type.label,"ats-pill");b.dataset.state=type.key;return b;};
+  const date=Date.parse(r.appointment_at),appointmentCell=el("div",null,"ats-vertical");appointmentCell.append(el("strong",Number.isFinite(date)?new Date(date).toLocaleString("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}):"Sin fecha"),pill(appointment));
+  const open=el("button","Abrir expediente","btn ghost ats-open");open.type="button";open.onclick=()=>{if(valid())openPilotDossier(r);};
+  const actions=el("div",null,"ats-vertical");actions.append(open,el("small",appointment.action));if(pilotDossierMatches(r,rows).length)actions.append(el("small","Coincidencia de teléfono por revisar","ats-match-hint"));
+  if(r.information){const note=el("details",null,"ats-note");note.append(el("summary","Observaciones"),el("p",r.information));contact.append(note);}
+  tr.append(cell("Candidato / contacto",contact),cell("Responsable / semana",owner),cell("Situación registrada",pill(situation)),cell("Cita / asistencia",appointmentCell),cell("Acción",actions));body.append(tr);
+ }
+ list.append(table);
+ }
+ function drawGroups(found){
+  const groups=pilotIdentityGroupFilter(identityGroups,found),max=Math.max(1,Math.ceil(groups.length/12));page=Math.min(max,Math.max(1,page));list.replaceChildren();nav.hidden=!groups.length;prev.disabled=page===1;next.disabled=page===max;pageLabel.textContent="Página "+page+" de "+max;
+  const linked=groups.filter(g=>g.members.length>1).length,single=groups.length-linked;
+  status.textContent=groups.length+" grupos visibles · "+linked+" con vínculos confirmados · "+single+" registros sin vínculo. No es un conteo de personas únicas.";
+  if(!groups.length){list.append(el("p","No hay grupos que coincidan con los filtros.","ats-empty"));return;}
+  const grid=el("div",null,"ats-group-grid");
+  for(const group of groups.slice((page-1)*12,page*12)){
+   const selected=group.matched[0],card=el("article",null,"ats-group-card"),head=el("div",null,"ats-group-head"),name=el("div"),badge=el("span",group.members.length>1?"Grupo confirmado":"Sin vínculo","ats-pill");badge.dataset.state=group.members.length>1?"linked":"unreviewed";
+   name.append(el("h3",selected.full_name||"Sin nombre"),el("p",selected.phone||"Sin teléfono","ats-phone"));head.append(name,badge);card.append(head);
+   card.append(el("p",group.members.length+" registro(s) asociados · "+group.matched.length+" coincide(n) con los filtros","small"));
+   const facts=el("div",null,"ats-group-facts");for(const [label,value] of [["Registro mostrado","Semana "+selected.week_start],["Responsable",selected.recruiter||"Sin responsable"],["Situación del registro",pilotDirectoryStatus(selected).label],["Cita del registro",pilotDirectoryAppointment(selected).label]]){const fact=el("div");fact.append(el("small",label),el("strong",value));facts.append(fact);}
+   card.append(facts);const open=el("button","Ver expediente y registros","btn ghost");open.type="button";open.onclick=()=>{if(valid())openPilotDossier(selected);};card.append(open);grid.append(card);
+  }list.append(grid);
+ }
+ async function readDirectoryGroups(current,preferredMode){
+  try{
+   const links=[];
+   for(let offset=0;offset<10000;offset+=200){
+    const result=await db.from("cl360_ats_identity_links").select("id,a_week,a_sheet,a_row,a_imported_at,b_week,b_sheet,b_row,b_imported_at,confirmed_at").eq("workspace_id",WS).is("revoked_at",null).order("id").range(offset,offset+199);
+    if(!valid()||current!==version)return;if(result.error||!Array.isArray(result.data))throw Error("group read");links.push(...result.data);if(result.data.length<200)break;if(offset===9800)throw Error("group limit");
+   }
+   if(!valid()||current!==version)return;identityGroups=pilotIdentityGroups(rows,links);groupState="ready";viewMode.disabled=false;viewMode.value=preferredMode==="groups"?"groups":"records";viewMessage.textContent="Agrupación solo mediante vínculos confirmados. Los filtros incluyen grupos con al menos un registro coincidente.";draw();
+  }catch{if(valid()&&current===version){identityGroups=[];groupState="unavailable";viewMode.value="records";viewMode.disabled=true;viewMessage.textContent="Agrupación no disponible. Se muestran únicamente registros de origen.";draw();}}
  }
  function fillFilter(select,entries,title){const previous=select.value;select.replaceChildren();const all=el("option",title);all.value="";select.append(all);for(const [value,label] of entries){const option=el("option",label);option.value=value;select.append(option);}if(entries.some(([v])=>v===previous))select.value=previous;}
- async function loadPilot(){const current=++version;refresh.disabled=true;status.textContent="Consultando todos los registros autorizados…";list.replaceChildren();rows=[];try{
- for(let offset=0;offset<10000;offset+=200){const res=await db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,information,appointment_at,appointment_status").eq("workspace_id",WS).order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||current!==version)return;if(res.error||!Array.isArray(res.data))throw Error("read");rows.push(...res.data);if(res.data.length<200)break;if(offset===9800)throw Error("limit");}
+ async function loadPilot(){const current=++version,preferredMode=viewMode.value;viewMode.value="records";refresh.disabled=true;loadState="loading";identityGroups=[];groupState="loading";viewMode.disabled=true;viewMessage.textContent="Consultando disponibilidad de agrupaciones…";nav.hidden=true;status.textContent="Consultando todos los registros autorizados…";list.replaceChildren();rows=[];try{
+ for(let offset=0;offset<10000;offset+=200){const res=await db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,information,appointment_at,appointment_status,viable,hired,departure,experience,work_date,hired_on,updated_at,imported_at").eq("workspace_id",WS).order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||current!==version)return;if(res.error||!Array.isArray(res.data))throw Error("read");rows.push(...res.data);if(res.data.length<200)break;if(offset===9800)throw Error("limit");}
  rows.sort((a,b)=>(a.full_name||"zzz").localeCompare(b.full_name||"zzz","es")||b.week_start.localeCompare(a.week_start)||a.source_sheet.localeCompare(b.source_sheet)||a.source_row-b.source_row);
  fillFilter(ownerFilter,Array.from(new Map(rows.filter(r=>r.recruiter_user_id).map(r=>[r.recruiter_user_id,r.recruiter||"Sin responsable"]))).sort((a,b)=>a[1].localeCompare(b[1],"es")),"Todos los responsables");
- fillFilter(weekFilter,Array.from(new Set(rows.map(r=>r.week_start))).sort().reverse().map(d=>[d,"Semana del "+d]),"Todas las semanas");page=1;draw();
- }catch{if(valid()&&current===version){rows=[];list.replaceChildren();status.textContent="No se pudo verificar el acceso a los registros.";}}finally{if(valid()&&current===version)refresh.disabled=false;}}
- search.oninput=ownerFilter.onchange=weekFilter.onchange=()=>{page=1;draw();};prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};refresh.onclick=()=>{void loadPilot();void refreshMonth();};dossierArea.hidden=true;const requested=new URLSearchParams(location.search);if(requested.get("vista")==="resumen"||requested.get("tab")==="agenda")showWeekly();else showDossiers();mountPrivateAndy({root,actorId:actor.id,valid,openWeekly:showWeekly});
+ fillFilter(weekFilter,Array.from(new Set(rows.map(r=>r.week_start))).sort().reverse().map(d=>[d,"Semana del "+d]),"Todas las semanas");loadState="ready";page=1;draw();await readDirectoryGroups(current,preferredMode);
+ }catch{if(valid()&&current===version){rows=[];identityGroups=[];groupState="unavailable";viewMode.value="records";viewMode.disabled=true;viewMessage.textContent="Agrupación no disponible.";loadState="error";nav.hidden=true;list.replaceChildren();status.textContent="No se pudo verificar el acceso a los registros. Actualiza para reintentar.";}}finally{if(valid()&&current===version)refresh.disabled=false;}}
+ search.oninput=ownerFilter.onchange=weekFilter.onchange=situationFilter.onchange=appointmentFilter.onchange=viewMode.onchange=()=>{page=1;draw();};prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};refresh.onclick=()=>{void loadPilot();void refreshMonth();};dossierArea.hidden=true;const requested=new URLSearchParams(location.search);if(requested.get("vista")==="resumen"||requested.get("tab")==="agenda")showWeekly();else showDossiers();mountPrivateAndy({root,actorId:actor.id,valid,openWeekly:showWeekly});
 }
 async function checkAuth(){
   if(!db){$("login-error").textContent="No se pudo cargar la biblioteca de autenticación. Revisa tu conexión.";return;}

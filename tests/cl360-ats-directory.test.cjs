@@ -1,0 +1,11 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const app=fs.readFileSync(path.join(__dirname,"../crm/app.js"),"utf8");
+const helpers=app.slice(app.indexOf("function pilotDirectoryStatus("),app.indexOf("async function mountTeamPilot("));
+const appointment=app.slice(app.indexOf("function appointmentStatus("),app.indexOf("\n",app.indexOf("function appointmentStatus(")));
+const {pilotDirectoryStatus:status,pilotDirectoryAppointment:cita}=vm.runInNewContext(appointment+"\n"+helpers+"\n({pilotDirectoryStatus,pilotDirectoryAppointment})");
+const now=Date.parse("2026-12-16T18:00:00Z"),past="2026-12-15T18:00:00Z",future="2026-12-18T18:00:00Z";
+test("explicit facts only; no inference from notes",()=>{for(const [r,key] of [[{hired:"Sí",viable:"SI"},"hired"],[{hired:"SI",departure:"SI"},"departure"],[{viable:"sí"},"viable"],[{viable:"No"},"notviable"],[{information:"contratado"},"unreviewed"]])assert.equal(status(r).key,key);});
+test("past unconfirmed appointment stays pending, not no-show",()=>{assert.equal(cita({appointment_at:past},now).key,"overdue");assert.equal(cita({appointment_at:future},now).key,"scheduled");assert.equal(cita({},now).key,"none");});
+test("confirmed attendance states are independent of time and notes",()=>{for(const key of ["attended","no_show","cancelled"])assert.equal(cita({appointment_at:past,appointment_status:key},now).key,key);});
+test("directory filters and exact record opening, with honest total and explicit read failure",()=>{const pilot=app.slice(app.indexOf("async function mountTeamPilot("),app.indexOf("async function checkAuth("));for(const value of ["!situationFilter.value||pilotDirectoryStatus(r).key===situationFilter.value","!appointmentFilter.value||pilotDirectoryAppointment(r,now).key===appointmentFilter.value","showWeekly(r)","no equivale a personas únicas",'loadState="error"',"appointment_status,viable,hired,departure","ats-table"])assert.ok(pilot.includes(value),value);});
+test("responsive directory and safe text rendering",()=>{assert.ok(app.includes("@media(max-width:700px){#cl360-team-pilot .ats-filters"));assert.ok(app.includes('el("p",r.information)'));assert.ok(app.includes('el("span",r.phone||"Sin teléfono"'));});
