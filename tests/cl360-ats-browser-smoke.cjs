@@ -13,6 +13,7 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.addStyleTag({content:css});await page.addScriptTag({content:source});
   await page.waitForFunction(()=>!document.querySelector('select[aria-label="Vista de candidatos"]')?.disabled&&document.querySelector('.ats-table tbody tr'));
   assert.equal(await page.locator('.ats-table tbody tr').count(),6);
+  if(size.width<700){const fit=await page.evaluate(()=>[...document.querySelectorAll('.ats-directory-list,.ats-table tbody tr,.ats-open')].map(e=>({width:e.clientWidth,scroll:e.scrollWidth,right:e.getBoundingClientRect().right,container:document.querySelector('.ats-directory-list').getBoundingClientRect().right})));assert.ok(fit.every(x=>x.scroll<=x.width+1&&x.right<=x.container+1),JSON.stringify(fit));}
   await page.screenshot({path:path.join(output,'directory-'+size.width+'.png'),fullPage:true});
   await page.getByLabel('Vista de candidatos').selectOption('groups');
   assert.equal(await page.locator('.ats-group-card').count(),4);
