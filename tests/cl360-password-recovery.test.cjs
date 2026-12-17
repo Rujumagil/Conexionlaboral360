@@ -29,9 +29,14 @@ function build({path='/crm/',suffix='?piloto-google=1',host=base,on=true,shared=
 test('only enabled provider is displayed; no redirect on tests, alternate host or unauthorised route',async()=>{
  for(const x of [{host:'https://preview.example'},{path:'/crm/vacantes/'},{path:'/recuperar-contrasena/'}])assert.equal(build(x).api,null);
  for(const suffix of ['', '?piloto-google=0', '?piloto-google=1&piloto-google=1']){
-  const unlisted=build({suffix});await unlisted.api.check();unlisted.button.click();await unlisted.settle();assert.equal(unlisted.button.hidden,true);assert.equal(unlisted.calls.length,0);
+  const unlisted=build({path:'/saas/recruiter/',suffix});await unlisted.api.check();unlisted.button.click();await unlisted.settle();assert.equal(unlisted.button.hidden,true);assert.equal(unlisted.calls.length,0);
  }
  const s=build({on:false});await s.api.check();s.button.click();await s.settle();assert.equal(s.button.hidden,true);assert.equal(s.calls.length,1);
+});
+test('regular CRM shows Google without the pilot link, while SaaS remains opt-in',async()=>{
+ const live=build({suffix:''});await live.api.check();assert.equal(live.button.hidden,false);
+ const fallback=build({suffix:'',on:false});await fallback.api.check();assert.equal(fallback.button.hidden,true);
+ const saas=build({path:'/saas/recruiter/',suffix:''});await saas.api.check();assert.equal(saas.button.hidden,true);assert.equal(saas.calls.length,0);
 });
 test('Google uses the configured project, exact return path, PKCE code exchange once and account picker',async()=>{
  for(const path of ['/crm/','/saas/recruiter/']){
