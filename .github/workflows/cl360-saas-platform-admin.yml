@@ -4,6 +4,8 @@ on:
     paths:
       - 'docs/cl360-saas-access-foundation.sql'
       - 'docs/cl360-saas-platform-admin.sql'
+      - 'docs/cl360-saas-platform-overview.sql'
+      - 'tests/cl360-saas-platform-overview*'
       - 'tests/cl360-saas-platform-admin.sql'
       - 'saas/platform/**'
       - '.github/workflows/cl360-saas-platform-admin.yml'
@@ -12,7 +14,7 @@ permissions:
 jobs:
   platform:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:17
@@ -31,6 +33,9 @@ jobs:
         with:
           node-version: '22'
       - run: node --check saas/platform/platform.js
-      - run: psql -h localhost -U postgres -d cl360_test -v ON_ERROR_STOP=1 -f tests/cl360-saas-platform-admin.sql
+      - run: psql -h localhost -U postgres -d cl360_test -v ON_ERROR_STOP=1 -f tests/cl360-saas-platform-overview.sql
         env:
           PGPASSWORD: disposable_test_only
+      - run: npm install --no-save playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/cl360-saas-platform-overview-browser.cjs
