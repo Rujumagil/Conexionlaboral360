@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   platform:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.56 does not support the 26.04 runner.
     timeout-minutes: 12
     services:
       postgres:
