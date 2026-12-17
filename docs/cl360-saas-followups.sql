@@ -90,7 +90,7 @@ create or replace function cl360_saas_private.followup_snapshot(p_workspace uuid
 returns jsonb language plpgsql stable security definer set search_path='' set timezone='UTC' as $$
 declare v_actor uuid:=auth.uid();v_now timestamptz:=statement_timestamp();v_total bigint;v_rows jsonb;v_counts jsonb;
 begin
- if v_actor is null or cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter'
+ if v_actor is null or cl360_saas_private.caller_recruitment_role(p_workspace) is null
  then raise exception 'followup_unavailable' using errcode='42501'; end if;
  if p_application is not null and not exists(select 1 from public.cl360_saas_applications where workspace_id=p_workspace and id=p_application and assigned_user_id=v_actor)
  then raise exception 'followup_unavailable' using errcode='42501'; end if;
@@ -124,7 +124,7 @@ create or replace function cl360_saas_private.candidate_timeline(p_workspace uui
 returns jsonb language plpgsql stable security definer set search_path='' set timezone='UTC' as $$
 declare v_actor uuid:=auth.uid();v_person uuid;v_total bigint;v_rows jsonb;
 begin
- if v_actor is null or cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter'
+ if v_actor is null or cl360_saas_private.caller_recruitment_role(p_workspace) is null
  then raise exception 'timeline_unavailable' using errcode='42501'; end if;
  select person_id into v_person from public.cl360_saas_applications where workspace_id=p_workspace and id=p_application and assigned_user_id=v_actor;
  if not found then raise exception 'timeline_unavailable' using errcode='42501'; end if;

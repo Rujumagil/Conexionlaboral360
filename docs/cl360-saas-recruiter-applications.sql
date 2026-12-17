@@ -41,6 +41,20 @@ alter table public.cl360_saas_application_events enable row level security;
 revoke all on public.cl360_saas_people,public.cl360_saas_applications,public.cl360_saas_application_events from public,anon,authenticated,service_role;
 grant select on public.cl360_saas_people,public.cl360_saas_applications,public.cl360_saas_application_events to service_role;
 -- Writes only via narrow authenticated RPC, no direct client table grants.
+create or replace function cl360_saas_private.caller_recruitment_role(p_workspace uuid)
+returns text language sql stable security definer set search_path=''
+as $$
+ select case when r.role='recruiter' then 'recruiter'
+ when r.role='supervisor' and exists(
+   select 1 from public.cl360_saas_supervisor_activation e
+   where e.workspace_id=p_workspace and e.user_id=auth.uid() and e.enabled
+ ) then 'supervisor' else null end
+ from (select cl360_saas_private.caller_product_role(p_workspace) as role) r
+ join public.workspaces w on w.id=p_workspace
+ join public.organizations o on o.id=w.organization_id and o.status='active'
+$$;
+revoke all on function cl360_saas_private.caller_recruitment_role(uuid) from public,anon,authenticated,service_role;
+
 create or replace function cl360_saas_private.lock_recruiter(p_workspace uuid)
 returns void language plpgsql security definer set search_path=''
 as $$
@@ -52,8 +66,12 @@ begin
  if not found then raise exception 'recruitment_access_denied' using errcode='42501'; end if;
  perform 1 from public.cl360_saas_memberships m join public.workspace_members wm using(workspace_id,user_id)
  where m.workspace_id=p_workspace and m.user_id=auth.uid() and m.status='active'
- and wm.status='active' and m.role='recruiter' for share of m,wm;
+ and wm.status='active' and (m.role='recruiter' or (m.role='supervisor' and exists(select 1 from public.cl360_saas_supervisor_activation e where e.workspace_id=m.workspace_id and e.user_id=m.user_id and e.enabled))) for share of m,wm;
  if not found then raise exception 'recruitment_access_denied' using errcode='42501'; end if;
+ if exists(select 1 from public.cl360_saas_memberships m where m.workspace_id=p_workspace and m.user_id=auth.uid() and m.role='supervisor') then
+  perform 1 from public.cl360_saas_supervisor_activation e where e.workspace_id=p_workspace and e.user_id=auth.uid() and e.enabled for share;
+  if not found then raise exception 'recruitment_access_denied' using errcode='42501'; end if;
+ end if;
 end $$;
 create or replace function cl360_saas_private.create_application(p_workspace uuid,p_request uuid,p_name text,p_phone text,p_vacancy text)
 returns jsonb language plpgsql security definer set search_path=''
@@ -105,7 +123,7 @@ returns jsonb language plpgsql stable security definer set search_path=''
 as $$
 declare v_actor uuid:=auth.uid();
 begin
- if cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter' then raise exception 'recruitment_access_denied' using errcode='42501'; end if;
+ if cl360_saas_private.caller_recruitment_role(p_workspace) is null then raise exception 'recruitment_access_denied' using errcode='42501'; end if;
  return jsonb_build_object('workspace_id',p_workspace,'total',(select count(*) from public.cl360_saas_applications where workspace_id=p_workspace and assigned_user_id=v_actor),
  'counts',coalesce((select jsonb_object_agg(stage,n) from (select stage,count(*) n from public.cl360_saas_applications where workspace_id=p_workspace and assigned_user_id=v_actor group by stage) x),'{}'::jsonb),
  'applications',coalesce((select jsonb_agg(to_jsonb(r) order by r.updated_at desc,r.id) from (
@@ -118,7 +136,7 @@ create or replace function cl360_saas_private.application_history(p_workspace uu
 returns jsonb language plpgsql stable security definer set search_path=''
 as $$
 begin
- if cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter'
+ if cl360_saas_private.caller_recruitment_role(p_workspace) is null
  or not exists(select 1 from public.cl360_saas_applications where workspace_id=p_workspace and id=p_application and assigned_user_id=auth.uid())
  then raise exception 'application_unavailable' using errcode='42501'; end if;
  return coalesce((select jsonb_agg(to_jsonb(r) order by r.version desc) from (

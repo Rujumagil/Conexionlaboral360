@@ -1,0 +1,11 @@
+# Supervisor de reclutamiento SaaS
+
+El supervisor activo y expresamente habilitado usa la misma ruta personal: **Mi reclutamiento** conserva las reglas de asignación de expedientes, vacantes, entrevistas, seguimientos y recordatorios internos; **Mi equipo** consulta sólo totales autorizados del espacio seleccionado. La vista no cambia los permisos de administración, asignación, canales o detalle ajeno, ni incorpora datos del CRM anterior.
+
+## Corte semanal G&C
+
+Lunes a sábado, Ciudad de México. El reporte cuenta una vez cada identidad ya registrada por etapa, con crédito para el primer actor elegible que registró esa etapa durante la semana. No concilia identidades duplicadas por teléfono. El equipo activo y el supervisor se muestran por separado; el total suma esas filas una vez, no a otros supervisores ni a personal inactivo. «Contactado» es una etapa registrada, no una confirmación de entrega. La etapa «Contratado» no establece fecha de ingreso. Aprobados, expedientes integrados, ingresos efectivos y metas no tienen fuente validada en este flujo y se muestran «Por confirmar», sin derivar porcentajes ni brechas. Exportación XLSX agregada, sin teléfonos, nombres de candidatos ni identificadores.
+
+## Orden de activación y reversión
+
+Reaplicar, en orden y en un entorno autorizado: `cl360-saas-access-foundation.sql`, `cl360-saas-recruiter-applications.sql`, `cl360-saas-vacancies.sql`, `cl360-saas-interviews.sql`, `cl360-saas-calendar.sql`, `cl360-saas-followups.sql`, `cl360-saas-recruiter-kpis.sql`, `cl360-saas-andy-reminders.sql` y `cl360-saas-supervisor-report.sql`. La instalación sola no activa supervisores. Una vez verificada la sesión y el rol de la persona designada, acreditar el permiso reemplazable en `cl360_saas_supervisor_activation` por empresa y asignarle exclusivamente sus propias vacantes mediante el flujo autorizado. Antes de producción: respaldo, prueba real Auth/PostgREST del entorno autorizado, revisión de registros y conexiones. Si se revoca la activación se vuelve a denegar ambas vistas al consultar; además se puede revertir el PR. El informe no conecta Messenger, WhatsApp ni otros canales, ni invita a usuarios.

@@ -47,6 +47,18 @@ $$;
 revoke all on function cl360_saas_private.caller_product_role(uuid) from public,anon,authenticated,service_role;
 grant execute on function cl360_saas_private.caller_product_role(uuid) to authenticated;
 
+-- Explicit activation preserves supervisors who only had access to vacancy aggregates.
+create table if not exists public.cl360_saas_supervisor_activation (
+ workspace_id uuid not null,
+ user_id uuid not null,
+ enabled boolean not null default false,
+ primary key(workspace_id,user_id),
+ foreign key(workspace_id,user_id) references public.cl360_saas_memberships(workspace_id,user_id) on delete cascade
+);
+alter table public.cl360_saas_supervisor_activation enable row level security;
+revoke all on public.cl360_saas_supervisor_activation from public,anon,authenticated,service_role;
+grant select,insert,update,delete on public.cl360_saas_supervisor_activation to service_role;
+
 drop policy if exists cl360_saas_memberships_own_active on public.cl360_saas_memberships;
 create policy cl360_saas_memberships_own_active
  on public.cl360_saas_memberships for select to authenticated

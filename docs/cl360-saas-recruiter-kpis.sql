@@ -11,7 +11,7 @@ declare
  v_apps jsonb; v_interviews jsonb; v_followups jsonb; v_current jsonb;
  v_attended bigint; v_absent bigint;
 begin
- if v_actor is null or cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter'
+ if v_actor is null or cl360_saas_private.caller_recruitment_role(p_workspace) is null
  then raise exception 'kpis_unavailable' using errcode='42501'; end if;
  if p_anchor is null or not isfinite(p_anchor) or p_anchor not between date '2000-01-01' and date '2099-12-31'
  or p_period is null or p_period not in ('day','week','month') or p_zone is null or length(p_zone)>100
