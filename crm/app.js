@@ -177,6 +177,19 @@ function pilotDossierMatches(record,records){
  if(!key)return [];
  return records.filter(r=>pilotDossierRecordKey(r)!==origin&&pilotDossierPhone(r.phone)===key).sort((a,b)=>String(b.work_date||b.week_start).localeCompare(String(a.work_date||a.week_start))||pilotDossierRecordKey(a).localeCompare(pilotDossierRecordKey(b)));
 }
+function pilotIdentityGeneration(r){return JSON.stringify([r.week_start,r.source_sheet,r.source_row,r.imported_at]);}
+function pilotIdentityEndpoint(link,prefix){return JSON.stringify([link[prefix+"_week"],link[prefix+"_sheet"],link[prefix+"_row"],link[prefix+"_imported_at"]]);}
+function pilotIdentityCompare(a,b){
+ if(a.week_start!==b.week_start)return a.week_start<b.week_start?-1:1;
+ const x=Array.from(a.source_sheet),y=Array.from(b.source_sheet);
+ for(let i=0;i<Math.min(x.length,y.length);i++){const d=x[i].codePointAt(0)-y[i].codePointAt(0);if(d)return d;}
+ return x.length-y.length||a.source_row-b.source_row;
+}
+function pilotIdentityPair(a,b,workspace){
+ if(!workspace||!a.imported_at||!b.imported_at||!pilotDossierPhone(a.phone)||pilotDossierPhone(a.phone)!==pilotDossierPhone(b.phone)||!pilotIdentityCompare(a,b))return null;
+ if(pilotIdentityCompare(a,b)>0)[a,b]=[b,a];
+ return {workspace_id:workspace,a_week:a.week_start,a_sheet:a.source_sheet,a_row:a.source_row,a_imported_at:a.imported_at,b_week:b.week_start,b_sheet:b.source_sheet,b_row:b.source_row,b_imported_at:b.imported_at};
+}
 async function mountTeamPilot(actor,profile){
  canLoad=false;user=actor;staffRole=null;authScreen(true);$("auth-screen").classList.add("hide");$("signout").classList.remove("hide");$("signed").textContent=actor.email||"";
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=String(t);if(cls)n.className=cls;return n;};
@@ -214,11 +227,47 @@ async function mountTeamPilot(actor,profile){
   facts.append(fact("Ubicación",r.zone||"Sin dato registrado"),fact("Responsable",r.recruiter||"Sin responsable"),fact("Situación",state.label),fact("Experiencia declarada",r.experience||"Sin información"),fact("Cita",dateTime(r.appointment_at)),fact("Resultado de cita",appointment.label),fact("Fecha de contratación",r.hired_on||"Sin fecha registrada"),fact("Fecha de trabajo",r.work_date||"Sin fecha individual"),fact("Semana de origen",r.week_start),fact("Última actualización",dateTime(r.updated_at)));
   candidatePanel.append(facts);
   const detail=el("section",null,"ats-dossier-section");detail.append(el("h3","Observaciones del registro"),el("p",r.information||"Sin observaciones registradas","ats-dossier-note"));candidatePanel.append(detail);
-  const history=el("section",null,"ats-dossier-section");history.append(el("h3","Revisión de posibles coincidencias"),el("p","Estos registros comparten el teléfono normalizado. Pueden pertenecer a personas distintas; no están vinculados ni fusionados.","small"));
-  if(!pilotDossierPhone(r.phone))history.append(el("p","No hay un teléfono válido para comparar. Conserva el registro separado.","ats-empty"));
-  else if(!matches.length)history.append(el("p","No se encontraron otros registros autorizados con este teléfono. Esto no prueba que sea una persona única.","ats-empty"));
-  for(const other of matches){const card=el("div",null,"ats-match"),info=el("div");info.append(el("strong",other.full_name||"Sin nombre"),el("p",(other.phone||"Sin teléfono")+" · "+(other.recruiter||"Sin responsable")+" · Semana "+other.week_start,"small"),el("small",pilotDirectoryStatus(other).label+" · "+pilotDirectoryAppointment(other,now).label));card.append(info,btn("Revisar registro",()=>openPilotDossier(other)));history.append(card);}
-  candidatePanel.append(history);candidatePanel.scrollIntoView({block:"start"});head.querySelector("button")?.focus({preventScroll:true});
+  const history=el("section",null,"ats-dossier-section"),linkMessage=el("p","Consultando vínculos confirmados…","small"),linkList=el("div");
+  linkMessage.setAttribute("role","status");history.append(el("h3","Identidad y registros relacionados"),el("p","Los registros sugeridos no están vinculados ni fusionados automáticamente. Confirma únicamente si verificaste que pertenecen a la misma persona.","small"),linkMessage,linkList);
+  const linkValid=()=>valid()&&!candidatePanel.hidden&&candidatePanel.contains(history);
+  let linkBusy=false;
+  async function loadIdentityLinks(){
+   if(!linkValid())return;linkList.replaceChildren();linkMessage.textContent="Consultando vínculos confirmados…";
+   try{
+    const links=[];
+    for(let offset=0;offset<10000;offset+=200){
+     const result=await db.from("cl360_ats_identity_links").select("id,a_week,a_sheet,a_row,a_imported_at,b_week,b_sheet,b_row,b_imported_at,confirmed_at").eq("workspace_id",WS).is("revoked_at",null).order("id").range(offset,offset+199);
+     if(!linkValid())return;if(result.error||!Array.isArray(result.data))throw Error("link read");links.push(...result.data);if(result.data.length<200)break;if(offset===9800)throw Error("link limit");
+    }
+    const origin=pilotIdentityGeneration(r),active=links.filter(l=>pilotIdentityEndpoint(l,"a")===origin||pilotIdentityEndpoint(l,"b")===origin),related=new Set();
+    linkMessage.textContent=active.length+" vínculo(s) directo(s) confirmado(s). No modifica los indicadores de contratación.";
+    const cardFor=other=>{const card=el("div",null,"ats-match"),info=el("div");info.append(el("strong",other.full_name||"Sin nombre"),el("p",(other.phone||"Sin teléfono")+" · "+(other.recruiter||"Sin responsable")+" · Semana "+other.week_start,"small"),el("small",pilotDirectoryStatus(other).label+" · "+pilotDirectoryAppointment(other,now).label));card.append(info,btn("Revisar registro",()=>openPilotDossier(other)));return card;};
+    async function changeLink(action,other,link){
+     if(!linkValid()||linkBusy)return;
+     const pair=action==="confirm"?pilotIdentityPair(r,other,WS):null;if(action==="confirm"&&!pair)return;
+     const prompt=action==="confirm"?"¿Confirmas que "+(r.full_name||"este registro")+" y "+(other.full_name||"el otro registro")+" corresponden a la misma persona? No se borrará ni fusionará ningún registro.":"¿Revocar el vínculo? Los registros y la evidencia de la confirmación se conservarán.";
+     if(!window.confirm(prompt))return;linkBusy=true;
+     const controls=Array.from(linkList.querySelectorAll("button"));for(const button of controls)button.disabled=true;
+     try{
+      const result=action==="confirm"?await db.from("cl360_ats_identity_links").insert(pair).select("id").single():await db.from("cl360_ats_identity_links").update({revoked_at:new Date().toISOString()}).eq("workspace_id",WS).eq("id",link.id).is("revoked_at",null).select("id").single();
+      if(!linkValid())return;if(result.error||!result.data?.id)throw Error("link write");
+      await loadIdentityLinks();
+     }catch{if(linkValid()){linkMessage.textContent="No se pudo confirmar el cambio. Vuelve a consultar antes de reintentar.";for(const button of controls)button.disabled=false;}}
+     finally{linkBusy=false;}
+    }
+    for(const link of active){
+     const peer=pilotIdentityEndpoint(link,pilotIdentityEndpoint(link,"a")===origin?"b":"a");related.add(peer);
+     const other=rows.find(item=>pilotIdentityGeneration(item)===peer);if(!other)continue;
+     const card=cardFor(other);card.append(el("strong","Vínculo confirmado"),el("small","Confirmación: "+dateTime(link.confirmed_at)),btn("Revocar vínculo",()=>changeLink("revoke",other,link)));linkList.append(card);
+    }
+    linkList.append(el("h3","Coincidencias por revisar"));
+    if(!pilotDossierPhone(r.phone))linkList.append(el("p","No hay un teléfono válido para comparar.","ats-empty"));
+    const pending=matches.filter(other=>!related.has(pilotIdentityGeneration(other)));
+    for(const other of pending){const card=cardFor(other);const confirmLink=btn("Confirmar misma persona",()=>changeLink("confirm",other,null));confirmLink.disabled=!pilotIdentityPair(r,other,WS);card.append(confirmLink);linkList.append(card);}
+    if(!pending.length&&pilotDossierPhone(r.phone))linkList.append(el("p","No hay otras coincidencias de teléfono pendientes en los registros autorizados.","ats-empty"));
+   }catch{if(linkValid()){linkMessage.textContent="Vinculación todavía no disponible o no autorizada. No se cambió ningún registro.";for(const other of matches){const card=el("div",null,"ats-match");card.append(el("strong",other.full_name||"Sin nombre"),el("small","Semana "+other.week_start),btn("Revisar registro",()=>openPilotDossier(other)));linkList.append(card);}}}
+  }
+  candidatePanel.append(history);void loadIdentityLinks();candidatePanel.scrollIntoView({block:"start"});head.querySelector("button")?.focus({preventScroll:true});
  }
  const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  function draw(){
@@ -244,7 +293,7 @@ async function mountTeamPilot(actor,profile){
  }
  function fillFilter(select,entries,title){const previous=select.value;select.replaceChildren();const all=el("option",title);all.value="";select.append(all);for(const [value,label] of entries){const option=el("option",label);option.value=value;select.append(option);}if(entries.some(([v])=>v===previous))select.value=previous;}
  async function loadPilot(){const current=++version;refresh.disabled=true;loadState="loading";nav.hidden=true;status.textContent="Consultando todos los registros autorizados…";list.replaceChildren();rows=[];try{
- for(let offset=0;offset<10000;offset+=200){const res=await db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,information,appointment_at,appointment_status,viable,hired,departure,experience,work_date,hired_on,updated_at").eq("workspace_id",WS).order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||current!==version)return;if(res.error||!Array.isArray(res.data))throw Error("read");rows.push(...res.data);if(res.data.length<200)break;if(offset===9800)throw Error("limit");}
+ for(let offset=0;offset<10000;offset+=200){const res=await db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,information,appointment_at,appointment_status,viable,hired,departure,experience,work_date,hired_on,updated_at,imported_at").eq("workspace_id",WS).order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||current!==version)return;if(res.error||!Array.isArray(res.data))throw Error("read");rows.push(...res.data);if(res.data.length<200)break;if(offset===9800)throw Error("limit");}
  rows.sort((a,b)=>(a.full_name||"zzz").localeCompare(b.full_name||"zzz","es")||b.week_start.localeCompare(a.week_start)||a.source_sheet.localeCompare(b.source_sheet)||a.source_row-b.source_row);
  fillFilter(ownerFilter,Array.from(new Map(rows.filter(r=>r.recruiter_user_id).map(r=>[r.recruiter_user_id,r.recruiter||"Sin responsable"]))).sort((a,b)=>a[1].localeCompare(b[1],"es")),"Todos los responsables");
  fillFilter(weekFilter,Array.from(new Set(rows.map(r=>r.week_start))).sort().reverse().map(d=>[d,"Semana del "+d]),"Todas las semanas");loadState="ready";page=1;draw();
