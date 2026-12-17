@@ -18,18 +18,27 @@ const records=[
   {...row,source_row:9,full_name:"Doble Registro"},
   {...row,source_row:10,full_name:"No asignado",recruiter_user_id:null,appointment_at:"2026-12-17T12:00:00-06:00"},
   {...row,source_row:11,full_name:"Solo De Otra Cuenta",recruiter_user_id:"staff-b",hired:"SI",hired_on:"2026-12-16"}
-];window.fixture={records,reads:[],fail:false,ignoreScope:false};
+];
+const task={workspace_id:WS,assigned_user_id:user.id,status:"pending",due_at:"2026-12-16T09:00:00-06:00",title:"Revisar documentos"};
+const tasks=[{...task,id:"task-a"},{...task,id:"task-b",due_at:"2026-12-16T12:00:00-06:00",title:"Seguimiento"},
+ {...task,id:"task-interview",title:"Entrevista"},
+ {...task,id:"task-future",due_at:"2026-12-17T12:00:00-06:00"},
+ {...task,id:"task-done",status:"done"},
+ {...task,id:"task-other",assigned_user_id:"staff-b"},
+ {...task,id:"task-unassigned",assigned_user_id:null},
+ {...task,id:"task-other-company",workspace_id:"other"}];
+window.fixture={records,tasks,reads:[],fail:false,ignoreScope:false};
 const db={from(table){
   let fields="",predicates=[],request;
-  const run=(from,to)=>Promise.resolve(window.fixture.fail?{error:"offline"}:{data:(table==="cl360_weekly_work_records"?records:[]).filter(r=>predicates.every(p=>p(r))).slice(from,to+1).map(r=>Object.fromEntries(fields.split(",").map(k=>[k,r[k]])))});
-  const q={select(v){fields=v;request={table,fields,eq:{}};window.fixture.reads.push(request);return q},eq(k,v){request.eq[k]=v;if(!(window.fixture.ignoreScope&&k==="recruiter_user_id"))predicates.push(r=>r[k]===v);return q},neq(k,v){predicates.push(r=>r[k]!==v);return q},not(k){predicates.push(r=>r[k]!=null);return q},gte(k,v){predicates.push(r=>r[k]!=null&&r[k]>=v);return q},lt(k,v){predicates.push(r=>r[k]!=null&&r[k]<v);return q},order(){return q},range:run,limit(n){return run(0,n-1)},then(resolve,reject){return run(0,999).then(resolve,reject)}};
+  const run=(from,to)=>Promise.resolve(window.fixture.fail?{error:"offline"}:{data:(table==="cl360_weekly_work_records"?records:table==="cl360_followups"?tasks:[]).filter(r=>predicates.every(p=>p(r))).slice(from,to+1).map(r=>Object.fromEntries(fields.split(",").map(k=>[k,r[k]])))});
+  const q={select(v){fields=v;request={table,fields,eq:{}};window.fixture.reads.push(request);return q},eq(k,v){request.eq[k]=v;if(!(window.fixture.ignoreScope&&["recruiter_user_id","assigned_user_id"].includes(k)))predicates.push(r=>r[k]===v);return q},neq(k,v){predicates.push(r=>r[k]!==v);return q},not(k){predicates.push(r=>r[k]!=null);return q},gte(k,v){predicates.push(r=>r[k]!=null&&r[k]>=v);return q},lt(k,v){predicates.push(r=>r[k]!=null&&r[k]<v);return q},order(){return q},range:run,limit(n){return run(0,n-1)},then(resolve,reject){return run(0,999).then(resolve,reject)}};
   return q;
 }};
 `;
 const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+cut("function andyUnderstand(","// Only fixed, non-personal prompts")+cut("function andyProactiveSnapshot(","function andyMarketingIntent(")+cut("async function andyMarketingAnswer(","function andyStrategyIntent(")+cut("function andyMarketingIntent(","function andyCampaignSummary(")+cut("function andyStrategyIntent(","function andyGoalNumber(")+cut("function andyMemoryIntent(","function andyProactiveSnapshot(")+cut("function andyTeamPeriod(","function mountAndyExecutive(")+cut("function weeklyWorkPeriod(","let weeklyWorkVersion=")+cut("function appointmentLocalDay(","function weeklyPhoneKey(")+`
  const andyRegistrationAnswer=()=>null,andyGeneralTopic=()=>null;
  const dossiersAllowed=()=>false;
- const followupKind=()=>"interview";
+ const followupKind=title=>title==="Entrevista"?"interview":"other";
  const ANDY_PREFS={};
 `;
 (async()=>{
@@ -69,8 +78,19 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
    await ask("¿Cuántas contrataciones registré esta semana?","1 contratación registrada");
    await ask("¿Y la semana pasada?","0 contrataciones registradas");
    await ask("Háblame de Solo De Otra Cuenta","No encontré ese expediente asignado");
-   assert.equal(await page.evaluate(()=>window.fixture.reads.every(r=>r.eq.recruiter_user_id==="staff-a"&&r.eq.workspace_id==="qa")),true);
+   assert.equal(await page.evaluate(()=>window.fixture.reads.every(r=>(r.table==="cl360_followups"?r.eq.assigned_user_id:r.eq.recruiter_user_id)==="staff-a"&&r.eq.workspace_id==="qa")),true);
+   await ask("¿Qué seguimientos tengo vencidos?","2 seguimientos vencidos");
+   assert.match(await last.innerText(),/Empieza por el de.*9:00/);
+   await ask("¿Cuál atiendo primero?","2 seguimientos vencidos");
+   await ask("¿Qué seguimientos tengo mañana?","1 seguimiento pendiente");
+   await ask("¿Qué seguimientos tengo vencidos mañana?","No veo seguimientos vencidos");
+   const beforeTeam=await page.evaluate(()=>window.fixture.reads.length);
+   await ask("¿Qué seguimientos vencidos tiene todo el equipo?","solo consulto tu gestión");
+   assert.equal(await page.evaluate(()=>window.fixture.reads.length),beforeTeam);
+   await ask("Manda recordatorio a los seguimientos vencidos","No hice cambios");
+   assert.equal(await page.evaluate(()=>window.fixture.reads.filter(r=>r.table==="cl360_followups").every(r=>r.eq.assigned_user_id==="staff-a"&&r.eq.workspace_id==="qa"&&r.eq.status==="pending")),true);
    await page.evaluate(()=>window.fixture.ignoreScope=true);
+   await ask("¿Qué seguimientos tengo vencidos?","No pude verificar los datos");
    await ask("Citas de mañana","No pude verificar los datos");
    await page.evaluate(()=>window.fixture.ignoreScope=false);
    await ask("Cambiemos de tema","Empecemos de nuevo");
