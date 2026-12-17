@@ -3,9 +3,9 @@ const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..'),A='00000000-0000-0000-0000-00000000000a',B='00000000-0000-0000-0000-00000000000b';
 const actor=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
-const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders'];
+const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report'];
 const map={
- cl360_saas_my_workspaces:[],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],
+ cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],
  cl360_saas_create_linked_application:['p_workspace','p_request','p_name','p_phone','p_vacancy_id'],
  cl360_saas_advance_application:['p_workspace','p_application','p_version','p_stage'],
  cl360_saas_application_history:['p_workspace','p_application'],
@@ -82,6 +82,56 @@ const historical=(await rpc(actor(2),'cl360_saas_recruiter_kpis',{p_workspace:A,
 await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#applications tr').count(),0);
 await db.exec("update public.organizations set status='inactive' where id='00000000-0000-0000-0001-00000000000a'");assert.equal((await rpc(actor(6),'cl360_saas_recruiter_snapshot',{p_workspace:A})).error.code,'42501');
 await db.exec("update public.organizations set status='active' where id='00000000-0000-0000-0001-00000000000a'");
+// Three recruiters and an explicitly activated supervisor in A.
+for(const [n,role] of [[7,'supervisor'],[8,'recruiter']]){
+ await db.query("insert into auth.users values($1,$2,now())",[actor(n),'qa'+n+'@example.invalid']);
+ await db.query("insert into public.profiles values($1,$2,null)",[actor(n),'Operador QA '+n]);
+ await db.query("insert into public.workspace_members values($1,$2,'viewer','active')",[A,actor(n)]);
+ await db.query("insert into public.cl360_saas_memberships(workspace_id,user_id,role,status) values($1,$2,$3,'active')",[A,actor(n),role]);
+}
+const anchor=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+assert.equal((await rpc(actor(7),'cl360_saas_recruiter_snapshot',{p_workspace:A})).error.code,'42501');
+assert.equal((await rpc(actor(7),'cl360_saas_supervisor_report',{p_workspace:A,p_anchor:anchor})).error.code,'42501');
+await db.query('insert into public.cl360_saas_supervisor_activation values($1,$2,true)',[A,actor(7)]);
+await as(actor(1),"select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true) value",[A,vac,actor(7)]);
+assert.equal((await rpc(actor(2),'cl360_saas_supervisor_report',{p_workspace:A,p_anchor:anchor})).error.code,'42501');
+assert.equal((await rpc(actor(7),'cl360_saas_supervisor_report',{p_workspace:B,p_anchor:anchor})).error.code,'42501');
+assert.equal((await rpc(actor(7),'cl360_saas_application_history',{p_workspace:A,p_application:app})).error.code,'42501');
+assert.equal((await rpc(actor(7),'cl360_saas_advance_application',{p_workspace:A,p_application:app,p_version:2,p_stage:'closed'})).error.code,'42501');
+assert.equal((await rpc(actor(7),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).error.code,'42501');
+assert.equal((await as(actor(7),"select jsonb_array_length(public.cl360_saas_vacancy_snapshot($1)->'applications') value",[A])),0);
+const sup=await open(actor(7));
+await sup.locator('#person').fill('Solo del Supervisor QA');
+await sup.locator('#phone').fill('5550100117');await sup.locator('#vacancy').selectOption(vac);
+await sup.getByRole('button',{name:'Registrar',exact:true}).click();await sup.locator('#applications').getByText('Solo del Supervisor QA').waitFor();
+assert.doesNotMatch(await sup.locator('#applications').innerText(),/Persona [AB]/);
+assert.equal(await b.locator('#supervisor-nav').isVisible(),false);
+await sup.getByRole('button',{name:'Mi equipo',exact:true}).click();
+await sup.getByText('3 reclutadores activos.',{exact:false}).waitFor();
+assert.equal(await sup.locator('#content').isVisible(),false);
+assert.equal(await sup.locator('#supervisor-rows tr').count(),6);
+assert.doesNotMatch(await sup.locator('#supervisor-panel').innerText(),/Solo del Supervisor|Persona [AB]|5550100117|@example/);
+assert.match(await sup.locator('#supervisor-rows').innerText(),/Equipo de reclutamiento[\s\S]*Mi gestión[\s\S]*Total del espacio/i);
+const report=(await rpc(actor(7),'cl360_saas_supervisor_report',{p_workspace:A,p_anchor:anchor})).data;
+assert.equal(report.team.length,3);assert.ok(report.team.every(x=>x.target===null && x.effective_hires===null));assert.ok(!JSON.stringify(report).includes('recruiter_id'));
+assert.equal(report.self.label,'Operador QA 7');
+const historicalCut=(await rpc(actor(7),'cl360_saas_supervisor_report',{p_workspace:A,p_anchor:'2025-01-01'})).data;
+assert.equal(historicalCut.start_date,'2024-12-30');assert.equal(historicalCut.end_date_exclusive,'2025-01-05');
+assert.ok(historicalCut.team.every(x=>x.captured===0 && x.approved===null));
+if(new Date(anchor+'T12:00:00Z').getUTCDay()!==0){assert.equal(report.self.captured,1);assert.equal(report.team.reduce((n,r)=>n+r.captured,0),1);}
+await sup.setViewportSize({width:390,height:844});assert(await sup.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+const dp=sup.waitForEvent('download');await sup.getByRole('button',{name:'Descargar Excel'}).click();const dl=await dp;
+assert.match(dl.suggestedFilename(),/^CL360_corte_\d{4}-\d{2}-\d{2}\.xlsx$/);
+const workbook=fs.readFileSync(await dl.path());assert.equal(workbook.readUInt32LE(0),0x04034b50);assert.doesNotMatch(workbook.toString('utf8'),/Solo del Supervisor QA|Persona A QA|5550100117|@example/);
+if(process.env.CL360_REPORT_QA_XLSX)fs.writeFileSync(process.env.CL360_REPORT_QA_XLSX,workbook);
+await sup.getByRole('button',{name:'Mi reclutamiento',exact:true}).click();await sup.locator('#applications').getByText('Solo del Supervisor QA').waitFor();
+await sup.getByRole('button',{name:'Mi equipo',exact:true}).click();await sup.locator('#supervisor-rows tr').first().waitFor();
+await db.query('update public.cl360_saas_supervisor_activation set enabled=false where workspace_id=$1 and user_id=$2',[A,actor(7)]);
+await sup.getByRole('button',{name:'Descargar Excel'}).click();await sup.getByText('No se pudo verificar tu acceso o consultar la semana.',{exact:false}).waitFor();
+assert.equal(await sup.locator('#supervisor-rows tr').count(),0);assert.equal(await sup.locator('#supervisor-export').isDisabled(),true);
+assert.equal((await rpc(actor(7),'cl360_saas_recruiter_snapshot',{p_workspace:A})).error.code,'42501');
+assert.equal((await db.query("select has_function_privilege('anon','public.cl360_saas_supervisor_report(uuid,date)','EXECUTE') x")).rows[0].x,false);
+console.log('PASS: Supervisor opted in, three staff, aggregate only, own workspace, cross-tenant denial, revocation before export and Excel');
 const countSql="select (select count(*) from public.cl360_saas_applications) apps,(select count(*) from public.cl360_saas_interview_events) interview_events,(select count(*) from public.cl360_saas_followup_events) followup_events,(select count(*) from public.cl360_saas_andy_reminder_consent_events) consent_events,(select legacy_note from public.cl360_weekly_work_records where id='legacy-sentinel') legacy";
 const before=(await db.query(countSql)).rows[0];for(const step of steps)await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-'+step+'.sql'),'utf8'));assert.deepEqual((await db.query(countSql)).rows[0],before);
 console.log('PASS: Chromium to real local SQL: register, schedule, confirm, reschedule, day/week/month calendar, followup, ANDY consent, KPI, completion, history, multi-company denial, reassignment, hire attribution, organization suspension, logout, mobile, idempotent installation and unchanged legacy sentinel');

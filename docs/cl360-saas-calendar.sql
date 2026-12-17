@@ -6,7 +6,7 @@ create or replace function cl360_saas_private.interview_calendar(
 ) returns jsonb language plpgsql stable security definer set search_path='' set timezone='UTC' as $$
 declare v_actor uuid:=auth.uid(); v_total bigint; v_rows jsonb;
 begin
- if v_actor is null or cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter'
+ if v_actor is null or cl360_saas_private.caller_recruitment_role(p_workspace) is null
  then raise exception 'calendar_access_denied' using errcode='42501'; end if;
  -- 6-week month grid incl. DST, bounded request; half-open overlap.
  if p_from is null or p_until is null or not isfinite(p_from) or not isfinite(p_until)
