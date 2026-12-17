@@ -1,0 +1,24 @@
+name: CL360 SaaS Integrated Browser SQL QA
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-saas-*.sql'
+      - 'saas/recruiter/**'
+      - 'tests/cl360-saas-integrated-browser.cjs'
+      - 'tests/cl360-saas-vacancies.sql'
+      - '.github/workflows/cl360-saas-integrated.yml'
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 @electric-sql/pglite@0.6.1
+      - run: node tests/cl360-saas-integrated-browser.cjs
