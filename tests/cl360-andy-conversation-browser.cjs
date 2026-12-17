@@ -48,7 +48,18 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
   await page.clock.setFixedTime(new Date("2026-12-16T21:00:00Z"));await page.route(/^https?:\/\//,r=>r.abort());
   await page.setContent('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="dashboard"></div><nav style="position:fixed;bottom:0;z-index:70">Menú del CRM</nav></html>');
   await page.addStyleTag({content:css});await page.addScriptTag({content:source+(mode==="pilot"?'mountPrivateAndy({root:$("dashboard"),actorId:user.id,valid:()=>true,openWeekly:(r,t,personal,day)=>{window.lastTarget=t||"resumen";window.lastPersonal=personal;window.lastDay=day;},openDirectory:()=>window.lastTarget="candidatos"});':'mountPrivateAndy();')});
-  await page.getByRole("button",{name:/Hablar con Andy/}).click();
+  const launch=page.getByRole("button",{name:/Hablar con Andy/});
+  const avatarStyle=node=>node.evaluate(el=>getComputedStyle(el,"::before").backgroundImage);
+  const launchAvatar=await avatarStyle(launch);
+  assert.match(launchAvatar,/^url\("data:image\/webp;base64,/);
+  await launch.click();
+  const header=page.getByRole("dialog",{name:"Chat privado con Andy"}).locator(".andy-identity");
+  assert.equal(await avatarStyle(header),launchAvatar);
+  const avatarSize=await header.evaluate(async el=>{
+   const src=getComputedStyle(el,"::before").backgroundImage.slice(5,-2),avatar=new Image();
+   avatar.src=src;await avatar.decode();return [avatar.naturalWidth,avatar.naturalHeight];
+  });
+  assert.deepEqual(avatarSize,[96,96]);
   const dialog=page.getByRole("dialog",{name:"Chat privado con Andy"}),input=dialog.getByRole("textbox",{name:"Pregunta privada"}),options=dialog.locator("summary").filter({hasText:"Opciones"});
   const last=dialog.locator(".andy-private-bubble:not(.mine)").last();
   assert.equal(await dialog.getByText("Leer respuestas en voz alta").isVisible(),false);
