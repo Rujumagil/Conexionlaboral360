@@ -571,3 +571,25 @@ body{background:#edf2f8}
 #cl360-team-pilot[data-pilot-view=home] .pilot-agenda-entry small{grid-column:2}
 @media(max-width:1050px){#cl360-team-pilot[data-pilot-view=home] .pilot-home-columns{grid-template-columns:minmax(0,1fr)}#cl360-team-pilot[data-pilot-view=home] .pilot-home-aside{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){#cl360-team-pilot[data-pilot-view=home] .ats-home-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:9px}#cl360-team-pilot[data-pilot-view=home] .ats-home-item .ats-open{grid-column:1/-1}#cl360-team-pilot[data-pilot-view=home] .pilot-home-primary>.btn{width:100%}}
+
+/* Compact candidate directory. Modal dossier preserves search, page and scroll. */
+#cl360-team-pilot .ats-directory .ats-viewbar{display:grid;gap:8px;padding:10px;margin-top:12px}
+#cl360-team-pilot .ats-directory-toolbar{display:grid;grid-template-columns:minmax(170px,2fr) minmax(145px,1fr) minmax(108px,.7fr) auto;gap:8px;align-items:end}
+#cl360-team-pilot .ats-directory .ats-directory-toolbar .field{width:100%;min-width:0}
+#cl360-team-pilot .ats-directory-advanced summary{cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff;min-height:43px;white-space:nowrap}
+#cl360-team-pilot .ats-directory-advanced[open]{display:contents}
+#cl360-team-pilot .ats-directory-advanced .ats-filters{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));margin:3px 0}
+#cl360-team-pilot .ats-directory-quick{display:flex;flex-wrap:wrap;gap:6px}
+#cl360-team-pilot .ats-directory-quick button{font-size:12px;padding:7px 10px}
+#cl360-team-pilot .ats-directory-quick button[aria-pressed=true]{background:#e8eff7;border-color:#7e9ab9;color:#183f67}
+#cl360-team-pilot .ats-directory .ats-table td{padding:8px 10px;vertical-align:middle}
+#cl360-team-pilot .ats-directory .ats-table tbody tr:nth-child(even){background:#fafbfd}
+#cl360-team-pilot .ats-name-open{background:none;border:0;padding:4px 0;text-align:left;color:#124b7c;font-weight:750;width:fit-content;max-width:100%;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
+#cl360-team-pilot .ats-name-open:focus-visible{outline:2px solid #24568e;outline-offset:2px}
+#cl360-team-pilot .ats-directory-pages{margin-bottom:50px;padding-right:0}
+#cl360-team-pilot[data-pilot-view=directory] #andy-private-launch{bottom:88px}
+#cl360-team-pilot .ats-dossier-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(100%,650px);max-width:none;height:100dvh;max-height:none;overflow:auto;border:0;border-left:1px solid var(--line);padding:0;background:#fff;color:var(--ink);box-shadow:-12px 0 40px #132c4433}
+#cl360-team-pilot .ats-dossier-drawer::backdrop{background:#10243b65}
+#cl360-team-pilot .ats-dossier-drawer .ats-dossier{margin:0;border:0;border-radius:0;box-shadow:none;min-height:100%}
+@media(min-width:701px){#cl360-team-pilot .ats-directory-pages{padding-right:190px}}
+@media(max-width:700px){#cl360-team-pilot .ats-directory-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}#cl360-team-pilot .ats-directory-toolbar>label:first-child{grid-column:1/-1}#cl360-team-pilot .ats-directory-advanced .ats-filters{grid-template-columns:repeat(2,minmax(0,1fr))}#cl360-team-pilot .ats-directory .ats-table td{padding:0}#cl360-team-pilot .ats-directory .ats-table td:last-child{grid-column:auto}#cl360-team-pilot .ats-directory .ats-table td:last-child:before{content:attr(data-label);display:block;font-size:11px;color:#64748b;margin-bottom:5px}#cl360-team-pilot .ats-name-open{min-height:34px}#cl360-team-pilot[data-pilot-view=directory] #andy-private-launch{right:8px;bottom:128px}}

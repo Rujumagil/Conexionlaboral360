@@ -60,6 +60,23 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.getByRole('button',{name:'Volver a candidatos'}).click();
   await page.waitForFunction(()=>!document.querySelector('select[aria-label="Vista de candidatos"]')?.disabled&&document.querySelector('.ats-table tbody tr'));
   assert.equal(await page.locator('.ats-table tbody tr').count(),6);
+  const directorio=page.locator('.ats-directory');
+  assert.equal(await directorio.locator('.ats-phone').count(),0);
+  await directorio.getByRole('button',{name:'Resultado pendiente',exact:true}).click();assert.equal(await directorio.locator('tbody tr').count(),1);
+  await directorio.getByRole('button',{name:'Todos',exact:true}).click();assert.equal(await directorio.locator('tbody tr').count(),6);
+  await directorio.getByLabel('Orden de candidatos').selectOption('attention');assert.equal(await directorio.locator('tbody tr').first().locator('[data-state=overdue]').count(),1);
+  await directorio.getByLabel('Orden de candidatos').selectOption('alpha');
+  await directorio.getByRole('searchbox').fill('Persona de ejemplo B');
+  await directorio.getByRole('button',{name:'Persona de ejemplo B',exact:true}).click();
+  await page.getByRole('dialog').getByRole('heading',{name:'Persona de ejemplo B'}).waitFor();
+  assert.equal(await page.getByRole('dialog').locator('.ats-phone').count(),1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(),0);
+  assert.equal(await directorio.getByRole('searchbox').inputValue(),'Persona de ejemplo B');
+  assert.equal(await directorio.locator('tbody tr').count(),1);
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Persona de ejemplo B');
+  await directorio.getByRole('searchbox').fill('');
+
   if(size.width<700){const fit=await page.evaluate(()=>[...document.querySelectorAll('.ats-directory-list,.ats-table tbody tr,.ats-open')].map(e=>({width:e.clientWidth,scroll:e.scrollWidth,right:e.getBoundingClientRect().right,container:document.querySelector('.ats-directory-list').getBoundingClientRect().right})));assert.ok(fit.every(x=>x.scroll<=x.width+1&&x.right<=x.container+1),JSON.stringify(fit));}
   await page.screenshot({path:path.join(output,'directory-'+size.width+'.png'),fullPage:true});
   await page.getByLabel('Vista de candidatos').selectOption('groups');
