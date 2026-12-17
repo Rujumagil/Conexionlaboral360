@@ -54,7 +54,7 @@ const dates=await page.evaluate(()=>{const f=d=>new Date(d.getTime()-d.getTimezo
 await page.locator('#interview-start').fill(dates[0]);await page.locator('#interview-end').fill(dates[1]);await page.getByRole('button',{name:'Programar entrevista'}).click();await page.locator('.interview-card').waitFor();
 await page.getByRole('button',{name:'Confirmar cita'}).click();await page.getByText('Confirmada (registro manual)',{exact:true}).waitFor();
 const beforeAndy=(await rpc(actor(2),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).data;
-const prep=async()=>{await page.getByRole('button',{name:'Reprogramar con Andy',exact:true}).click();await page.locator('#interview-start').fill(dates[2]);await page.locator('#interview-end').fill(dates[3]);await page.getByRole('button',{name:'Revisar cambio con Andy',exact:true}).click();await page.locator('#andy-interview-review').waitFor({state:'visible'});};
+const prep=async()=>{await page.getByRole('button',{name:'Pedir cambio a Andy',exact:true}).click();await page.locator('#interview-start').fill(dates[2]);await page.locator('#interview-end').fill(dates[3]);await page.getByRole('button',{name:'Revisar cambio con Andy',exact:true}).click();await page.locator('#andy-interview-review').waitFor({state:'visible'});};
 await prep();assert.match(await page.locator('#andy-interview-summary').innerText(),/Persona A QA integrada.*Antes:.*Nueva:/);
 assert.deepEqual((await rpc(actor(2),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).data,beforeAndy);
 await page.getByRole('button',{name:'Descartar borrador',exact:true}).click();await page.locator('#andy-interview-review').waitFor({state:'hidden'});
