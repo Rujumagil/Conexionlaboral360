@@ -12,7 +12,7 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.route('**/*',route=>route.request().url().endsWith('logo-oficial.svg')?route.fulfill({contentType:'image/svg+xml',body:fs.readFileSync(path.join(__dirname,'../assets/logo-oficial.svg'),'utf8')}):route.abort());
   await page.setContent('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://fixture.invalid/crm/"><title>QA CL360</title></head><body><div id="auth-screen" class="hide"></div><button id="signout" class="hide" style="display:none">Salir</button><span id="signed" style="display:none"></span><div id="dashboard" class="hide"></div></body></html>');
   await page.addStyleTag({content:css});await page.addScriptTag({content:source});
-  await page.waitForFunction(()=>document.querySelectorAll('#pilot-work-center .ats-home-card').length===5);
+  await page.locator('.pilot-top-priority').waitFor();
   await page.waitForFunction(()=>document.querySelector('#pilot-month-kpis .month-card:last-child strong')?.textContent==='50%');
   assert.equal(await page.locator('#pilot-month-kpis .month-card').count(),5);
   assert.equal(await page.locator('.pilot-trend-group').count(),5);
@@ -22,30 +22,36 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.getByLabel('Periodo de indicadores').selectOption('month');
   assert.equal(await page.locator('#pilot-month-kpis .month-card:last-child strong').textContent(),'50%');
   assert.match(await page.locator('.pilot-kpi-delta').first().textContent(),/vs. anterior/);
-  assert.match(await page.locator('.pilot-andy-priority').textContent(),/resultado[s]? de entrevista requiere[n]? confirmación/);
+  assert.match(await page.locator('.pilot-top-priority').textContent(),/resultado[s]? por confirmar/);
+  assert.equal(await page.locator('#pilot-work-center .ats-home-card').count(),0);
+  assert.ok(await page.locator('#pilot-work-center .ats-home-item').count()<=3);
+  assert.equal(await page.locator('#pilot-work-center .ats-phone').count(),0);
+  assert.equal(await page.getByRole('button',{name:'Actualizar',exact:true}).count(),1);
+  assert(await page.evaluate(()=>document.querySelector('#pilot-work-center').getBoundingClientRect().top<document.querySelector('#pilot-performance-charts').getBoundingClientRect().top));
+  await page.screenshot({path:path.join(output,'executive-'+size.width+'.png')});
 
   assert.equal(await page.locator('.pilot-agenda-entry').count(),1);
   await page.locator('.pilot-agenda-entry').click();
   await page.getByRole('heading',{name:'Persona de ejemplo C'}).waitFor();
   const nav=size.width<900?page.locator('.pilot-mobile-nav'):page.locator('#cl360-team-pilot .app-sidebar');
   await nav.getByRole('button',{name:'Inicio'}).click();
-  await page.getByRole('button',{name:'Ver agenda'}).click();assert.equal(await page.evaluate(()=>window.weeklyTab),'agenda');
+  await page.getByRole('button',{name:'Abrir calendario'}).click();assert.equal(await page.evaluate(()=>window.weeklyTab),'agenda');
   assert.equal(await page.locator('#pilot-month-kpis').isVisible(),false);
   await nav.getByRole('button',{name:'Inicio'}).click();
   if(size.width<900){await page.locator('.pilot-mobile-more summary').click();await page.locator('.pilot-more-panel').getByRole('button',{name:'Reportes'}).click();}
   else await nav.getByRole('button',{name:'Reportes'}).click();
   assert.equal(await page.evaluate(()=>window.weeklyTab),'performance');assert.equal(await page.locator('#pilot-month-kpis').isVisible(),true);
   await nav.getByRole('button',{name:'Inicio'}).click();
-  await page.waitForFunction(()=>document.querySelectorAll('#pilot-work-center .ats-home-card').length===5);
-  await page.locator('.pilot-andy-summary button').click();assert.equal(await page.evaluate(()=>window.andyOpened),true);
+  await page.locator('.pilot-top-priority').waitFor();
+  await page.locator('.pilot-top-priority').click();await page.waitForFunction(()=>document.querySelectorAll('#pilot-work-center .ats-home-card').length===5);assert.equal(await page.locator('[data-queue=overdue]').getAttribute('aria-pressed'),'true');
   if(size.width<900){assert.equal(await page.locator('.pilot-mobile-nav').isVisible(),true);assert.equal(await page.locator('.pilot-legacy-tabs').isVisible(),false);}
 
-  await page.getByLabel('Responsable de indicadores').selectOption('team');
+  await page.getByLabel('Responsable del centro de trabajo').selectOption('team');
   await page.locator('#pilot-work-center [data-queue="unreviewed"]').click();
   assert.equal(await page.locator('#pilot-work-center .ats-home-item').count(),1);
-  await page.getByLabel('Responsable de indicadores').selectOption('mine');
+  await page.getByLabel('Responsable del centro de trabajo').selectOption('mine');
   assert.equal(await page.locator('#pilot-work-center .ats-home-item').count(),0);
-  await page.getByLabel('Responsable de indicadores').selectOption('team');
+  await page.getByLabel('Responsable del centro de trabajo').selectOption('team');
   assert.equal(await page.locator('#pilot-work-center .ats-home-item').count(),1);
   if(size.width<700){const fit=await page.evaluate(()=>[...document.querySelectorAll('#pilot-work-center .ats-home-card,#pilot-work-center .ats-home-item')].map(e=>({scroll:e.scrollWidth,client:e.clientWidth,right:e.getBoundingClientRect().right})));assert.ok(fit.every(x=>x.scroll<=x.client+1&&x.right<=390),JSON.stringify(fit));}
   await page.screenshot({path:path.join(output,'home-'+size.width+'.png'),fullPage:true});
@@ -73,7 +79,7 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.waitForFunction(()=>document.querySelector('.ats-viewbar').textContent.includes('Agrupación no disponible'));
   assert.equal(await page.locator('.ats-table tbody tr').count(),6);assert.equal(errors.length,0,errors.join('; '));
   await nav.getByRole('button',{name:'Inicio'}).click();
-  await page.waitForFunction(()=>document.querySelectorAll('#pilot-month-kpis .pilot-trend-group').length>0);
+  await page.waitForFunction(()=>document.querySelectorAll('#pilot-performance-charts .pilot-trend-group').length>0);
   await page.evaluate(()=>window.fixture.failRecords=true);
   await page.locator('#pilot-month-kpis').getByRole('button',{name:'Actualizar'}).click();
   await page.getByText('No se pudieron verificar los indicadores.',{exact:false}).waitFor();

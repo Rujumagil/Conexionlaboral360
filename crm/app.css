@@ -554,3 +554,20 @@ body{background:#edf2f8}
 @media(max-width:600px){#cl360-team-pilot #pilot-month-kpis .month-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}#cl360-team-pilot #pilot-month-kpis .month-options .field{width:100%;min-width:0}#cl360-team-pilot #pilot-month-kpis .month-options button{grid-column:auto}#cl360-team-pilot .pilot-trend-plot{gap:2px}#cl360-team-pilot .pilot-bar-number{font-size:9px}#cl360-team-pilot .pilot-trend-group-bars{gap:1px}}
 #cl360-team-pilot .pilot-top-priority{flex:1 0 100%;background:#f0edf8;border:1px solid #e1d9ef;border-left:3px solid #7141a4;padding:8px 12px;border-radius:8px;color:#473067;font-size:12px;font-weight:650;margin:0!important;overflow-wrap:anywhere}
 #cl360-team-pilot .pilot-top-priority:empty{display:none}
+
+/* Executive home: one refresh, action summary before analytics. */
+#cl360-team-pilot #pilot-welcome{padding:0 0 10px}
+#cl360-team-pilot #pilot-welcome:has(button[hidden]){display:none}
+#cl360-team-pilot .pilot-top-priority{text-align:left;min-height:40px}
+#cl360-team-pilot .pilot-top-priority:hover{background:#e9e0f4}
+#cl360-team-pilot #pilot-performance-charts{margin:14px 0 20px}
+#cl360-team-pilot .pilot-chart-panel{background:#fff}
+#cl360-team-pilot[data-pilot-view=home] .pilot-home-columns{grid-template-columns:minmax(0,1.45fr) minmax(225px,1fr);gap:16px}
+#cl360-team-pilot[data-pilot-view=home] .pilot-home-primary h3{margin:0 0 8px}
+#cl360-team-pilot[data-pilot-view=home] .ats-home-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+#cl360-team-pilot[data-pilot-view=home] .pilot-home-primary>.btn{margin-top:8px}
+#cl360-team-pilot[data-pilot-view=home] #pilot-work-center{margin:12px 0 0}
+#cl360-team-pilot[data-pilot-view=home] .pilot-agenda-entry{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px;padding:8px 0}
+#cl360-team-pilot[data-pilot-view=home] .pilot-agenda-entry small{grid-column:2}
+@media(max-width:1050px){#cl360-team-pilot[data-pilot-view=home] .pilot-home-columns{grid-template-columns:minmax(0,1fr)}#cl360-team-pilot[data-pilot-view=home] .pilot-home-aside{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){#cl360-team-pilot[data-pilot-view=home] .ats-home-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:9px}#cl360-team-pilot[data-pilot-view=home] .ats-home-item .ats-open{grid-column:1/-1}#cl360-team-pilot[data-pilot-view=home] .pilot-home-primary>.btn{width:100%}}
