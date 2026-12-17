@@ -2,8 +2,9 @@
 const URL="https://qwxydjotwhniahaovrff.supabase.co";
 const KEY="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
 const WS="c7ab2a78-08e0-4a29-8a3b-fadaf244002f";
-const db=window.supabase?.createClient(URL,KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
+const db=window.supabase?.createClient(URL,KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,flowType:"pkce"}});
 const $=(id)=>document.getElementById(id);
+const googleAuth=window.cl360GoogleAuth?.mount({client:db,serviceUrl:URL,publicKey:KEY,form:$("login-form"),message:t=>{$("login-error").textContent=t;}});
 // Own recovery route; applies to all CRM entry pages without changing shared Auth Site URL.
 (()=>{const form=$("login-form");if(!form)return;const link=document.createElement("a");link.href="https://conexionlaboral360.app/recuperar-contrasena/";link.textContent="¿Olvidaste tu contraseña?";link.style.cssText="display:block;margin:14px 0;color:#145bc2;font-weight:600";form.append(link);})();
 let deferredInstallPrompt=null;
@@ -3362,5 +3363,6 @@ async function changeConversationStatus(id,action){
 setupCrmInstall();
 alertTimer=window.setInterval(async()=>{if(!canLoad||document.hidden)return;await pollDueTasks();await loadConversations();await pollExecutiveNotifications();},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&canLoad){void pollDueTasks();void loadConversations();}});
-checkAuth().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
+void googleAuth?.check();
+(async()=>{await googleAuth?.finish();await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
 })();
