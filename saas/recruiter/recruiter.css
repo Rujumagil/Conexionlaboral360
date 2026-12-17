@@ -19,3 +19,5 @@
 .supervisor-compare .supervisor-total { background:#eef4fb; font-weight:700; }
 .supervisor-compare .supervisor-total:last-child { background:#ddeaf8; }
 .supervisor-compare th { text-transform:none; }
+
+.coord-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;padding:0;list-style:none;margin:0 0 18px}.coord-card{border:1px solid #d7e2ee;border-radius:12px;padding:13px 15px;min-width:0;overflow-wrap:anywhere;background:#fff}.coord-card h4,.coord-card p{margin:0 0 7px}.coord-card dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;margin:10px 0 0}.coord-card dt,.coord-card dd{margin:0}.coord-card dd{font-weight:650;font-variant-numeric:tabular-nums}

@@ -35,12 +35,41 @@ function workbook(d){return zip({
 });}
 function mount(getScope,rpc){
  const $=id=>document.getElementById(id),nav=$('supervisor-nav'),personal=$('content'),panel=$('supervisor-panel'),button=$('supervisor-export'),body=$('supervisor-rows'),date=$('supervisor-date'),status=$('supervisor-status');
+ const cards=$('supervisor-kpi-cards'),connections=$('supervisor-connections'),connectionStatus=$('supervisor-connections-status');
+ const channelNames={instagram:'Instagram',messenger:'Messenger',whatsapp:'WhatsApp'};
  let active=false,seq=0;
- const clear=()=>{seq++;body.replaceChildren();$('supervisor-range').textContent='';status.textContent='';button.disabled=true;$('supervisor-refresh').disabled=false;};
+ const resetConnections=()=>{connections.replaceChildren();connectionStatus.textContent='';};
+ function current(s,ticket){const now=getScope();return active&&ticket===seq&&now.user===s.user&&now.workspace===s.workspace&&now.role===s.role;}
+ function node(tag,label){const n=document.createElement(tag);n.textContent=label;return n;}
+ async function loadConnections(s,ticket){
+  connectionStatus.textContent='Consultando el catálogo de canales…';
+  try{
+   const {data,error}=await rpc('cl360_saas_supervisor_connections',{p_workspace:s.workspace});
+   if(!current(s,ticket))return;
+   if(error||!exact(data,['source','workspace_id','channels'])||data.source!=='cl360_channel_catalog_v1'||data.workspace_id!==s.workspace||
+      !Array.isArray(data.channels)||data.channels.length!==3||new Set(data.channels.map(r=>r?.channel)).size!==3||
+      !data.channels.every(r=>exact(r,['channel','registered','connected'])&&Object.hasOwn(channelNames,r.channel)&&safeMetric(r.registered)&&safeMetric(r.connected)&&r.connected<=r.registered))throw Error();
+   for(const r of data.channels){
+    const card=node('li',''), label=r.registered===0?'Sin registro en este catálogo':r.connected===0?'Registrado; conexión por revisar':r.connected===r.registered?'Registrado como conectado':r.connected+' de '+r.registered+' registrados como conectados';
+    card.className='coord-card';card.append(node('strong',channelNames[r.channel]), node('p',label));connections.append(card);
+   }
+   connectionStatus.textContent='';
+  }catch{if(current(s,ticket)){resetConnections();connectionStatus.textContent='Estado de los canales no disponible. No significa que estén desconectados.';}}
+ }
+ function renderKpis(data){
+  if(data.team.length===0){cards.append(node('p','No hay reclutadores activos en este espacio.'));return;}
+  for(const r of data.team){
+   const card=node('article','');card.className='coord-card';card.append(node('h4',r.label),node('p','Acceso al espacio: activo'));
+   const list=document.createElement('dl');for(const [k,label] of [['captured','Captados'],['contacted','Contactados'],['scheduled','Entrevistas programadas'],['attended','Entrevistas realizadas'],['hired_stage','En etapa Contratado']]){list.append(node('dt',label),node('dd',String(r[k])));}
+   card.append(list);cards.append(card);
+  }
+ }
+ const clear=()=>{seq++;body.replaceChildren();cards.replaceChildren();resetConnections();$('supervisor-range').textContent='';status.textContent='';button.disabled=true;$('supervisor-refresh').disabled=false;};
  const select=(team)=>{active=team;panel.hidden=!team;personal.hidden=team;$('supervisor-personal').setAttribute('aria-pressed',String(!team));$('supervisor-team').setAttribute('aria-pressed',String(team));if(team){$('supervisor-title').focus();void refresh();}else clear();};
  const reset=()=>{clear();active=false;nav.hidden=true;panel.hidden=true;$('supervisor-personal').setAttribute('aria-pressed','true');$('supervisor-team').setAttribute('aria-pressed','false');};
  const enable=()=>{nav.hidden=false;const d=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const p=k=>d.find(x=>x.type===k)?.value;date.value=p('year')+'-'+p('month')+'-'+p('day');};
  function render(data){
+  renderKpis(data);
   for(const [idx,row] of reportRows(data).entries()){
    const tr=document.createElement('tr');tr.classList.toggle('supervisor-total',idx>=data.team.length);
    values(row).forEach((v,i)=>{const c=document.createElement(i===0?'th':'td');if(i===0)c.scope='row';c.textContent=String(v);tr.append(c);});body.append(tr);
@@ -51,7 +80,7 @@ function mount(getScope,rpc){
   status.textContent=data.team.length+' reclutadores activos. Los campos por confirmar no se cuentan como cero.';
  }
  async function refresh(download=false){
-  const s=getScope(),ticket=++seq,anchor=date.value;body.replaceChildren();button.disabled=true;$('supervisor-refresh').disabled=true;$('supervisor-range').textContent='';
+  const s=getScope(),ticket=++seq,anchor=date.value;body.replaceChildren();cards.replaceChildren();resetConnections();button.disabled=true;$('supervisor-refresh').disabled=true;$('supervisor-range').textContent='';
   status.textContent='Consultando métricas autorizadas…';
   try{
    if(!s.workspace||s.role!=='supervisor'||!/^\d{4}-\d\d-\d\d$/.test(anchor))throw Error();
@@ -59,7 +88,7 @@ function mount(getScope,rpc){
    const now=getScope();if(!active||ticket!==seq||now.user!==s.user||now.workspace!==s.workspace||now.role!==s.role||date.value!==anchor)return;
    const a=new Date(anchor+'T12:00:00Z');a.setUTCDate(a.getUTCDate()-((a.getUTCDay()+6)%7));const start=a.toISOString().slice(0,10);a.setUTCDate(a.getUTCDate()+6);
    if(error||!exact(data,['source','workspace_id','start_date','end_date_exclusive','team','self'])||data.workspace_id!==s.workspace||data.source!=='saas_supervisor_aggregate_v1'||data.start_date!==start||data.end_date_exclusive!==a.toISOString().slice(0,10)||!rowOk(data.self)||!Array.isArray(data.team)||!data.team.every(rowOk))throw Error();
-   render(data);button.disabled=false;
+   render(data);button.disabled=false;void loadConnections(s,ticket);
    if(download){
     const href=URL.createObjectURL(new Blob([workbook(data)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     const a=document.createElement('a');a.href=href;a.download='CL360_corte_'+data.start_date+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);

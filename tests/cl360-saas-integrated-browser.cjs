@@ -3,8 +3,9 @@ const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..'),A='00000000-0000-0000-0000-00000000000a',B='00000000-0000-0000-0000-00000000000b';
 const actor=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
-const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report'];
+const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report','supervisor-connections'];
 const map={
+ cl360_saas_supervisor_connections:['p_workspace'],
  cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],
  cl360_saas_create_linked_application:['p_workspace','p_request','p_name','p_phone','p_vacancy_id'],
  cl360_saas_advance_application:['p_workspace','p_application','p_version','p_stage'],
@@ -26,6 +27,7 @@ try{
 const base=flatten(path.join(root,'tests/cl360-saas-vacancies.sql')).split('set role authenticated;')[0];
 // Install 1A–2B using real SQL and two synthetic companies; test an unrelated legacy sentinel.
 await db.exec(base);
+await db.exec("create table public.channel_connections(workspace_id uuid, channel text, status text, private_marker text); insert into public.channel_connections values ('"+A+"','messenger','connected','not-a-public-field'),('"+A+"','instagram','error','not-a-public-field'),('"+B+"','whatsapp','connected','other-company-marker');");
 await db.exec("create table public.cl360_weekly_work_records(id text primary key, legacy_note text); insert into public.cl360_weekly_work_records values('legacy-sentinel','unchanged fixture');");
 for(const step of steps)await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-'+step+'.sql'),'utf8'));
 let chain=Promise.resolve();
@@ -108,6 +110,16 @@ assert.doesNotMatch(await sup.locator('#applications').innerText(),/Persona [AB]
 assert.equal(await b.locator('#supervisor-nav').isVisible(),false);
 await sup.getByRole('button',{name:'Mi equipo',exact:true}).click();
 await sup.getByText('3 reclutadores activos.',{exact:false}).waitFor();
+await sup.locator('#supervisor-connections').getByText('Registrado como conectado',{exact:true}).waitFor();
+assert.equal(await sup.locator('#supervisor-kpi-cards article').count(),3);
+assert.match(await sup.locator('#supervisor-kpi-cards').innerText(),/Acceso al espacio: activo/);
+assert.match(await sup.locator('#supervisor-connections').innerText(),/WhatsApp\s+Sin registro en este catálogo/);
+assert.match(await sup.locator('#supervisor-connections').innerText(),/Instagram\s+Registrado; conexión por revisar/);
+const channels=await rpc(actor(7),'cl360_saas_supervisor_connections',{p_workspace:A});
+assert.equal(channels.error,null);
+assert.deepEqual(channels.data.channels,[{channel:'instagram',registered:1,connected:0},{channel:'messenger',registered:1,connected:1},{channel:'whatsapp',registered:0,connected:0}]);
+assert.equal((await rpc(actor(7),'cl360_saas_supervisor_connections',{p_workspace:B})).error.code,'42501');
+assert.equal((await rpc(actor(2),'cl360_saas_supervisor_connections',{p_workspace:A})).error.code,'42501');
 assert.equal(await sup.locator('#content').isVisible(),false);
 assert.equal(await sup.locator('#supervisor-rows tr').count(),6);
 assert.doesNotMatch(await sup.locator('#supervisor-panel').innerText(),/Solo del Supervisor|Persona [AB]|5550100117|@example/);
@@ -129,6 +141,9 @@ await sup.getByRole('button',{name:'Mi equipo',exact:true}).click();await sup.lo
 await db.query('update public.cl360_saas_supervisor_activation set enabled=false where workspace_id=$1 and user_id=$2',[A,actor(7)]);
 await sup.getByRole('button',{name:'Descargar Excel'}).click();await sup.getByText('No se pudo verificar tu acceso o consultar la semana.',{exact:false}).waitFor();
 assert.equal(await sup.locator('#supervisor-rows tr').count(),0);assert.equal(await sup.locator('#supervisor-export').isDisabled(),true);
+assert.equal(await sup.locator('#supervisor-connections li').count(),0);
+assert.equal(await sup.locator('#supervisor-kpi-cards article').count(),0);
+assert.equal((await rpc(actor(7),'cl360_saas_supervisor_connections',{p_workspace:A})).error.code,'42501');
 assert.equal((await rpc(actor(7),'cl360_saas_recruiter_snapshot',{p_workspace:A})).error.code,'42501');
 assert.equal((await db.query("select has_function_privilege('anon','public.cl360_saas_supervisor_report(uuid,date)','EXECUTE') x")).rows[0].x,false);
 console.log('PASS: Supervisor opted in, three staff, aggregate only, own workspace, cross-tenant denial, revocation before export and Excel');
