@@ -84,11 +84,14 @@ begin
   then raise exception 'invalid_interview_schedule' using errcode='22023'; end if;
   if p_action='reschedule' and (p_starts_at,p_ends_at,p_mode,v_location) is not distinct from (v_old.starts_at,v_old.ends_at,v_old.mode,v_old.location)
   then raise exception 'interview_unchanged' using errcode='22023'; end if;
-  -- Same known person cannot have overlapping open appointments, even
-  -- across applications. Do not disclose the competing interview or recruiter.
+  -- Same known person or currently assigned recruiter cannot have overlapping
+  -- open appointments. Serialize the recruiter even across distinct people.
+  -- Never disclose the other interview or candidate.
+  perform pg_advisory_xact_lock(hashtextextended('cl360-recruiter-calendar:'||p_workspace::text||v_actor::text,0));
+  if p_starts_at<=clock_timestamp() then raise exception 'invalid_interview_schedule' using errcode='22023'; end if;
   if exists(select 1 from public.cl360_saas_interviews i join public.cl360_saas_applications a
     on (a.workspace_id,a.id)=(i.workspace_id,i.application_id)
-    where i.workspace_id=p_workspace and a.person_id=v_app.person_id and i.status in ('scheduled','confirmed')
+    where i.workspace_id=p_workspace and (a.person_id=v_app.person_id or a.assigned_user_id=v_actor) and i.status in ('scheduled','confirmed')
     and i.id is distinct from p_interview and i.starts_at<p_ends_at and i.ends_at>p_starts_at)
   then raise exception 'interview_time_conflict' using errcode='22023'; end if;
   if p_action='schedule' then
