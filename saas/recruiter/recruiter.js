@@ -5,7 +5,7 @@ const client=window.supabase?.createClient('https://qwxydjotwhniahaovrff.supabas
 let user=null,workspace=null,seq=0,hseq=0,rows=[],vacancies=[],busy=false,pending=null;
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
 const hideHistory=()=>{hseq++;$('history').hidden=true;$('history-name').textContent='';$('events').replaceChildren();};
-function clear(){hideInterviews();rows=[];vacancies=[];$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
+function clear(){hideCalendar();hideInterviews();rows=[];vacancies=[];$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
 function resetForm(){pending=null;$('create-form').reset();}
 function resetAuth(){seq++;user=null;workspace=null;busy=false;clear();resetForm();$('workspace').replaceChildren();$('app').hidden=true;$('logout').hidden=true;$('login').hidden=false;}
 function td(tr,text){const x=document.createElement('td');x.textContent=String(text??'—');tr.append(x);return x;}
@@ -56,10 +56,55 @@ async function interviewCommand(action,r=null,dates=null){
  try{const {data,error}=await client.rpc('cl360_saas_interview_command',{...payload,p_request:interviewPending.id});ok=!error&&!!data?.id;}catch{}
  if(n!==interviewSeq||ws!==workspace||uid!==user||interviewApp?.id!==app.id)return;
  interviewBusy=false;if(ok){interviewPending=null;resetInterviewForm();}const refreshed=await readInterviews(app,n);
- if(n===interviewSeq&&refreshed){interviewControls(false);interviewMessage(ok?'Cambio registrado.':'El cambio no se confirmó. Revisa el historial antes de reintentar.',!ok);}
+ if(n===interviewSeq&&refreshed){interviewControls(false);interviewMessage(ok?'Cambio registrado.':'El cambio no se confirmó. Revisa el historial antes de reintentar.',!ok);if(calendarVisible)void loadCalendar();}
 }
 $('interview-form').addEventListener('submit',e=>{e.preventDefault();const start=validLocal($('interview-start').value),end=validLocal($('interview-end').value);if(!start||!end||Date.parse(end)<=Date.parse(start)){interviewMessage('Revisa las fechas de inicio y fin.',true);return;}void interviewCommand(interviewEdit?'reschedule':'schedule',interviewEdit,{start,end,mode:$('interview-mode').value,location:$('interview-location').value.trim()||null});});
 $('interview-close').addEventListener('click',hideInterviews);$('interview-reset').addEventListener('click',resetInterviewForm);
+// Date math uses local civil days, not fixed 24-hour UTC increments (DST safe).
+let calendarSeq=0,calendarVisible=false,calendarView='week',calendarAnchor=null,calendarPage=1;
+const civil=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const dateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>civil(new Date());
+function parseCivil(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;const [y,m,d]=value.split('-').map(Number);if(y<2000||y>2100)return null;const date=new Date(y,m-1,d);return dateKey(date)===value?date:null;}
+const monday=d=>addDays(d,-((d.getDay()+6)%7));
+function calendarRange(){const a=calendarAnchor||today();let start,n;if(calendarView==='day'){start=civil(a);n=1;}else if(calendarView==='week'){start=monday(a);n=7;}else{start=monday(new Date(a.getFullYear(),a.getMonth(),1));n=42;}return {start,until:addDays(start,n),days:Array.from({length:n},(_,i)=>addDays(start,i))};}
+function calendarMessage(message,error=false){$('calendar-status').textContent=message;$('calendar-status').classList.toggle('calendar-status-error',error);}
+function hideCalendar(){calendarSeq++;calendarVisible=false;calendarAnchor=null;calendarPage=1;$('calendar-body').hidden=true;$('calendar-open').textContent='Abrir agenda';$('calendar-open').setAttribute('aria-expanded','false');$('calendar-grid').replaceChildren();$('calendar-pagination').hidden=true;$('calendar-page-info').textContent='';$('calendar-range').textContent='';calendarMessage('');}
+function shortDate(d){return d.toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});}
+function drawCalendarHeader(range){const a=calendarAnchor||today();$('calendar-date').value=dateKey(a);$('calendar-zone').textContent='Hora local: '+Intl.DateTimeFormat().resolvedOptions().timeZone;
+ $('calendar-range').textContent=calendarView==='month'?a.toLocaleDateString('es-MX',{month:'long',year:'numeric'})+' · incluye días vecinos':calendarView==='day'?a.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):shortDate(range.start)+' – '+shortDate(addDays(range.until,-1));
+ for(const b of document.querySelectorAll('[data-calendar-view]'))b.setAttribute('aria-pressed',String(b.dataset.calendarView===calendarView));
+}
+function validCalendarRow(r){return r&&typeof r.id==='string'&&typeof r.application_id==='string'&&typeof r.full_name==='string'&&typeof r.vacancy_label==='string'&&Object.hasOwn(labels,r.stage)&&Object.hasOwn(interviewLabels,r.status)&&Object.hasOwn(interviewModes,r.mode)&&Number.isInteger(r.version)&&r.version>0&&Number.isFinite(Date.parse(r.starts_at))&&Number.isFinite(Date.parse(r.ends_at))&&Date.parse(r.ends_at)>Date.parse(r.starts_at);}
+function renderCalendar(data,range,page){const root=$('calendar-grid');root.replaceChildren();root.dataset.view=calendarView;const a=calendarAnchor||today(),t=dateKey(today());
+ for(const day of range.days){const nextDay=addDays(day,1),key=dateKey(day);const section=document.createElement('section');section.className='calendar-day';section.dataset.date=key;section.dataset.today=String(key===t);section.dataset.outside=String(calendarView==='month'&&day.getMonth()!==a.getMonth());
+ const h=document.createElement('h4'),b=document.createElement('button');b.type='button';b.textContent=day.toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'});b.addEventListener('click',()=>{calendarAnchor=day;calendarView='day';calendarPage=1;void loadCalendar();});h.append(b);section.append(h);
+ const entries=data.interviews.filter(r=>Date.parse(r.starts_at)<nextDay.getTime()&&Date.parse(r.ends_at)>day.getTime());section.dataset.empty=String(!entries.length);
+ for(const r of entries){const event=document.createElement('button');event.type='button';event.className='calendar-entry';event.dataset.status=r.status;const who=document.createElement('strong'),vac=document.createElement('span'),when=document.createElement('span'),state=document.createElement('span');who.textContent=r.full_name;vac.textContent=r.vacancy_label;
+ const f=v=>new Date(v).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});when.textContent=(Date.parse(r.starts_at)<day.getTime()?'← ':f(r.starts_at)+' – ')+(Date.parse(r.ends_at)>nextDay.getTime()?'continúa →':f(r.ends_at));
+ state.textContent=interviewLabels[r.status]+' · '+interviewModes[r.mode];event.append(who,when,vac,state);event.setAttribute('aria-label','Ver entrevista: '+r.full_name+', '+interviewDate(r.starts_at));event.addEventListener('click',()=>{void openInterviews({id:r.application_id,full_name:r.full_name,stage:r.stage});$('interview-panel').scrollIntoView({block:'start'});});section.append(event);}
+ if(!entries.length){const empty=document.createElement('p');empty.className='calendar-empty';empty.textContent=data.total>data.interviews.length?'Sin citas en esta página.':'Sin citas registradas.';section.append(empty);}root.append(section);}
+ const pages=Math.max(1,Math.ceil(data.total/data.page_size));$('calendar-pagination').hidden=pages<2&&page===1;$('calendar-page-info').textContent='Página '+page+' de '+pages+' · '+data.total+' citas en el intervalo';$('calendar-page-prev').disabled=page<=1;$('calendar-page-next').disabled=page>=pages;
+ calendarMessage(data.total===0?'Sin entrevistas en el periodo seleccionado.':'Mostrando '+data.interviews.length+' de '+data.total+' entrevistas del periodo. Selecciona una cita para abrir su historial.');
+}
+async function loadCalendar(){
+ if(!calendarVisible||!workspace||!user)return;const n=++calendarSeq,ws=workspace,uid=user,range=calendarRange(),page=calendarPage;
+ drawCalendarHeader(range);$('calendar-grid').replaceChildren();$('calendar-pagination').hidden=true;calendarMessage('Consultando agenda autorizada…');
+ try{const from=range.start.toISOString(),until=range.until.toISOString();const {data,error}=await client.rpc('cl360_saas_interview_calendar',{p_workspace:ws,p_from:from,p_until:until,p_page:page});
+ if(n!==calendarSeq||!calendarVisible||ws!==workspace||uid!==user)return;
+ if(error||!data||data.workspace_id!==ws||Date.parse(data.from)!==Date.parse(from)||Date.parse(data.until)!==Date.parse(until)||data.page!==page||data.page_size!==200||!Number.isSafeInteger(data.total)||data.total<0||!Array.isArray(data.interviews)||data.interviews.length>200||data.interviews.length>data.total||!data.interviews.every(r=>validCalendarRow(r)&&Date.parse(r.starts_at)<Date.parse(until)&&Date.parse(r.ends_at)>Date.parse(from))||new Set(data.interviews.map(r=>r.id)).size!==data.interviews.length)throw Error();
+ if(page>1&&!data.interviews.length&&data.total){calendarPage=Math.ceil(data.total/200);void loadCalendar();return;}
+ renderCalendar(data,range,page);
+ }catch{if(n===calendarSeq){$('calendar-grid').replaceChildren();$('calendar-pagination').hidden=true;calendarMessage('No se pudo verificar la agenda. No se muestran datos anteriores.',true);}}
+}
+function toggleCalendar(){if(calendarVisible){hideCalendar();return;}calendarVisible=true;calendarAnchor=today();calendarPage=1;$('calendar-body').hidden=false;$('calendar-open').textContent='Cerrar agenda';$('calendar-open').setAttribute('aria-expanded','true');void loadCalendar();}
+function navigateCalendar(direction){const a=calendarAnchor||today();calendarAnchor=calendarView==='month'?new Date(a.getFullYear(),a.getMonth()+direction,1):addDays(a,direction*(calendarView==='day'?1:7));calendarPage=1;void loadCalendar();}
+$('calendar-open').addEventListener('click',toggleCalendar);
+for(const b of document.querySelectorAll('[data-calendar-view]'))b.addEventListener('click',()=>{calendarView=b.dataset.calendarView;calendarPage=1;void loadCalendar();});
+$('calendar-prev').addEventListener('click',()=>navigateCalendar(-1));$('calendar-next').addEventListener('click',()=>navigateCalendar(1));$('calendar-today').addEventListener('click',()=>{calendarAnchor=today();calendarPage=1;void loadCalendar();});
+$('calendar-date').addEventListener('change',()=>{const d=parseCivil($('calendar-date').value);if(!d){calendarMessage('Fecha no válida.',true);return;}calendarAnchor=d;calendarPage=1;void loadCalendar();});
+$('calendar-page-prev').addEventListener('click',()=>{if(calendarPage>1){calendarPage--;void loadCalendar();}});$('calendar-page-next').addEventListener('click',()=>{calendarPage++;void loadCalendar();});
 async function mutate(rpc,params,isCreate){if(busy||!workspace||!user)return;const ws=workspace,uid=user;busy=true;render();let ok=false;msg('Registrando cambio…');try{const {data,error}=await client.rpc(rpc,{p_workspace:ws,...params});ok=!error&&!!data?.id;}catch{}finally{busy=false;if(uid===user&&ws===workspace){if(ok&&isCreate)resetForm();await snapshot();if(!ok&&uid===user&&ws===workspace)msg('El cambio no se confirmó. Revisa el resultado antes de reintentar.',true);}else if(user&&workspace)render();}}
 $('create-form').addEventListener('submit',e=>{e.preventDefault();if(busy||!workspace||!user)return;const payload={p_name:$('person').value.trim(),p_phone:$('phone').value.trim(),p_vacancy_id:$('vacancy').value};if(!pending||pending.ws!==workspace||JSON.stringify(payload)!==pending.payload)pending={ws:workspace,payload:JSON.stringify(payload),id:crypto.randomUUID()};void mutate('cl360_saas_create_linked_application',{...payload,p_request:pending.id},true);});
 $('history-close').addEventListener('click',hideHistory);$('search').addEventListener('input',render);$('workspace').addEventListener('change',()=>{workspace=$('workspace').value;resetForm();void snapshot();});$('refresh').addEventListener('click',()=>{if(user)void spaces(user);});
