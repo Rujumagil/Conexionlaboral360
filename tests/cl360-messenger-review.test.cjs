@@ -71,20 +71,19 @@ test("Selector limitado a personal activo del workspace", () => {
  assert.ok(sql.indexOf("pg_advisory_xact_lock") < sql.indexOf("candidate_already_exists_use_manual_link"));
  });
 
-test("El expediente renderiza las tres etiquetas completas y sus respuestas", () => {
-  const source = js.match(/function extractIntakeEvidence\(messages\)\{[\s\S]*?\n\}/)?.[0];
-  const render = js.match(/function appendIntakeReview\(panel,messages\)\{[\s\S]*?\n\}/)?.[0];
-  const element = () => ({children:[],textContent:"",append(...items){this.children.push(...items);}});
+test("El expediente renderiza nombre, zona y experiencia verificados en la fuente de Messenger", () => {
+  const messagesApp = fs.readFileSync(path.join(__dirname,"../mensajes/app.js"),"utf8");
+  const extract = name => messagesApp.match(new RegExp("function "+name+"\\([^\\n]*\\)\\{[\\s\\S]*?\\n\\}"))?.[0];
+  const snippets = ["intakeReviewRows","appendIntakeReview"].map(extract);
+  assert.ok(snippets.every(Boolean));
+  const element = () => ({children:[],textContent:"",append(...items){this.children.push(...items);},setAttribute(){}});
   const document = {createElement:element};
-  const panel = element();
-  const declarations = js.match(/function extractMessengerDeclarations\(messages\)\{[\s\S]*?\n\}/)?.[0];
-  assert.ok(declarations);
-  vm.runInNewContext(source+"\n"+declarations+"\n"+render+"\nappendIntakeReview(panel,messages)",{document,panel,messages:[
-    {source:"staff",body:"¿Con quién tengo el gusto?"},{source:"candidate",body:"María Ejemplo"},
-    {source:"staff",body:"¿Por qué colonia o zona vives?"},{source:"candidate",body:"Zapopan"},
-    {source:"staff",body:"¿Tienes experiencia trabajando en seguridad privada?"},{source:"candidate",body:"Dos años"}
-  ]});
-  assert.deepEqual(panel.children[0].children.slice(2,5).map(row=>row.children.map(c=>c.textContent)),[
-    ["Nombre declarado","María Ejemplo"],["Zona declarada","Zapopan"],["Experiencia declarada","Dos años"]
-  ]);
+  const panel = element(), unavailable=element();
+  const live = {fields:{name:{value:"María Ejemplo"},zone:{value:"Zapopan"},experience:{value:"Dos años"}}};
+  vm.runInNewContext(snippets.join("\n")+"\nappendIntakeReview(panel,[],live);appendIntakeReview(unavailable,[],null);",{document,panel,unavailable,live});
+  const rows = detail => detail.children[0].children.filter(row=>row.children.length===2).map(row=>row.children.map(c=>c.textContent));
+  for(const [label,value] of [["Nombre declarado","María Ejemplo"],["Zona declarada","Zapopan"],["Experiencia declarada","Dos años"]]){
+    assert.ok(rows(panel).some(([k,v])=>k===label&&v===value));
+    assert.ok(rows(unavailable).some(([k,v])=>k===label&&v==="Consultar historial manualmente"));
+  }
 });
