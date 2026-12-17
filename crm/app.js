@@ -1311,6 +1311,37 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
  if(asksTeam)return reply("Aquí solo consulto tu gestión. Para ver el total del equipo, abre Rendimiento compartido.","shared-performance");
  const scopeLabel="tu gestión";
  const period=andyTeamPeriod(q,now);
+ const followupExplicit=/\b(seguimientos?|tareas(?: pendientes| vencidas)?|pendientes vencidos)\b/.test(q);
+ const followupContinuation=prior?.actor===actor&&prior.mode==="followups"&&/^(?:y )?(?:cual atiendo primero|por donde empiezo|que hago primero|cual vencio primero|quien va primero|cuantos(?: hay)?|cuantas(?: hay)?)$/.test(q.replace(/[¿?]/g,"").trim());
+ const candidateFollowup=/\b(ella|el candidato|la candidata|esta persona|ese candidato|esa candidata|su|sus)\b/.test(q);
+ if((followupExplicit&&!candidateFollowup)||followupContinuation){
+  const dueBefore=new Date(now).toISOString();
+  const overdue=/\b(vencid[oa]s?|atrasad[oa]s?|vencio)\b/.test(q)||Boolean(followupContinuation&&prior.overdue);
+  const p=period||(followupContinuation?prior.period:null);
+  const rows=[],ids=new Set();
+  for(let offset=0;offset<10000;offset+=200){
+   let query=db.from("cl360_followups").select("id,workspace_id,assigned_user_id,status,due_at,title").eq("workspace_id",WS).eq("assigned_user_id",actor).eq("status","pending").not("due_at","is",null);
+   if(overdue)query=query.lt("due_at",dueBefore);
+   if(p?.from)query=query.gte("due_at",p.from+"T00:00:00-06:00").lt("due_at",p.to+"T00:00:00-06:00");
+   const result=await query.order("due_at").order("id").range(offset,offset+199);
+   if(!valid()||user?.id!==actor||result.error||!Array.isArray(result.data))throw Error("andy_followup_read");
+   for(const r of result.data){
+    const due=Date.parse(r.due_at);
+    if(!r.id||ids.has(r.id)||r.workspace_id!==WS||r.assigned_user_id!==actor||r.status!=="pending"||!Number.isFinite(due)||(overdue&&due>=now)||(p?.from&&(due<Date.parse(p.from+"T00:00:00-06:00")||due>=Date.parse(p.to+"T00:00:00-06:00"))))throw Error("andy_followup_scope");
+    ids.add(r.id);
+    // An interview is not a follow-up in this view. Titles are not used as instructions or sent to a model.
+    if(followupKind(r.title)!=="interview")rows.push(r);
+   }
+   if(result.data.length<200)break;
+   if(offset===9800)throw Error("andy_followup_limit");
+  }
+  const label=overdue?"vencidos":"pendientes";
+  const context={mode:"followups",scope:"mine",actor,overdue,period:p,label:"Seguimientos · "+label+" · tu gestión"};
+  if(!rows.length)return reply("No veo seguimientos "+label+" con fecha asignados a ti"+(p?" "+p.label:"")+" en el CRM. Las entrevistas se revisan aparte.",null,context);
+  rows.sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at));
+  const due=new Intl.DateTimeFormat("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}).format(new Date(rows[0].due_at));
+  return reply("Tienes "+rows.length+" seguimiento"+(rows.length===1?" ":"s ")+(rows.length===1?(overdue?"vencido":"pendiente"):label)+(p?" "+p.label:"")+". Empieza por el de "+due+": revisa si ya se atendió antes de contactar a alguien. Las entrevistas se cuentan aparte.",null,context);
+ }
  const clean=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g," ").trim();
  const columns="week_start,source_sheet,source_row,imported_at,recruiter,full_name,appointment_at,appointment_status,viable,hired,hired_on";
  const read=async(fields,filter)=>{const rows=[];for(let offset=0;offset<10000;offset+=200){
@@ -1360,10 +1391,10 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
   if(/asistio|cita|entrevista/.test(q)&&!named?.length)return reply(context.label+": "+scheduled,"agenda",context);
   return reply("Encontré el expediente de "+context.label+". "+scheduled+" "+(r.hired_on&&clean(r.hired)==="si"?"Contratación registrada el "+r.hired_on+".":clean(r.hired)==="si"?"Está marcada la contratación, pero sin fecha efectiva.":"No veo una contratación confirmada en ese registro.")+" ¿Te interesa la cita o algún dato del expediente?","resumen",context);
  }
- const follow=Boolean(prior?.actor===actor&&(period||next)&&!agendaWord&&!hiring&&!candidatesWord&&!metric);
+ const follow=Boolean(prior?.actor===actor&&prior.mode!=="followups"&&(period||next)&&!agendaWord&&!hiring&&!candidatesWord&&!metric);
  const mode=agendaWord?"agenda":hiring?"hired":metric||candidatesWord?"summary":follow&&prior.mode!=="person"?prior.mode:next||/\bpendientes\b/.test(q)?"agenda":null;
  if(!mode)return reply(period?"¿Quieres revisar citas, contrataciones o registros "+period.label+"?":"Puedo seguir el hilo sobre citas, resultados y candidatos. ¿Qué quieres revisar?");
- const p=period||((prior?.actor===actor&&prior.mode!=="person"&&(follow||agendaWord||hiring||metric))?prior.period:null)||andyTeamPeriod(mode==="agenda"?"hoy":"esta semana",now);
+ const p=period||((prior?.actor===actor&&!["person","followups"].includes(prior.mode)&&(follow||agendaWord||hiring||metric))?prior.period:null)||andyTeamPeriod(mode==="agenda"?"hoy":"esta semana",now);
  const context={mode,scope:"mine",actor,period:p,metric:metric||(follow?prior.metric:null),label:(mode==="agenda"?"Citas":mode==="hired"?"Contrataciones":"Registros")+" · "+p.label+" · "+scopeLabel};
  if(mode==="agenda"){
   const rows=await read("appointment_at,appointment_status,full_name",v=>range(v.not("appointment_at","is",null),"appointment_at",p,true));
@@ -1665,7 +1696,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
  const shortcuts=el("div","andy-private-shortcuts");shortcuts.setAttribute("aria-label","Preguntas sugeridas");
  function updateShortcuts(){
   shortcuts.replaceChildren();const agendaTopic=pilotContext?.mode==="agenda"||staffAgenda;
-  const suggestions=agendaTopic?[["¿Y mañana?","¿Y mañana?"],["Esta semana","¿Qué citas tengo esta semana?"],...(pilot?[["¿Por dónde empiezo?","¿Qué hago primero?"]]:[])]:pilot?[["Citas de hoy","¿Qué citas tengo hoy?"],["Mis contrataciones","¿Cuántas contrataciones llevo esta semana en mis registros?"],["Mis resultados","¿Cómo va mi gestión esta semana?"]]:[["Citas de hoy","¿Qué citas tengo hoy?"],["Pendientes","¿Qué pendientes tengo?"],["Postulaciones","¿Cuántos candidatos registramos esta semana?"]];
+  const suggestions=pilotContext?.mode==="followups"?[["¿Cuál atiendo primero?","¿Cuál atiendo primero?"],["Citas de hoy","¿Qué citas tengo hoy?"]]:agendaTopic?[["¿Y mañana?","¿Y mañana?"],["Esta semana","¿Qué citas tengo esta semana?"],...(pilot?[["¿Por dónde empiezo?","¿Qué hago primero?"]]:[])]:pilot?[["Citas de hoy","¿Qué citas tengo hoy?"],["Mis contrataciones","¿Cuántas contrataciones llevo esta semana en mis registros?"],["Mis resultados","¿Cómo va mi gestión esta semana?"]]:[["Citas de hoy","¿Qué citas tengo hoy?"],["Pendientes","¿Qué pendientes tengo?"],["Postulaciones","¿Cuántos candidatos registramos esta semana?"]];
   for(const [label,text] of suggestions){const item=el("button","btn ghost",label);item.type="button";item.onclick=()=>{if(asking||!andyValid())return;input.value=text;form.requestSubmit();};shortcuts.append(item);}
  }
  launch.setAttribute("aria-controls",pane.id);launch.setAttribute("aria-expanded","false");
