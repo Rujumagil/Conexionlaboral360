@@ -3,7 +3,7 @@ const origin='https://conexionlaboral360.app';
 const routes=new Set(['/crm/','/saas/recruiter/']);
 const authArgs=['code','error','error_code','error_description'];
 const pendingMs=10*60*1000;
-// The pilot URL controls visibility only; existing server permissions still apply.
+// Only the live CRM is out of pilot; the separate SaaS route stays opt-in.
 const pilotParam='piloto-google';
 function mount({client,serviceUrl,publicKey,form,message}){
  const route=location.pathname;
@@ -50,7 +50,7 @@ function mount({client,serviceUrl,publicKey,form,message}){
  async function check(){
   try{
    const pilot=new URL(location.href).searchParams.getAll(pilotParam);
-   if(pilot.length!==1||pilot[0]!=='1')return;
+   if(route!=='/crm/'&&(pilot.length!==1||pilot[0]!=='1'))return;
    const r=await fetch(new URL('/auth/v1/settings',service),{headers:{apikey:publicKey},credentials:'omit',cache:'no-store'});
    if(!r.ok)return;
    const d=await r.json();
