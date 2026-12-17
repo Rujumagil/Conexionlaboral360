@@ -1,0 +1,76 @@
+const {chromium}=require("playwright-core"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const app=fs.readFileSync(path.join(__dirname,"../crm/app.js"),"utf8"),css=fs.readFileSync(path.join(__dirname,"../crm/app.css"),"utf8");
+const cut=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
+const appCode=cut("function andyGoalWeek(","function andyGoalProgress(")+cut("function weeklyWorkPeriod(","async function marketingCandidateCount(");
+const fixture=`
+const $=id=>document.getElementById(id),user={id:"tester"},WS="test-scope",KEY="not-a-key",URL="https://fixture.invalid",routeBase=new window.URL(location.href),canLoad=true;
+const base={workspace_id:WS,recruiter:"Reclutadora de ejemplo",recruiter_user_id:"tester",week_start:"2026-12-14",work_date:"2026-12-16",source_sheet:"fixture",updated_at:"2026-12-15T18:00:00Z",phone:"5550100001",viable:"SI",experience:"SI",appointment_at:"2026-12-16T09:00:00-06:00",appointment_status:"pending"};
+const records=[
+ {...base,source_row:1,full_name:"Persona ficticia A"},
+ {...base,source_row:2,full_name:"Persona ficticia B",appointment_status:"attended"},
+ {...base,source_row:3,full_name:"Persona ficticia C",appointment_status:"cancelled"},
+ {...base,source_row:4,full_name:"Persona ficticia D",appointment_at:null,information:"VIENE EL LUNES"},
+ {...base,source_row:5,full_name:"Persona ficticia E",appointment_at:"2026-12-17T09:00:00-06:00"},
+ {...base,source_row:6,workspace_id:"other-workspace",full_name:"Fuera del alcance"},
+ {...base,source_row:7,full_name:"En otro mes",appointment_at:"2027-01-03T09:00:00-06:00"}];
+window.fixture={records,events:[],fail:false};
+const db={from(table){
+ const filters=[];let change=null;const compare=(v,k)=>k==="appointment_at"?Date.parse(v):v;
+ const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},gte(k,v){filters.push(r=>r[k]!=null&&compare(r[k],k)>=compare(v,k));return q;},lt(k,v){filters.push(r=>r[k]!=null&&compare(r[k],k)<compare(v,k));return q;},order(){return q;},
+ range(a,b){if(table!=="cl360_weekly_work_records")throw Error("Unexpected table: "+table);return Promise.resolve(window.fixture.fail?{error:"offline"}:{data:records.filter(r=>filters.every(f=>f(r))).slice(a,b+1)});},
+ update(payload){change=payload;return q;},single(){const r=records.find(r=>filters.every(f=>f(r)));if(!r||!change)return Promise.resolve({error:"not found"});Object.assign(r,change);window.fixture.events.push({source_row:r.source_row,change});return Promise.resolve({data:{source_row:r.source_row}});}};return q;
+}};
+`;
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||"/usr/bin/google-chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
+ try{for(const width of [1440,390]){
+  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
+  await page.clock.setFixedTime(new Date("2026-12-16T20:00:00Z"));
+  await page.route("**/*",r=>r.request().isNavigationRequest()?r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="es"><meta name="viewport" content="width=device-width, initial-scale=1"><section id="pilot-weekly-work"></section></html>'}):r.abort());
+  await page.goto("https://fixture.invalid/crm/?tab=agenda&day=2026-12-16");await page.addStyleTag({content:css});
+  await page.addScriptTag({content:fixture+appCode+'\nrenderWeeklyWork({panel:$("pilot-weekly-work"),actorId:user.id,actorName:"Reclutadora de ejemplo",initialTab:"agenda",isValid:()=>true});'});
+  const agenda=page.locator(".ww-appointment-calendar"),list=agenda.locator(".ac-list");
+  await list.getByRole("button",{name:"Persona ficticia C"}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  assert.equal(await agenda.getAttribute("data-mode"),width===390?"day":"week");
+  assert.equal(await page.getByRole("button",{name:"Exportar PDF"}).isVisible(),false);
+  assert.match(await agenda.locator(".ac-counts").innerText(),/2 citas no canceladas[\s\S]*Cancelada: 1/);
+  assert.equal(await list.locator("article").count(),3);
+  assert.doesNotMatch(await list.innerText(),/5550100001|Fuera del alcance/);
+  assert.equal(await agenda.getByRole("button",{name:"Posibles citas sin fecha: 1"}).count(),1);
+  await agenda.getByRole("button",{name:"Posibles citas sin fecha: 1"}).click();
+  assert.equal(await agenda.getByRole("button",{name:"Persona ficticia D · Agendar"}).isVisible(),true);
+  await agenda.locator(".ac-notices>summary").click();
+  assert.equal(await agenda.getByRole("button",{name:"Activar avisos de Andy"}).isVisible(),true);
+  await agenda.locator(".ac-notices>summary").click();
+  const cancelled=list.locator("article").filter({hasText:"Persona ficticia C"});
+  await cancelled.locator("summary").click();
+  assert.equal(await cancelled.getByRole("button",{name:"Reabrir cita"}).isVisible(),true);
+  assert.equal(await cancelled.getByRole("button",{name:"Asistió",exact:true}).count(),0);
+  const overdue=list.locator("article").filter({hasText:"Persona ficticia A"});
+  await overdue.getByText("Registrar asistencia",{exact:true}).click();
+  await overdue.getByRole("button",{name:"Asistió",exact:true}).click();
+  await page.waitForFunction(()=>window.fixture.events.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.fixture.events),[{source_row:1,change:{appointment_status:"attended"}}]);
+  await agenda.getByRole("button",{name:"Mes",exact:true}).click();
+  await agenda.getByRole("button",{name:"2026-12-16, 2 no canceladas, 1 canceladas"}).waitFor();
+  await agenda.getByRole("button",{name:"2026-12-17, 1 no canceladas, 0 canceladas"}).click();
+  await list.getByRole("button",{name:"Persona ficticia E"}).waitFor();
+  await list.locator("summary").click();
+  assert.equal(await list.getByRole("button",{name:"Asistió",exact:true}).count(),0);
+  await agenda.getByRole("button",{name:"Periodo siguiente"}).click();
+  await agenda.getByRole("button",{name:"2027-01-03, 1 no canceladas, 0 canceladas"}).click();
+  await list.getByRole("button",{name:"En otro mes"}).click();
+  assert.equal(await page.getByRole("heading",{name:"Editar expediente"}).isVisible(),true);
+  await page.locator(".ww-editor").getByRole("button",{name:"Cancelar",exact:true}).click();
+  await page.getByRole("tab",{name:"Resumen"}).click();
+  assert.equal(await page.getByRole("button",{name:"Exportar PDF"}).isVisible(),true);
+  await page.getByRole("tab",{name:"Agenda"}).click();
+  await page.evaluate(()=>window.fixture.fail=true);
+  await agenda.getByRole("button",{name:"Periodo siguiente"}).click();
+  await agenda.getByText("No fue posible consultar el calendario",{exact:false}).waitFor();
+  assert.equal(await agenda.locator(".ac-counts").textContent(),"");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  assert.deepEqual(errors,[]);await page.close();console.log("PASS agenda de entrevistas "+width+"px");
+ }}finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

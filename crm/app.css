@@ -593,3 +593,57 @@ body{background:#edf2f8}
 #cl360-team-pilot .ats-dossier-drawer .ats-dossier{margin:0;border:0;border-radius:0;box-shadow:none;min-height:100%}
 @media(min-width:701px){#cl360-team-pilot .ats-directory-pages{padding-right:190px}}
 @media(max-width:700px){#cl360-team-pilot .ats-directory-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}#cl360-team-pilot .ats-directory-toolbar>label:first-child{grid-column:1/-1}#cl360-team-pilot .ats-directory-advanced .ats-filters{grid-template-columns:repeat(2,minmax(0,1fr))}#cl360-team-pilot .ats-directory .ats-table td{padding:0}#cl360-team-pilot .ats-directory .ats-table td:last-child{grid-column:auto}#cl360-team-pilot .ats-directory .ats-table td:last-child:before{content:attr(data-label);display:block;font-size:11px;color:#64748b;margin-bottom:5px}#cl360-team-pilot .ats-name-open{min-height:34px}#cl360-team-pilot[data-pilot-view=directory] #andy-private-launch{right:8px;bottom:128px}}
+
+/* Operational interview calendar. Keep outputs compact without changing record permissions. */
+.ww-shell > .ww-hero[hidden], .ww-appointment-calendar [hidden]{display:none!important}
+.ww-appointment-calendar{--ac-line:#e1e6ef;--ac-muted:#5a677d;--ac-brand:#6139a3;min-width:0;padding-bottom:44px!important}
+.ww-appointment-calendar *{box-sizing:border-box}
+.ww-appointment-calendar h3,.ww-appointment-calendar p{margin:0}
+.ww-appointment-calendar button,.ww-appointment-calendar summary{min-height:40px}
+.ww-appointment-calendar button:focus-visible,.ww-appointment-calendar summary:focus-visible{outline:2px solid var(--ac-brand);outline-offset:2px}
+.ac-toolbar,.ac-controls,.ac-priorities,.ac-counts{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ac-toolbar{margin-bottom:12px}
+.ac-heading{margin-right:auto;min-width:120px}
+.ac-heading p{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--ac-muted)}
+.ac-heading h3{font-size:18px}
+.ac-toolbar .field{width:auto;max-width:100%;min-width:0;margin:0}
+.ac-views [aria-pressed=true]{background:#ede5fb;color:#4a2484;border-color:#cdb8ed}
+.ac-priorities{margin:12px 0;padding:8px;border:1px solid var(--ac-line);border-radius:10px;background:#f8f9fc}
+.ac-priorities .small{color:var(--ac-muted)}
+.ac-notices{position:relative}
+.ac-notices>summary,.ac-options>summary,.ac-triage>summary{cursor:pointer;color:var(--ac-brand);font-weight:700;padding:10px 8px}
+.ac-notices>.ac-row{position:absolute;right:0;top:100%;z-index:3;display:block;width:min(375px,85vw);box-shadow:0 8px 30px #18244226}
+.ac-notices .ac-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.ac-body{display:grid;grid-template-columns:minmax(340px,1fr) minmax(360px,1fr);gap:14px;align-items:start}
+[data-mode=day] .ac-body{grid-template-columns:1fr}
+.ac-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;min-width:0}
+.ac-grid>span{text-align:center;font-size:11px;font-weight:700;color:var(--ac-muted)}
+.ac-day{display:grid;place-content:center;gap:2px;border:1px solid var(--ac-line);border-radius:7px;background:#f5f7fa;color:#223450;font-weight:750;min-height:64px!important;min-width:0;padding:3px;cursor:pointer}
+.ac-day small{font-size:10px;font-weight:500}
+.ac-day[aria-pressed=true]{background:#eee5fb;border-color:var(--ac-brand);color:#472186}
+.ac-day[data-today=true]{box-shadow:inset 0 -2px var(--ac-brand)}
+.ac-cancelled{color:#596376}
+.ac-daypanel{border:1px solid var(--ac-line);border-radius:12px;background:#fff;min-width:0;padding:10px}
+.ac-counts{margin:8px 0;gap:4px}
+.ac-counts span,.ac-status{border-radius:8px;padding:4px 7px;background:#f2eef9;color:#513580;font-size:11px}
+.ac-counts strong{margin-right:4px;font-size:12px}
+.ac-list p,.ac-message:not(:empty){padding:8px 0;color:var(--ac-muted)}
+.ac-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;border:1px solid var(--ac-line);padding:8px;border-radius:8px;margin:5px 0;background:#fff}
+.ww-appointment-calendar>section.ac-row{display:block;padding:12px}
+.ac-person{min-width:0;display:flex;flex-direction:column;align-items:flex-start;overflow-wrap:anywhere}
+.ac-person small{color:var(--ac-muted)}
+.ac-time{font-size:12px;font-weight:750;font-variant-numeric:tabular-nums}
+.ac-name,.ac-duplicate{min-height:0!important;background:none;border:0;cursor:pointer;text-align:left;padding:3px 0;color:#182c4a;font-weight:800;overflow-wrap:anywhere;max-width:100%}
+.ac-name:hover,.ac-duplicate:hover{text-decoration:underline}
+.ac-duplicate{color:#764200;font-size:11px}
+.ac-status{font-weight:700}
+.ac-status[data-state=attended]{background:#e9f7ed;color:#14633d}
+.ac-status[data-state=no_show]{background:#ffecee;color:#8e2540}
+.ac-status[data-state=cancelled]{background:#eef1f5;color:#4b5769}
+.ac-options>summary{font-size:11px;padding:8px 3px}
+.ac-menu{display:grid;gap:5px;margin:0 0 4px}
+.ac-menu .btn{white-space:normal;text-align:left}
+.ac-triage{margin-top:12px;padding:4px 8px;border:1px solid var(--ac-line);border-radius:8px}
+#cl360-team-pilot:has(.ww-appointment-calendar:not([hidden])) #andy-private-launch{bottom:88px}
+@media(max-width:1000px){.ac-body{grid-template-columns:minmax(0,1fr)}.ac-daypanel{grid-row:1}.ac-notices>.ac-row{right:auto;left:0}}
+@media(max-width:700px){.ww-appointment-calendar{padding:10px}.ac-toolbar>.ac-heading{width:100%}.ac-toolbar button,.ac-toolbar summary{font-size:12px;padding-inline:8px}.ac-row{grid-template-columns:auto minmax(0,1fr) auto}.ac-row>.ac-actions{grid-column:2/-1}.ac-options>summary{min-height:34px}.ac-day{min-height:46px!important}.ac-day small{font-size:9px}.ac-counts strong{width:100%}#cl360-team-pilot:has(.ww-appointment-calendar:not([hidden])) #andy-private-launch{bottom:128px}}
