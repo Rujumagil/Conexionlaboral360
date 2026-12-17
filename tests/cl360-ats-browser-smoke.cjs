@@ -40,7 +40,7 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.getByLabel('Vista de candidatos').selectOption('groups');
   assert.equal(await page.locator('.ats-group-card').count(),5);
   await page.locator('input[type=search]').fill('Persona de ejemplo B');assert.equal(await page.locator('.ats-group-card').count(),1);
-  await page.locator('input[type=search]').fill('');await page.evaluate(()=>window.fixture.failLinks=true);await page.locator('.ats-dir-head button').click();
+  await page.locator('input[type=search]').fill('');await page.evaluate(()=>window.fixture.failLinks=true);await page.locator('.ats-dir-head button:visible').click();
   await page.waitForFunction(()=>document.querySelector('.ats-viewbar').textContent.includes('Agrupación no disponible'));
   assert.equal(await page.locator('.ats-table tbody tr').count(),6);assert.equal(errors.length,0,errors.join('; '));
   console.log(JSON.stringify({size,checks:'passed',overflow:await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth}))}));
