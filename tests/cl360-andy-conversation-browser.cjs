@@ -1,4 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright-core");
+const {randomBytes}=require("node:crypto"),{cases,createPilot,modelId}=require("./cl360-andy-model-pilot.cjs");
+const modelRun=process.env.CL360_ANDY_MODEL_QA;
+assert.ok(!modelRun||["contract","real"].includes(modelRun),"Invalid CL360 model QA mode");
 const app=fs.readFileSync(path.join(__dirname,"../crm/app.js"),"utf8"),css=fs.readFileSync(path.join(__dirname,"../crm/app.css"),"utf8");
 const cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i);return app.slice(i,j);};
 const fixture=`
@@ -31,7 +34,58 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
 `;
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||"/usr/bin/google-chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
- try{for(const [width,mode] of [[390,"pilot"],[390,"staff"],[1440,"staff"]]){
+ try{
+ if(modelRun){
+  const page=await browser.newPage({viewport:{width:390,height:844}}),seen=[];
+  page.setDefaultTimeout(40000);
+  const secret=randomBytes(32).toString("hex");
+  const contract=async(_url,opts)=>{
+   const words=JSON.parse(opts.body).messages[1].content;
+   const fixture=cases.find(c=>words.startsWith(c.text+"\n")&&words.includes("A. "+c.choices.A+"\n"));
+   assert.ok(fixture, "Mock must see only an approved case");
+   return new Response(JSON.stringify({model:modelId,choices:[{finish_reason:"stop",message:{role:"assistant",content:fixture.expected}}]}));
+  };
+  const select=createPilot({mode:"synthetic-loopback",fixtureSecret:secret,...(modelRun==="contract"?{request:contract}:{})});
+  await page.exposeFunction("qaModelSelect",async(id,topic)=>{
+   const r=await select({id,topic,secret});if(!r)return null;
+   seen.push({case:r.fixture,status:r.modelStatus,latencyMs:r.latencyMs});
+   return {query:r.query};
+  });
+  await page.clock.setFixedTime(new Date("2026-12-16T21:00:00Z"));
+  await page.route(/^https?:\/\//,r=>r.abort());
+  await page.setContent('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="dashboard"></div></html>');
+  await page.addStyleTag({content:css});
+  const registry=JSON.stringify(cases.map(({id,topic,text})=>({id,topic,text})));
+  await page.addScriptTag({content:source+`
+    const catalog=${registry},previousAndy=andyTeamWeeklyAnswer;
+    andyTeamWeeklyAnswer=async(question,pilot,valid,prior)=>{
+     const topic=prior?.mode||"empty",entry=catalog.find(q=>q.topic===topic&&q.text===question);
+     const result=entry&&await window.qaModelSelect(entry.id,topic);
+     if(!valid())return {text:"Sesión cerrada."};
+     return previousAndy(result?.query||question,pilot,valid,prior);
+    };
+    mountPrivateAndy({root:$("dashboard"),actorId:user.id,valid:()=>true,openWeekly:()=>{},openDirectory:()=>{}});
+  `});
+  await page.getByRole("button",{name:/Hablar con Andy/}).click();
+  const dialog=page.getByRole("dialog",{name:"Chat privado con Andy"}),field=dialog.getByRole("textbox",{name:"Pregunta privada"});
+  const say=async(q,text)=>{
+   await field.fill(q);await dialog.getByRole("button",{name:"Enviar"}).click();
+   await dialog.locator(".andy-private-bubble:not(.mine)").last().getByText(text,{exact:false}).waitFor();
+  };
+  const want=["1 cita no cancelada","1 cita no cancelada y 1 cancelada","Persona Mañana","1 contratación registrada","0 contrataciones registradas","Quieres revisar citas"];
+  for(let i=0;i<cases.length;i++){
+   if(cases[i].id==="ambiguous")await say("Cambiemos de tema","Empecemos de nuevo");
+   await say(cases[i].text,want[i]);
+  }
+  await say("Reprograma su cita y envía un aviso","No hice cambios");
+  assert.equal(seen.length,cases.length,"No model call for write or reset");
+  assert.ok(await page.evaluate(()=>window.fixture.reads.every(x=>x.table==="cl360_weekly_work_records")));
+  console.log(JSON.stringify({mode:modelRun,cases:seen,visibleAnswers:cases.length,writeCalls:0,productionCalls:0}));
+  if(modelRun==="contract")assert.ok(seen.every(r=>r.status==="verified"));
+  else assert.ok(seen.some(r=>r.status==="verified"),"No real model selection verified");
+  await page.close();return;
+ }
+ for(const [width,mode] of [[390,"pilot"],[390,"staff"],[1440,"staff"]]){
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.clock.setFixedTime(new Date("2026-12-16T21:00:00Z"));await page.route(/^https?:\/\//,r=>r.abort());
   await page.setContent('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="dashboard"></div><nav style="position:fixed;bottom:0;z-index:70">Menú del CRM</nav></html>');
