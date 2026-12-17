@@ -31,12 +31,14 @@ const sdk=`window.supabase={createClient:()=>({
    await page.getByRole('heading',{name:'Estado de la plataforma'}).waitFor();
    assert.equal(await page.locator('#kpis dt').count(),6);
    await page.getByRole('button',{name:'Empresas',exact:true}).click();
-   await page.getByText('Empresa Prueba · Equipo A',{exact:true}).waitFor();
+   await page.locator('#companies').getByText('Empresa Prueba · Equipo A',{exact:true}).waitFor();
+   assert.equal(await page.locator('#history').isVisible(),false);
    await page.getByLabel('Estado de los espacios cargados').selectOption('pending');
    assert.equal(await page.locator('#companies li').count(),1);
    assert.equal(await page.getByRole('button',{name:'Pausar CL360'}).count(),0);
    await page.getByRole('button',{name:'Actividad',exact:true}).click();
-   await page.getByText('Pausado → Activo · Por ti',{exact:true}).waitFor();
+   await page.locator('#audit').getByText('Pausado → Activo · Por ti',{exact:true}).waitFor();
+   assert.equal(await page.locator('#directory').isVisible(),false);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.goto('https://cl360.example.invalid/saas/platform/?deny=1');
    await page.getByText('No tienes acceso a este panel o no se pudo verificar tu permiso.',{exact:true}).waitFor();
