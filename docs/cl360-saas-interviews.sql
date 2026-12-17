@@ -131,7 +131,7 @@ create or replace function cl360_saas_private.interview_history(p_workspace uuid
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare v_actor uuid:=auth.uid(); v_total bigint; v_event_total bigint;
 begin
- if cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter'
+ if cl360_saas_private.caller_recruitment_role(p_workspace) is null
  or not exists(select 1 from public.cl360_saas_applications where workspace_id=p_workspace and id=p_application and assigned_user_id=v_actor)
  then raise exception 'interview_unavailable' using errcode='42501'; end if;
  select count(*) into v_total from public.cl360_saas_interviews where workspace_id=p_workspace and application_id=p_application;

@@ -63,7 +63,7 @@ begin
  if p_active is null or not exists(select 1 from public.cl360_saas_vacancies where workspace_id=p_workspace and id=p_vacancy) then raise exception 'vacancy_unavailable' using errcode='42501'; end if;
  if p_active then
  perform 1 from public.cl360_saas_memberships m join public.workspace_members wm using(workspace_id,user_id)
- where m.workspace_id=p_workspace and m.user_id=p_user and m.role='recruiter' and m.status='active' and wm.status='active' for share of m,wm;
+ where m.workspace_id=p_workspace and m.user_id=p_user and (m.role='recruiter' or (m.role='supervisor' and exists(select 1 from public.cl360_saas_supervisor_activation e where e.workspace_id=m.workspace_id and e.user_id=m.user_id and e.enabled))) and m.status='active' and wm.status='active' for share of m,wm;
  if not found then raise exception 'recruiter_unavailable' using errcode='42501'; end if;
  insert into public.cl360_saas_vacancy_recruiters(workspace_id,vacancy_id,user_id,active,assigned_by) values(p_workspace,p_vacancy,p_user,true,auth.uid())
  on conflict(workspace_id,vacancy_id,user_id) do update set active=true,assigned_by=excluded.assigned_by,updated_at=clock_timestamp() where not public.cl360_saas_vacancy_recruiters.active;
@@ -77,7 +77,7 @@ end $$;
 create or replace function cl360_saas_private.my_vacancies(p_workspace uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
- if cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter' then raise exception 'vacancy_access_denied' using errcode='42501'; end if;
+ if cl360_saas_private.caller_recruitment_role(p_workspace) is null then raise exception 'vacancy_access_denied' using errcode='42501'; end if;
  return coalesce((select jsonb_agg(jsonb_build_object('id',v.id,'code',v.code,'title',v.title,'location',v.location) order by v.title,v.code)
  from public.cl360_saas_vacancies v join public.cl360_saas_vacancy_recruiters r on (v.workspace_id,v.id)=(r.workspace_id,r.vacancy_id)
  where v.workspace_id=p_workspace and v.status='active' and r.active and r.user_id=auth.uid()),'[]'::jsonb);
@@ -113,7 +113,7 @@ begin
  if v_app.stage in ('closed','hired') then raise exception 'terminal_application' using errcode='22023'; end if;
  perform 1 from public.cl360_saas_memberships m join public.workspace_members wm using(workspace_id,user_id)
  join public.cl360_saas_vacancy_recruiters r using(workspace_id,user_id)
- where m.workspace_id=p_workspace and m.user_id=p_user and m.role='recruiter' and m.status='active' and wm.status='active' and r.active and r.vacancy_id=v_app.vacancy_id for share of m,wm,r;
+ where m.workspace_id=p_workspace and m.user_id=p_user and (m.role='recruiter' or (m.role='supervisor' and exists(select 1 from public.cl360_saas_supervisor_activation e where e.workspace_id=m.workspace_id and e.user_id=m.user_id and e.enabled))) and m.status='active' and wm.status='active' and r.active and r.vacancy_id=v_app.vacancy_id for share of m,wm,r;
  if not found then raise exception 'recruiter_unavailable' using errcode='42501'; end if;
  if v_app.assigned_user_id=p_user then return false; end if;
  update public.cl360_saas_applications set assigned_user_id=p_user,version=version+1,updated_at=clock_timestamp() where workspace_id=p_workspace and id=p_application;
@@ -132,14 +132,14 @@ begin
  (select count(*) from public.cl360_saas_applications a where a.workspace_id=p_workspace and a.vacancy_id=j.id) applications,
  (select count(*) from public.cl360_saas_applications a where a.workspace_id=p_workspace and a.vacancy_id=j.id and a.stage='hired') hired,
  (select count(*) from public.cl360_saas_applications a where a.workspace_id=p_workspace and a.vacancy_id=j.id and a.stage not in ('hired','closed')) in_progress,
- coalesce((select jsonb_agg(r.user_id) from public.cl360_saas_vacancy_recruiters r join public.cl360_saas_memberships m using(workspace_id,user_id) join public.workspace_members wm using(workspace_id,user_id) where r.workspace_id=p_workspace and r.vacancy_id=j.id and r.active and m.role='recruiter' and m.status='active' and wm.status='active'),'[]'::jsonb) recruiters
+ coalesce((select jsonb_agg(r.user_id) from public.cl360_saas_vacancy_recruiters r join public.cl360_saas_memberships m using(workspace_id,user_id) join public.workspace_members wm using(workspace_id,user_id) where r.workspace_id=p_workspace and r.vacancy_id=j.id and r.active and (m.role='recruiter' or (m.role='supervisor' and exists(select 1 from public.cl360_saas_supervisor_activation e where e.workspace_id=m.workspace_id and e.user_id=m.user_id and e.enabled))) and m.status='active' and wm.status='active'),'[]'::jsonb) recruiters
  from public.cl360_saas_vacancies j where j.workspace_id=p_workspace
  ) v),'[]'::jsonb),
  'recruiters',coalesce((select jsonb_agg(jsonb_build_object('id',m.user_id,'name',coalesce(nullif(btrim(p.display_name),''),nullif(btrim(p.full_name),''),'Usuario sin nombre'),
  'assigned',(select count(*) from public.cl360_saas_applications a where a.workspace_id=p_workspace and a.assigned_user_id=m.user_id and a.vacancy_id is not null),
  'hired',(select count(*) from public.cl360_saas_applications a where a.workspace_id=p_workspace and a.assigned_user_id=m.user_id and a.vacancy_id is not null and a.stage='hired')) order by m.user_id)
  from public.cl360_saas_memberships m join public.workspace_members wm using(workspace_id,user_id) left join public.profiles p on p.id=m.user_id
- where m.workspace_id=p_workspace and m.role='recruiter' and m.status='active' and wm.status='active'),'[]'::jsonb),
+ where m.workspace_id=p_workspace and (m.role='recruiter' or (m.role='supervisor' and exists(select 1 from public.cl360_saas_supervisor_activation e where e.workspace_id=m.workspace_id and e.user_id=m.user_id and e.enabled))) and m.status='active' and wm.status='active'),'[]'::jsonb),
  'applications',case when v_role in ('owner','admin') then coalesce((select jsonb_agg(to_jsonb(r) order by r.updated_at desc,r.id) from (
  select a.id,a.vacancy_id,a.assigned_user_id,a.version,a.stage,a.updated_at,p.full_name
  from public.cl360_saas_applications a join public.cl360_saas_people p on (a.workspace_id,a.person_id)=(p.workspace_id,p.id)
