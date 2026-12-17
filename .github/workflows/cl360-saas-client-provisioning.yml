@@ -1,0 +1,33 @@
+name: CL360 SaaS Client Provisioning QA
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-saas-access-foundation.sql'
+      - 'docs/cl360-saas-client-provisioning.sql'
+      - 'tests/cl360-saas-client-provisioning.sql'
+      - '.github/workflows/cl360-saas-client-provisioning.yml'
+permissions:
+  contents: read
+jobs:
+  provisioning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: cl360_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cl360_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate isolated service-only client registration
+        run: psql -h 127.0.0.1 -U postgres -d cl360_test -v ON_ERROR_STOP=1 -f tests/cl360-saas-client-provisioning.sql
+        env:
+          PGPASSWORD: disposable_test_only
