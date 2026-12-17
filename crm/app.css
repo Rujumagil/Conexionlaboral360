@@ -710,3 +710,58 @@ body{background:#edf2f8}
 #cl360-team-pilot .pilot-scope-summary{font-size:12px;color:#526078;margin:3px 0 0}
 #cl360-team-pilot .pilot-scope-summary:empty{display:none}
 #cl360-team-pilot[data-pilot-view=home] .ats-home-cards:empty{display:none}
+
+/* Resumen semanal: one toolbar, two groups of KPIs and details on demand. */
+.ww-shell.ww-report { display:grid; gap:14px; max-width:none; }
+.ww-report .ww-hero { display:grid; gap:12px; padding:14px 16px!important; border:1px solid #d7e2ee; border-radius:14px; background:#fff!important; }
+.ww-report .ww-mast,.ww-report .ww-attendance>header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.ww-report .ww-kicker { color:#4e637e; font-size:.69rem; font-weight:800; letter-spacing:.08em; }
+.ww-report .ww-scope { margin:3px 0 0; color:#15314f; font-weight:750; }
+.ww-report .ww-mast .ww-add { margin:0; width:auto; }
+.ww-report .ww-toolbar { display:grid; grid-template-columns:minmax(210px,1fr) minmax(190px,1fr) minmax(220px,auto); align-items:end; gap:10px; }
+.ww-report .ww-toolbar label { display:grid; gap:4px; min-width:0; color:#415671; font-size:.78rem; font-weight:700; }
+.ww-report .ww-overview { display:grid; gap:12px; }
+.ww-report .ww-periodhead { display:grid; gap:1px; }
+.ww-report .ww-periodhead .ww-period { margin:0; font-size:clamp(1.2rem,2vw,1.5rem); color:#15314f; }
+.ww-report .ww-overview .ww-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.ww-report .ww-overview .ww-kpis-secondary { grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr)); }
+.ww-report .ww-overview .ww-kpi { box-sizing:border-box; display:flex; flex-direction:row; justify-content:space-between; align-items:flex-start; gap:6px; min-width:0; min-height:82px; background:#fff; box-shadow:none; border:1px solid #d7e2ee; border-radius:11px; padding:10px 12px; text-align:left; color:#15314f; }
+.ww-report .ww-overview button.ww-kpi:hover { background:#f4f8fc; outline:1px solid #8299b4; }
+.ww-report .ww-overview button.ww-kpi:focus-visible,.ww-report summary:focus-visible { outline:2px solid #245d9c; outline-offset:2px; }
+.ww-report .ww-overview .ww-kpi strong,.ww-report .ww-attendance-stat strong { display:block; color:#143454; font-size:1.5rem; line-height:1.12; font-variant-numeric:tabular-nums; margin:3px 0; }
+.ww-report .ww-kpi-label,.ww-report .ww-attendance-stat span { color:#364e6c; font-size:.79rem; font-weight:700; line-height:1.25; }
+.ww-report .ww-overview .ww-kpi small { display:block; color:#526781; font-size:.67rem; line-height:1.3; }
+.ww-report .ww-kpi-arrow { color:#516c88; font-size:1.05rem; }
+.ww-report [data-tone="attention"] strong { color:#815200!important; }
+.ww-report [data-tone="positive"] strong { color:#196148!important; }
+.ww-report .ww-attendance-slot:empty { display:none; }
+.ww-report .ww-attendance,.ww-report .ww-report-detail,.ww-report .ww-method { background:#fff; border:1px solid #d7e2ee; border-radius:12px; padding:12px 14px; min-width:0; }
+.ww-report .ww-attendance { display:grid; gap:8px; }
+.ww-report .ww-attendance h3,.ww-report .ww-attendance p,.ww-report .ww-method p { margin:0; }
+.ww-report .ww-attendance h3 { color:#15314f; font-size:1rem; }
+.ww-report .ww-attendance .ww-attendance-stats { grid-row:2; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.ww-report .ww-attendance .ww-attendance-stats:empty { display:none; }
+.ww-report .ww-attendance-stat { border-radius:9px; background:#f3f7fb; padding:8px 10px; }
+.ww-report .ww-attendance-stat[data-tone="attention"] { background:#fff6e6; }
+.ww-report .ww-report-detail>summary,.ww-report .ww-method>summary { cursor:pointer; color:#15314f; font-weight:750; }
+.ww-report .ww-report-detail .ww-charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; align-items:start; }
+.ww-report .ww-report-detail .ww-chart { padding:10px 12px; box-shadow:none; }
+.ww-report .ww-report-detail .ww-chart summary { line-height:1.35; }
+.ww-report .ww-method .ww-note { margin-top:8px; }
+@media(max-width:760px){
+  .ww-report .ww-toolbar { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ww-report .ww-toolbar .settings-actions { grid-column:1/-1; }
+  .ww-report .ww-overview .ww-kpis-primary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ww-report .ww-attendance .ww-attendance-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:480px){
+  .ww-report .ww-hero { padding:11px 12px!important; }
+  .ww-report .ww-toolbar { grid-template-columns:minmax(0,1fr); gap:7px; }
+  .ww-report .ww-report-detail .ww-charts { grid-template-columns:minmax(0,1fr); }
+  .ww-report .ww-attendance .ww-attendance-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ww-report .ww-attendance>header { align-items:flex-start; flex-direction:column; }
+  .ww-report .ww-attendance>header .btn { min-height:44px; }
+  .ww-report .ww-mast .ww-add { max-width:52%; min-height:44px; white-space:normal; font-size:.75rem; }
+  .ww-report .ww-tabs { display:flex!important; flex-wrap:nowrap!important; overflow-x:auto; scrollbar-width:thin; }
+  .ww-report .ww-tabs button { min-width:max-content; padding-inline:9px!important; }
+}

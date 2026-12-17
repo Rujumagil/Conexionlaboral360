@@ -16,7 +16,7 @@ const records=[
 window.fixture={records,events:[],fail:false};
 const db={from(table){
  const filters=[];let change=null;const compare=(v,k)=>k==="appointment_at"?Date.parse(v):v;
- const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},gte(k,v){filters.push(r=>r[k]!=null&&compare(r[k],k)>=compare(v,k));return q;},lt(k,v){filters.push(r=>r[k]!=null&&compare(r[k],k)<compare(v,k));return q;},order(){return q;},
+ const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},gte(k,v){filters.push(r=>r[k]!=null&&compare(r[k],k)>=compare(v,k));return q;},lte(k,v){filters.push(r=>r[k]!=null&&compare(r[k],k)<=compare(v,k));return q;},lt(k,v){filters.push(r=>r[k]!=null&&compare(r[k],k)<compare(v,k));return q;},order(){return q;},
  range(a,b){if(table!=="cl360_weekly_work_records")throw Error("Unexpected table: "+table);return Promise.resolve(window.fixture.fail?{error:"offline"}:{data:records.filter(r=>filters.every(f=>f(r))).slice(a,b+1)});},
  update(payload){change=payload;return q;},single(){const r=records.find(r=>filters.every(f=>f(r)));if(!r||!change)return Promise.resolve({error:"not found"});Object.assign(r,change);window.fixture.events.push({source_row:r.source_row,change});return Promise.resolve({data:{source_row:r.source_row}});}};return q;
 }};
@@ -73,6 +73,27 @@ const db={from(table){
   await page.locator(".ww-editor").getByRole("button",{name:"Cancelar",exact:true}).click();
   await page.getByRole("tab",{name:"Resumen"}).click();
   assert.equal(await page.getByRole("button",{name:"Exportar PDF"}).isVisible(),true);
+  const reportView=page.locator(".ww-overview"),reportDetail=reportView.locator(".ww-report-detail");
+  const kpis=reportView.locator(".ww-kpis-primary .ww-kpi");
+  assert.deepEqual(await kpis.locator(".ww-kpi-label").allTextContents(),["Registros de la semana","Viables","Sin valoración","Contrataciones efectivas"]);
+  assert.equal(await kpis.last().locator("strong").textContent(),"1");
+  assert.equal(await reportView.locator(".ww-funnel").count(),0);
+  assert.equal(await reportDetail.getAttribute("open"),null);
+  await reportView.locator(".ww-attendance-stat").first().waitFor();
+  assert.match(await reportView.locator(".ww-attendance").innerText(),/Tasa de asistencia[\s\S]*100\.0%/);
+  assert.match(await reportView.locator(".ww-attendance").innerText(),/2 de 2 resultados de asistencia confirmados/);
+  assert.match(await reportView.locator(".ww-attendance").innerText(),personal?/mis registros asignados/:/registros autorizados/);
+  await kpis.last().click();
+  assert.equal(await reportView.locator("[data-weekly-hires]").evaluate(node=>node.open&&node.parentElement.parentElement.open),true);
+  await reportView.locator(".ww-report-detail > summary").click();
+  assert.equal(await reportView.getByText("Distribución de edades (solo descriptiva)",{exact:true}).isVisible(),false);
+  await reportView.getByRole("button",{name:"Ver rendimiento y seguimiento"}).click();
+  await page.getByRole("heading",{name:"Rendimiento de reclutamiento"}).waitFor();
+  await page.getByRole("tab",{name:"Resumen"}).click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  assert.equal(await page.evaluate(()=>window.fixture.events.length),1);
+  if(process.env.CL360_WEEK_SCREENSHOTS)await page.screenshot({path:process.env.CL360_WEEK_SCREENSHOTS+"/cl360-semanal-"+width+(personal?"-personal":"")+".png",fullPage:true});
+
   if(personal){
    assert.equal(await page.getByLabel("Origen de resultados").locator("option").first().textContent(),"Registros asignados a mi cuenta");
    await page.evaluate(()=>{window.confirm=()=>false;window.open=()=>({document:document.implementation.createHTMLDocument(),focus(){},print(){window.qaReport={title:this.document.title,text:this.document.body.textContent};}});});
