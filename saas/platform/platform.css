@@ -1,0 +1,25 @@
+.eyebrow{font-weight:750;color:#294e77;font-size:.79rem;letter-spacing:.07em;text-transform:uppercase}
+.platform-nav{display:flex;flex-wrap:wrap;gap:.55rem;margin:1rem 0}
+.platform-nav button{background:#fff;color:#173556;border:1px solid #9badc2}
+.platform-nav button[aria-pressed="true"]{background:#173556;color:#fff}
+.platform-nav #refresh-panel{margin-left:auto}
+.platform-section{background:#fff;border:1px solid #d3dfea;border-radius:16px;padding:clamp(14px,3vw,24px)}
+.platform-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:16px 0 0}
+.platform-kpis div{border:1px solid #d3dfea;background:#f8fafc;padding:12px;border-radius:12px}
+.platform-kpis dt{font-size:.88rem;color:#415a73}
+.platform-kpis dd{margin:4px 0 0;font-size:1.7rem;font-weight:750;color:#19395e;font-variant-numeric:tabular-nums}
+.platform-list{list-style:none;padding:0;margin:0}
+.platform-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #dce6ef;padding:12px 0;flex-wrap:wrap}
+.platform-list li:last-child{border-bottom:0}.platform-list time{font-size:.83rem;color:#44586e}
+.platform-list p{margin:3px 0 0}.platform-list li button{white-space:normal}
+@media(max-width:480px){.platform-nav #refresh-panel{margin-left:0}.platform-nav button{font-size:.9rem;padding:9px 10px}}
+[hidden]{display:none!important}
+
+.overview-stack{display:grid;gap:14px}
+.attention-section{border-left:4px solid #235b84}
+.attention-section .platform-list li>div{min-width:min(100%,240px);flex:1}
+.attention-section .platform-list button,.section-header button{color:#173556;background:#f8fafc;border-color:#9badc2}
+.attention-section .platform-list button:hover,.section-header button:hover{background:#ecf3f9}
+.section-header{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}
+.platform-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:390px){.attention-section .platform-list button{width:100%}.platform-kpis{gap:6px}.platform-kpis div{padding:8px}.platform-kpis dt{font-size:.76rem}}
