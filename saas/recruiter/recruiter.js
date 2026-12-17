@@ -5,7 +5,7 @@ const client=window.supabase?.createClient('https://qwxydjotwhniahaovrff.supabas
 let user=null,workspace=null,seq=0,hseq=0,rows=[],vacancies=[],busy=false,pending=null;
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
 const hideHistory=()=>{hseq++;$('history').hidden=true;$('history-name').textContent='';$('events').replaceChildren();};
-function clear(){hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
+function clear(){hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
 function resetForm(){pending=null;$('create-form').reset();}
 function resetAuth(){seq++;user=null;workspace=null;busy=false;clear();resetForm();$('workspace').replaceChildren();$('app').hidden=true;$('logout').hidden=true;$('login').hidden=false;}
 function td(tr,text){const x=document.createElement('td');x.textContent=String(text??'—');tr.append(x);return x;}
@@ -56,7 +56,7 @@ async function interviewCommand(action,r=null,dates=null){
  try{const {data,error}=await client.rpc('cl360_saas_interview_command',{...payload,p_request:interviewPending.id});ok=!error&&!!data?.id;}catch{}
  if(n!==interviewSeq||ws!==workspace||uid!==user||interviewApp?.id!==app.id)return;
  interviewBusy=false;if(ok){interviewPending=null;resetInterviewForm();}const refreshed=await readInterviews(app,n);
- if(n===interviewSeq&&refreshed){interviewControls(false);interviewMessage(ok?'Cambio registrado.':'El cambio no se confirmó. Revisa el historial antes de reintentar.',!ok);if(calendarVisible)void loadCalendar();if(followVisible&&followApp?.id===app.id)void loadFollowups();}
+ if(n===interviewSeq&&refreshed){interviewControls(false);interviewMessage(ok?'Cambio registrado.':'El cambio no se confirmó. Revisa el historial antes de reintentar.',!ok);if(kpiVisible)void loadKpis();if(calendarVisible)void loadCalendar();if(followVisible&&followApp?.id===app.id)void loadFollowups();}
 }
 $('interview-form').addEventListener('submit',e=>{e.preventDefault();const start=validLocal($('interview-start').value),end=validLocal($('interview-end').value);if(!start||!end||Date.parse(end)<=Date.parse(start)){interviewMessage('Revisa las fechas de inicio y fin.',true);return;}void interviewCommand(interviewEdit?'reschedule':'schedule',interviewEdit,{start,end,mode:$('interview-mode').value,location:$('interview-location').value.trim()||null});});
 $('interview-close').addEventListener('click',hideInterviews);$('interview-reset').addEventListener('click',resetInterviewForm);
@@ -155,7 +155,7 @@ async function followCommand(action,r=null,dates=null){
  try{const {data,error}=await client.rpc('cl360_saas_followup_command',{...payload,p_request:followPending.id});ok=!error&&!!data?.id;}catch{}
  if(n!==followSeq||workspace!==ws||user!==uid)return;
  followBusy=false;for(const el of $('follow-body').querySelectorAll('button,input,select'))el.disabled=false;if(ok){followPending=null;resetFollowForm();}
- const expected=followSeq+1;await loadFollowups();if(!ok&&followSeq===expected&&!$('follow-status').classList.contains('error'))followMessage('No se confirmó la acción. Revisa el historial antes de reintentar.',true);
+ if(kpiVisible)void loadKpis();const expected=followSeq+1;await loadFollowups();if(!ok&&followSeq===expected&&!$('follow-status').classList.contains('error'))followMessage('No se confirmó la acción. Revisa el historial antes de reintentar.',true);
 }
 $('follow-open').addEventListener('click',()=>followVisible?hideFollowups():void openFollowups());
 $('follow-all').addEventListener('click',()=>void openFollowups());
@@ -163,6 +163,36 @@ $('follow-filter').addEventListener('change',()=>{followPage=1;void loadFollowup
 $('follow-prev').addEventListener('click',()=>{if(followPage>1){followPage--;void loadFollowups();}});$('follow-next').addEventListener('click',()=>{followPage++;void loadFollowups();});
 $('activity-prev').addEventListener('click',()=>{if(activityPage>1){activityPage--;void loadFollowups();}});$('activity-next').addEventListener('click',()=>{activityPage++;void loadFollowups();});
 $('follow-reset').addEventListener('click',resetFollowForm);$('follow-form').addEventListener('submit',e=>{e.preventDefault();const due=validLocal($('follow-due').value);if(!due){followMessage('Revisa la fecha y hora.',true);return;}void followCommand(followEdit?'reschedule':'create',followEdit,{due,kind:$('follow-kind').value,note:$('follow-note').value.trim()||null});});
+
+let kpiSeq=0,kpiVisible=false;
+const kpiLabels={applications:{applications_created:'Postulaciones registradas',hires:'Contrataciones registradas'},interviews:{scheduled:'Entrevistas programadas',rescheduled:'Reprogramaciones',confirmed:'Confirmaciones',attended:'Asistencias',no_show:'Inasistencias',cancelled:'Cancelaciones de citas'},followups:{completed:'Seguimientos completados',cancelled:'Seguimientos cancelados'},current:{open_interviews_in_period:'Citas abiertas en el periodo',pending_followups:'Seguimientos pendientes ahora',overdue_followups:'Seguimientos vencidos ahora'}};
+function hideKpis(){kpiSeq++;kpiVisible=false;$('kpi-body').hidden=true;$('kpi-open').setAttribute('aria-expanded','false');$('kpi-open').textContent='Abrir indicadores';$('kpi-results').replaceChildren();$('kpi-current').replaceChildren();$('kpi-status').textContent='';$('kpi-period').value='month';$('kpi-date').value='';}
+function kpiCard(root,label,value){const card=document.createElement('article'),title=document.createElement('span'),number=document.createElement('strong');title.textContent=label;number.textContent=String(value);card.append(title,number);root.append(card);}
+async function loadKpis(){
+ if(!kpiVisible||!workspace||!user)return;
+ const n=++kpiSeq,ws=workspace,uid=user,anchor=$('kpi-date').value,period=$('kpi-period').value,zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ const status=$('kpi-status'),results=$('kpi-results'),current=$('kpi-current');results.replaceChildren();current.replaceChildren();status.textContent='Consultando registros…';
+ try{
+ if(!parseCivil(anchor)||!zone||!['day','week','month'].includes(period))throw Error();
+ const {data:d,error}=await client.rpc('cl360_saas_recruiter_kpis',{p_workspace:ws,p_anchor:anchor,p_period:period,p_zone:zone});
+ if(n!==kpiSeq||ws!==workspace||uid!==user)return;
+ const count=v=>Number.isSafeInteger(v)&&v>=0;
+ const start=parseCivil(d?.start_date||''),end=parseCivil(d?.end_date_exclusive||'');
+ if(error||!d||d.workspace_id!==ws||d.recruiter_id!==uid||d.anchor!==anchor||d.period!==period||d.zone!==zone||d.source!=='saas_recorded_events_v1'||!start||!end||end<=start||
+ !Number.isFinite(Date.parse(d.as_of))||!Number.isFinite(Date.parse(d.from))||!Number.isFinite(Date.parse(d.until))||Date.parse(d.until)<=Date.parse(d.from)||
+ !Object.entries(kpiLabels).every(([group,keys])=>Object.keys(keys).every(key=>count(d[group]?.[key])))||d.current.overdue_followups>d.current.pending_followups)throw Error();
+ const a=parseCivil(anchor),expectedStart=period==='day'?a:period==='week'?monday(a):new Date(a.getFullYear(),a.getMonth(),1),expectedEnd=period==='day'?addDays(expectedStart,1):period==='week'?addDays(expectedStart,7):new Date(a.getFullYear(),a.getMonth()+1,1);
+ if(dateKey(start)!==dateKey(expectedStart)||dateKey(end)!==dateKey(expectedEnd)||Date.parse(d.from)!==expectedStart.getTime()||Date.parse(d.until)!==expectedEnd.getTime())throw Error();
+ const denominator=d.interviews.attended+d.interviews.no_show,expectedRate=denominator?Math.round(10000*d.interviews.attended/denominator)/100:null;
+ if(d.attendance_rate!==expectedRate)throw Error();
+ for(const group of ['applications','interviews','followups'])for(const [key,label] of Object.entries(kpiLabels[group]))kpiCard(results,label,d[group][key]);
+ kpiCard(results,'Tasa de asistencia',d.attendance_rate===null?'Sin resultados':d.attendance_rate+'%');
+ for(const [key,label] of Object.entries(kpiLabels.current))kpiCard(current,label,d.current[key]);
+ status.textContent=shortDate(start)+' – '+shortDate(addDays(end,-1))+' · '+zone+' · Datos al '+interviewDate(d.as_of)+'.';
+ }catch{if(n===kpiSeq){results.replaceChildren();current.replaceChildren();status.textContent='No se pudo verificar el acceso o los indicadores. No se muestran datos anteriores.';}}
+}
+$('kpi-open').addEventListener('click',()=>{if(kpiVisible){hideKpis();return;}kpiVisible=true;$('kpi-body').hidden=false;$('kpi-open').setAttribute('aria-expanded','true');$('kpi-open').textContent='Cerrar indicadores';$('kpi-date').value=dateKey(today());void loadKpis();});
+$('kpi-period').addEventListener('change',()=>void loadKpis());$('kpi-date').addEventListener('change',()=>void loadKpis());$('kpi-refresh').addEventListener('click',()=>void loadKpis());
 
 async function mutate(rpc,params,isCreate){if(busy||!workspace||!user)return;const ws=workspace,uid=user;busy=true;render();let ok=false;msg('Registrando cambio…');try{const {data,error}=await client.rpc(rpc,{p_workspace:ws,...params});ok=!error&&!!data?.id;}catch{}finally{busy=false;if(uid===user&&ws===workspace){if(ok&&isCreate)resetForm();await snapshot();if(!ok&&uid===user&&ws===workspace)msg('El cambio no se confirmó. Revisa el resultado antes de reintentar.',true);}else if(user&&workspace)render();}}
 $('create-form').addEventListener('submit',e=>{e.preventDefault();if(busy||!workspace||!user)return;const payload={p_name:$('person').value.trim(),p_phone:$('phone').value.trim(),p_vacancy_id:$('vacancy').value};if(!pending||pending.ws!==workspace||JSON.stringify(payload)!==pending.payload)pending={ws:workspace,payload:JSON.stringify(payload),id:crypto.randomUUID()};void mutate('cl360_saas_create_linked_application',{...payload,p_request:pending.id},true);});
