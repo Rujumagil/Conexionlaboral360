@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id),user={id:"tester"},WS="test-scope",KEY="
 const base={workspace_id:WS,recruiter:"Reclutadora de ejemplo",recruiter_user_id:"tester",week_start:"2026-12-14",work_date:"2026-12-16",source_sheet:"fixture",updated_at:"2026-12-15T18:00:00Z",phone:"5550100001",viable:"SI",experience:"SI",appointment_at:"2026-12-16T09:00:00-06:00",appointment_status:"pending"};
 const records=[
  {...base,source_row:1,full_name:"Persona ficticia A"},
- {...base,source_row:2,full_name:"Persona ficticia B",appointment_status:"attended"},
+ {...base,source_row:2,full_name:"Persona ficticia B",appointment_status:"attended",hired:"SI",hired_on:"2026-12-16"},
  {...base,source_row:3,full_name:"Persona ficticia C",appointment_status:"cancelled"},
  {...base,source_row:4,full_name:"Persona ficticia D",appointment_at:null,information:"VIENE EL LUNES"},
  {...base,source_row:5,full_name:"Persona ficticia E",appointment_at:"2026-12-17T09:00:00-06:00"},
@@ -66,13 +66,33 @@ const db={from(table){
   await page.locator(".ww-editor").getByRole("button",{name:"Cancelar",exact:true}).click();
   await page.getByRole("tab",{name:"Resumen"}).click();
   assert.equal(await page.getByRole("button",{name:"Exportar PDF"}).isVisible(),true);
-  if(personal)assert.equal(await page.getByLabel("Origen de resultados").locator("option").first().textContent(),"Registros asignados a mi cuenta");
+  if(personal){
+   assert.equal(await page.getByLabel("Origen de resultados").locator("option").first().textContent(),"Registros asignados a mi cuenta");
+   await page.evaluate(()=>{window.confirm=()=>false;window.open=()=>({document:document.implementation.createHTMLDocument(),focus(){},print(){window.qaReport={title:this.document.title,text:this.document.body.textContent};}});});
+   await page.getByRole("button",{name:"Exportar PDF"}).click();
+   const report=await page.evaluate(()=>window.qaReport);
+   assert.match(report.title,/Reclutadora de ejemplo/);
+   assert.match(report.text,/Contrataciones por día/);
+   assert.doesNotMatch(report.text,/Persona ficticia|5550100001|Otra reclutadora|VIENE EL LUNES/);
+   await page.evaluate(()=>{window.confirm=()=>true;});
+   await page.getByRole("button",{name:"Exportar PDF"}).click();
+   const detailed=await page.evaluate(()=>window.qaReport.text);
+   assert.match(detailed,/Persona ficticia B/);
+   assert.doesNotMatch(detailed,/5550100001|Otra reclutadora mismo equipo|VIENE EL LUNES/);
+  }
   await page.getByRole("tab",{name:"Agenda"}).click();
   await page.evaluate(()=>window.fixture.fail=true);
   await agenda.getByRole("button",{name:"Periodo siguiente"}).click();
   await agenda.getByText("No fue posible consultar el calendario",{exact:false}).waitFor();
   assert.equal(await agenda.locator(".ac-counts").textContent(),"");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  if(personal){
+   await page.evaluate(()=>{window.fixture.fail=false;renderWeeklyWork({panel:document.querySelector("#pilot-weekly-work"),actorId:user.id,actorName:"Reclutadora de ejemplo",initialTab:"people",personal:true,initialNew:true,isValid:()=>true});});
+   await page.getByRole("heading",{name:"Nuevo registro diario"}).waitFor();
+   assert.equal(await page.evaluate(()=>document.activeElement.closest(".ww-editor")!==null),true);
+   assert.equal(await page.locator(".ww-editor").getByLabel("Fecha de trabajo",{exact:true}).inputValue(),"2026-12-16");
+   assert.equal(await page.evaluate(()=>window.fixture.events.length),1);
+  }
   assert.deepEqual(errors,[]);await page.close();console.log("PASS agenda de entrevistas "+width+"px · "+(personal?"personal":"equipo"));
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
