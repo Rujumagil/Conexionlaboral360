@@ -4,4 +4,16 @@
 <section id="app" hidden><div class="heading"><div><h1>Mi centro de reclutamiento</h1><p>Postulaciones asignadas a tu cuenta.</p></div><button id="refresh">Actualizar</button></div><label for="workspace">Empresa y espacio</label><select id="workspace"></select><div id="content" hidden>
 <div class="stats recruiter-stats" id="counts"></div><section class="panel"><h2>Registrar candidato</h2><form id="create-form" class="create-grid"><label>Nombre completo<input id="person" maxlength="120" required></label><label>Teléfono (opcional)<input id="phone" type="tel" maxlength="24"></label><label>Vacante asignada<select id="vacancy" required></select></label><button type="submit" class="primary">Registrar</button></form><p id="vacancy-info" class="hint"></p><p class="hint">Registra únicamente información que estés autorizado a tratar. Solo puedes registrar postulaciones en vacantes activas asignadas a tu cuenta.</p></section>
 <section class="panel"><div class="heading"><h2>Mis postulaciones</h2><label class="filter">Buscar<input id="search" type="search" placeholder="Nombre o vacante"></label></div><p id="list-info" class="hint"></p><div class="table-wrap"><table><thead><tr><th>Candidato</th><th>Teléfono</th><th>Vacante</th><th>Etapa</th><th>Acciones</th></tr></thead><tbody id="applications"></tbody></table></div></section>
+<section class="panel interview-panel" id="interview-panel" hidden aria-labelledby="interview-title">
+<div class="heading"><div><h2 id="interview-title">Entrevistas</h2><p id="interview-name"></p></div><button id="interview-close">Cerrar</button></div>
+<p class="hint">Registra citas y resultados manualmente; no se envían mensajes ni se modifica la etapa de la postulación.</p>
+<p id="interview-status" role="status" aria-live="polite"></p>
+<form id="interview-form" class="interview-grid" hidden><h3 id="interview-form-title">Nueva entrevista</h3>
+<label>Inicio<input id="interview-start" type="datetime-local" required></label>
+<label>Fin<input id="interview-end" type="datetime-local" required></label>
+<label>Modalidad<select id="interview-mode"><option value="in_person">Presencial</option><option value="phone">Telefónica</option><option value="video">Videollamada</option></select></label>
+<label>Lugar o referencia (opcional)<input id="interview-location" maxlength="180"></label>
+<p id="interview-timezone" class="hint"></p><div class="interview-actions"><button id="interview-save" class="primary" type="submit">Programar entrevista</button><button id="interview-reset" type="button" hidden>Cancelar edición</button></div></form>
+<p id="interview-coverage" class="hint"></p><div id="interview-list" class="interview-list"></div>
+<h3>Historial de citas</h3><ol id="interview-events" class="interview-events"></ol></section>
 <section class="panel" id="history" hidden><div class="heading"><h2>Historial de postulación</h2><button id="history-close">Cerrar</button></div><p id="history-name"></p><ol id="events"></ol></section></div></section></main></body></html>
