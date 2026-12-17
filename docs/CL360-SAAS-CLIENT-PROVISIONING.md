@@ -1,0 +1,13 @@
+# CL360 SaaS 1B1 — registro inicial de clientes (#54)
+Depende de 1A (#56), aún no desplegada. El módulo crea una nueva organización suscriptora y su primer espacio CL360, no una empresa contratante interna de una agencia. No se asocia automáticamente con un cliente existente ni con el espacio piloto. No contiene datos reales de usuarios.
+
+## Flujo
+1. Un operador autenticado y autorizado en backend (endpoint aún pendiente) valida los datos y el identificador estable de solicitud.
+2. Backend llama `cl360_saas_register_client` usando credencial exclusiva de servidor. La función es SECURITY INVOKER, con privilegio EXECUTE sólo service_role; nunca en navegador.
+3. En una transacción, crea organización, workspace tipo client **inactivo**, activación CL360 **pendiente**, registro de solicitud. No crea roles, no invita, no cobra, no activa IA. Una inserción fallida revierte el resto.
+4. Un reintento con mismo UUID y datos devuelve los mismos identificadores. No reactiva servicios ni reasigna. UUID reutilizado con datos diferentes o slug de organización existente => error. No adopta espacio existente.
+5. Antes de habilitar: verificar titular autorizado, privacidad, relación laboral/cliente, reglas de asignación, acciones de activación y rol, identidad de usuarios e invitaciones. La interfaz y la entrega/aceptación de invitaciones se harán por separado. Para el primer cliente que ya trabaja en el piloto se requiere un plan de migración: exportación/conciliación, autorizaciones, vinculación de postulaciones y pruebas; no duplicar ni mover expedientes hasta validación.
+6. La tabla de solicitudes conserva trazabilidad; sus claves FK restrictivas previenen borrado accidental de organizaciones/activaciones provisionadas. La eliminación futura requiere flujo explícito, auditado y conforme a retención.
+
+## Evidencia y límites
+Se verificaron en Compás One las columnas, unicidad de slug y grants relevantes para servicio de organizations/workspaces. Se detectaron triggers de onboarding, academia, perfiles de IA y numeración de clientes al insertar workspace; por tanto se requiere revisión de sus efectos efectivos antes de una llamada real. La función comprueba organización, tipo y estado devueltos tras la inserción. No se ejecutó ninguna alta en producción. Las pruebas CI usan esquema mínimo con datos sintéticos y simulan falla de inserción para garantizar rollback. No prueban efectos reales de triggers, correo, plan de usuario, autenticación en navegador, aceptación de invitaciones o políticas ATS. No entregar una suscripción ni migrar piloto hasta que pasen todas las comprobaciones de entorno aislado y regresión.
