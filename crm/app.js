@@ -1309,7 +1309,7 @@ function andyTeamPeriod(q,now=Date.now()){
 async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now()){
  const actor=pilot?.actorId;
  if(!actor||user?.id!==actor||!valid())return {text:"No pude confirmar tu sesión. Vuelve a abrir el chat.",context:null};
- const u=andyUnderstand(question),q=u.q.replace(/[.,;:]+/g," ").replace(/\s+/g," ").trim();
+ const u=andyUnderstand(question),q=u.q.replace(/[.,;:]+/g," ").replace(/\bohy\b/g,"hoy").replace(/\s+/g," ").trim();
  const reply=(text,target=null,context=undefined)=>({text,target,context});
  if(/^(?:cambiemos de tema|otro tema|empezar de nuevo|reiniciar(?: el)? contexto)$/.test(q))return reply("Listo. Empecemos de nuevo. ¿Vemos citas, candidatos o resultados?",null,null);
  const greeting=andySmallTalk(question);if(greeting)return greeting;
@@ -1319,7 +1319,8 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
   return reply("No hice cambios. Desde aquí puedo revisar el contexto y orientarte; si quieres registrar o reprogramar una cita, confírmalo en la agenda.","agenda");
  }
  if(/\b(messenger|publicidad|campanas?|marketing|pipeline|meta ads)\b/.test(q))return reply("Este chat ve el trabajo semanal y la agenda. No tengo acceso aquí a Messenger, campañas ni al pipeline formal.",null,null);
- const asksTeam=/\b(del equipo|todo el equipo|en equipo|compartid[oa]s?|todos los reclutadores|gestion de otr[oa]|otros reclutadores|tenemos|llevamos|contratamos)\b/.test(q);
+ // El plural coloquial no amplía el alcance: solo una referencia explícita al equipo.
+ const asksTeam=/\b(del equipo|todo el equipo|en equipo|compartid[oa]s?|todos los reclutadores|gestion de otr[oa]|otros reclutadores|en toda la empresa|de toda la empresa|total general|general de la empresa)\b/.test(q);
  if(asksTeam)return reply("Aquí solo consulto tu gestión. Para ver el total del equipo, abre Rendimiento compartido.","shared-performance");
  const scopeLabel="tu gestión";
  const period=andyTeamPeriod(q,now);
@@ -1370,7 +1371,9 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
  const state=r=>({pending:"sin resultado",attended:"asistió",no_show:"no asistió",cancelled:"cancelada"})[appointmentStatus(r)];
  const next=/\b(que (?:me recomiendas|sigue|hago primero|debo atender|atiendo primero)|por donde empiezo|cual (?:es|va) (?:la primera|primero)|quien va primero|cual es la siguiente)\b/.test(q);
  const agendaWord=/\b(agenda|citas?|entrevistas?|calendario|asistieron|asistencia|inasistencias?|canceladas?|vencidas?)\b/.test(q);
- const hiring=/\b(contratacion(?:es)?|contratad[oa]s|contratamos|contrate)\b/.test(q);
+ const signedContracts=/\bcontratos? (?:firmad[oa]s?|suscrit[oa]s?)\b|\bfirm(?:a|amos|ados?) (?:\w+ ){0,2}contratos?\b/.test(q);
+ if(signedContracts)return reply("No puedo confirmar contratos firmados desde este chat. Sí puedo revisar las contrataciones registradas en tu gestión por fecha efectiva.",null,null);
+ const hiring=/\b(contratacion(?:es)?|contratad[oa]s|contratamos|contrate|contratos?)\b/.test(q);
  const metric=hiring?"hired":/\bviables\b/.test(q)?"viable":null;
  const candidatesWord=/\b(candidatos|postulantes|postulaciones|registros|resultados|rendimiento|productividad|resumen)\b/.test(q);
  const pronoun=/\b(ella|el candidato|la candidata|esta persona|ese candidato|esa candidata|su|sus)\b/.test(q);
@@ -1425,7 +1428,7 @@ async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now
  if(mode==="hired"){
   const rows=await read("hired,hired_on",v=>range(v.not("hired_on","is",null),"hired_on",p));
   const count=rows.filter(r=>clean(r.hired)==="si").length;
-  return reply("En "+scopeLabel+" "+p.label+" hay "+count+" "+(count===1?"contratación registrada":"contrataciones registradas")+" por fecha efectiva. Una cita o asistencia no cuentan como contratación.","performance",context);
+  return reply("En "+scopeLabel+" "+p.label+" hay "+count+" "+(count===1?"contratación registrada":"contrataciones registradas")+" por fecha efectiva."+(/\bcontratos?\b/.test(q)?" Este número no confirma contratos firmados.":" Una cita o asistencia no cuentan como contratación."),"performance",context);
  }
  const byWeek=p.label.includes("semana"),useWorkDate=!!p.from&&!byWeek;
  const rows=await read("viable",v=>range(v,byWeek?"week_start":"work_date",p));
