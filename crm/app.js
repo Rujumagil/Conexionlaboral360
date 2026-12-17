@@ -43,34 +43,42 @@ function candidateReviewNotes(candidate){
 function candidateIntakeSummary(candidate){
  const screened=candidate.screening_data||{};
  const job=jobs.find(x=>x.slug===candidate.job_slug);
- const experienceLevels={si:"Con experiencia previa declarada",no:"Sin experiencia previa en puesto similar",prefiero_comentarlo:"Prefiere comentar la experiencia con Astrid"};
- const availability={si:"Indica que el turno le funciona",no:"Indica que el turno no le funciona",consultar:"Necesita revisar el turno"};
+ const text=(v,fallback="Por confirmar")=>typeof v==="string"&&v.trim()?v.replace(/[\s\u0000-\u001f]+/g," ").trim().slice(0,900)||fallback:fallback;
+ const choice=(map,value)=>typeof value==="string"&&Object.hasOwn(map,value)?map[value]:"Por confirmar";
+ const experience=choice({si:"Con experiencia previa declarada",no:"Sin experiencia previa en puesto similar",prefiero_comentarlo:"Prefiere comentar la experiencia con Astrid"},screened.experience_level);
+ const availability=choice({si:"Indica que el turno le funciona",no:"Indica que el turno no le funciona",consultar:"Necesita revisar el turno"},screened.availability);
  const review=candidateReviewNotes(candidate);
- if(!job)review.push("Confirmar que la vacante y sus condiciones sigan disponibles.");
- if(!screened.preferred_zone)review.push("Zona preferida sin especificar.");
- review.push("Validar requisitos, sueldo, prestaciones y siguientes pasos con la persona reclutadora.");
- const fields=[
+ if(!job||job.status&&job.status!=="active")review.push("Confirmar que la vacante y sus condiciones sigan disponibles.");
+ if(experience==="Por confirmar")review.push("Confirmar experiencia relevante para los requisitos de la vacante.");
+ if(availability==="Por confirmar")review.push("Confirmar disponibilidad para el turno publicado.");
+ if(!text(screened.preferred_zone,""))review.push("Zona preferida sin especificar.");
+ review.push("Validar requisitos, sueldo y prestaciones antes de ofrecer condiciones.");
+ return [
   screened.source_channel==="facebook_messenger"?"RESUMEN DE PREENTREVISTA · MESSENGER":"RESUMEN DE PREENTREVISTA · ANDY",
   "Estado: Pendiente de revisión humana",
-  "Candidato: "+(candidate.full_name||"Por confirmar"),
-  "Teléfono: "+(candidate.phone||"Por confirmar"),
-  "Vacante: "+(job?.title||candidate.job_slug||"Por confirmar"),
-  "Área: "+(job?.area||candidate.area||"Por confirmar"),
-  "Zona anunciada: "+(job?.location||"Por confirmar con Astrid"),
-  "Turno anunciado: "+(job?.shift||"Por confirmar con Astrid"),
-  "Turno declarado: "+(screened.declared_shift||"Por confirmar"),
-  "Experiencia previa: "+(experienceLevels[screened.experience_level]||"Por confirmar"),
-  "Experiencia compartida: "+(candidate.experience?.trim()||"Sin descripción"),
-  "Disponibilidad: "+(availability[screened.availability]||"Por confirmar"),
-  "Zona de interés: "+(screened.preferred_zone||"Sin preferencia informada"),
+  "Candidato: "+text(candidate.full_name),
+  "Teléfono: "+text(candidate.phone),
   "Registro: "+fmt(candidate.created_at),
+  "",
+  "SEGÚN EL CATÁLOGO",
+  "Vacante: "+text(job?.title,text(candidate.job_slug)),
+  "Zona anunciada: "+text(job?.location),
+  "Turno anunciado: "+text(job?.shift),
+  "",
+  "DECLARADO POR LA PERSONA · NO VERIFICADO",
+  "Experiencia previa: "+experience,
+  "Experiencia compartida: "+text(candidate.experience,"Sin descripción"),
+  "Disponibilidad: "+availability,
+  "Turno declarado: "+text(screened.declared_shift),
+  "Zona de interés: "+text(screened.preferred_zone),
   "",
   "PUNTOS PARA ASTRID",
   ...review.map(note=>"• "+note),
   "",
-  "Importante: son datos proporcionados por el candidato y del catálogo vigente. No constituyen una evaluación de idoneidad ni una decisión de contratación."
- ];
- return fields.join("\n");
+  "CITA · No verificable desde esta preentrevista. Revisar la agenda antes de confirmar una fecha.",
+  "Siguiente paso sugerido: revisar los puntos pendientes y decidir si procede ofrecer una entrevista.",
+  "Este resumen no confirma una cita ni toma una decisión de contratación."
+ ].join("\n");
 }
 const stageNames={new:"Sin contactar",contacted:"Contactado",screening:"Filtrado",interview:"Entrevista",qualified:"Calificado",hired:"Contratado",rejected:"No seleccionado",archived:"Archivado"};
 let user=null, staffRole=null, candidates=[], followups=[], jobs=[], selected=null, canLoad=false;
