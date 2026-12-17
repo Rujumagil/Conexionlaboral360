@@ -514,3 +514,43 @@ body{background:#edf2f8}
 
 #cl360-team-pilot .pilot-legacy-tabs{display:none!important}
 @media(max-width:600px){#cl360-team-pilot #pilot-month-kpis .month-options{grid-template-columns:repeat(2,minmax(0,1fr))}#cl360-team-pilot #pilot-month-kpis .month-options button{grid-column:1/-1;min-height:40px}#cl360-team-pilot .ats-home-card{min-height:88px;padding:10px}#cl360-team-pilot .ats-home-card strong{font-size:24px}}
+
+/* Executive dashboard: comparison and charts from one verified scope snapshot. */
+#cl360-team-pilot #pilot-month-kpis{margin:0 0 16px;padding:18px;background:#fff;border:1px solid #dce4ef;border-radius:15px}
+#cl360-team-pilot #pilot-month-kpis .month-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#cl360-team-pilot #pilot-month-kpis .month-head h2{margin:0;font-size:20px;letter-spacing:-.015em}
+#cl360-team-pilot #pilot-month-kpis .month-period,#cl360-team-pilot #pilot-month-kpis .month-meta{margin:5px 0;color:#526078;font-size:12px}
+#cl360-team-pilot #pilot-month-kpis .month-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#cl360-team-pilot #pilot-month-kpis .month-options .field{min-width:100px;width:auto;margin:0}
+#cl360-team-pilot #pilot-month-kpis .month-grid{display:grid;gap:10px;margin:14px 0 10px}
+#cl360-team-pilot #pilot-month-kpis .month-card{min-width:0;border:1px solid #dce4ef;border-top:3px solid var(--month-accent);background:#fff}
+#cl360-team-pilot #pilot-month-kpis .month-card strong{display:block;color:var(--month-accent);font-variant-numeric:tabular-nums;line-height:1.1}
+#cl360-team-pilot #pilot-month-kpis .month-card span{display:block;font-weight:750;font-size:13px;margin-top:5px}
+#cl360-team-pilot #pilot-month-kpis .month-card small{display:block;font-size:11px;color:#526078;margin-top:3px}
+#cl360-team-pilot #pilot-month-kpis .pilot-kpi-delta{font-weight:700;color:#405c78;font-variant-numeric:tabular-nums}
+#cl360-team-pilot .pilot-charts{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr);gap:14px;margin-top:15px}
+#cl360-team-pilot .pilot-chart-panel{border:1px solid #dce4ef;border-radius:12px;padding:12px;min-width:0}
+#cl360-team-pilot .pilot-chart-panel h3{margin:0;font-size:17px}
+#cl360-team-pilot .pilot-chart-panel p{margin:5px 0 10px;font-size:11px}
+#cl360-team-pilot .pilot-chart-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#526078}
+#cl360-team-pilot .pilot-chart-legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--bar-color)}
+#cl360-team-pilot [data-series=scheduled]{--bar-color:#24568e}#cl360-team-pilot [data-series=attended]{--bar-color:#4c8292}#cl360-team-pilot [data-series=hired]{--bar-color:#17805e}
+#cl360-team-pilot .pilot-trend-plot{display:grid;grid-template-columns:repeat(var(--buckets),minmax(0,1fr));gap:5px;margin-top:10px}
+#cl360-team-pilot .pilot-trend-group{min-width:0;text-align:center}
+#cl360-team-pilot .pilot-trend-group-bars{height:110px;display:flex;align-items:end;justify-content:center;gap:3px;border-bottom:1px solid #dce4ef}
+#cl360-team-pilot .pilot-trend-column{height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;min-width:0;flex:1;max-width:30px}
+#cl360-team-pilot .pilot-trend-bar{width:90%;background:var(--bar-color);border-radius:3px 3px 0 0;max-height:88%;min-height:1px}
+#cl360-team-pilot .pilot-bar-number{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+#cl360-team-pilot .pilot-trend-group small{font-size:10px;color:#526078}
+#cl360-team-pilot .pilot-situation-bars{display:grid;gap:6px}
+#cl360-team-pilot .pilot-situation-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;font-size:12px}
+#cl360-team-pilot .pilot-situation-track{grid-column:1/-1;background:#e8eef4;height:7px;border-radius:5px;overflow:hidden}
+#cl360-team-pilot .pilot-situation-track span{background:#748da5;height:100%;display:block;border-radius:5px}
+#cl360-team-pilot .pilot-situation-track span[data-situation=hired]{background:#17805e}#cl360-team-pilot .pilot-situation-track span[data-situation=notviable],#cl360-team-pilot .pilot-situation-track span[data-situation=departure]{background:#a52944}
+#cl360-team-pilot .pilot-andy-priority{font-size:14px;font-weight:700;color:#253a53;line-height:1.45;margin:10px 0}
+#cl360-team-pilot[data-pilot-view=home] #pilot-work-center .ats-home-card{padding:10px}
+#cl360-team-pilot[data-pilot-view=home] #pilot-work-center .ats-home-item{padding:10px 0}
+@media(max-width:980px){#cl360-team-pilot .pilot-charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#cl360-team-pilot #pilot-month-kpis .month-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}#cl360-team-pilot #pilot-month-kpis .month-options .field{width:100%;min-width:0}#cl360-team-pilot #pilot-month-kpis .month-options button{grid-column:auto}#cl360-team-pilot .pilot-trend-plot{gap:2px}#cl360-team-pilot .pilot-bar-number{font-size:9px}#cl360-team-pilot .pilot-trend-group-bars{gap:1px}}
+#cl360-team-pilot .pilot-top-priority{flex:1 0 100%;background:#f0edf8;border:1px solid #e1d9ef;border-left:3px solid #7141a4;padding:8px 12px;border-radius:8px;color:#473067;font-size:12px;font-weight:650;margin:0!important;overflow-wrap:anywhere}
+#cl360-team-pilot .pilot-top-priority:empty{display:none}
