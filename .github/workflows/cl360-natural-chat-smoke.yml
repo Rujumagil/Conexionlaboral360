@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - asistente/index.html
+      - vacantes/guardias-de-seguridad/index.html
       - .github/workflows/cl360-natural-chat-smoke.yml
   workflow_dispatch:
 jobs:
@@ -130,6 +131,44 @@ jobs:
             if(errors.length)throw Error('Errores de JavaScript: '+errors.join('; '));
             console.log("Experiencia, disponibilidad y zona por texto: OK");
             console.log("Formulario de consentimiento visible: OK");
+            const landing=await browser.newPage({viewport:{width:390,height:844}});
+            const pilotErrors=[],writes=[];
+            landing.on("pageerror",e=>pilotErrors.push(e.message));
+            await landing.route("**/*",route=>{
+              const req=route.request(),u=req.url();
+              if(u.startsWith("http://127.0.0.1:8765/"))return route.continue();
+              if(req.method()!=="GET"){writes.push(u);return route.abort();}
+              if(u.includes("/cl360_jobs?"))return route.fulfill({json:[
+                {slug:"guardia-aurora-demo",title:"Guardia Aurora Demo",area:"Seguridad",location:"Zona Norte QA",shift:"12x12"},
+                {slug:"guardia-nova-demo",title:"Guardia Nova Demo",area:"Seguridad",location:"Zona Sur QA",shift:""}
+              ]});
+              return route.abort();
+            });
+            await landing.goto("http://127.0.0.1:8765/Conexionlaboral360/vacantes/guardias-de-seguridad/",{waitUntil:"domcontentloaded"});
+            const chat=landing.frameLocator('iframe[title*="Conversación con Andy"]');
+            const last=chat.locator(".bubble.assistant").last();
+            await chat.locator("#controls .action").first().waitFor({timeout:15000});
+            const ask=async(q,expect)=>{
+              await chat.locator("#candidate-question").fill(q);
+              await chat.locator('#question-form button[type="submit"]').click();
+              await last.filter({hasText:expect}).waitFor({timeout:15000});
+            };
+            await ask("¿Qué turno tiene Guardia Aurora Demo?","turno publicado es 12x12");
+            await ask("¿Y dónde queda?","zona publicada es Zona Norte QA");
+            await ask("¿Y el sueldo?","No tengo una cifra confirmada");
+            await ask("¿Qué turno tiene Guardia Nova Demo?","el turno todavía no está confirmado");
+            await ask("¿Y dónde queda?","zona publicada es Zona Sur QA");
+            await ask("¿Cuál es el turno de Guardia Inexistente?","No pude identificar esa vacante");
+            await ask("¿Qué turno tienen Guardia Aurora Demo y Guardia Nova Demo?","¿De cuál de esas vacantes");
+            await ask("¿Qué vacantes tienes?","Estas son las 2 vacantes");
+            await ask("¿Y dónde queda?","¿De cuál vacante");
+            await ask("Me interesa Guardia Aurora Demo","¡Buena elección!");
+            await ask("Quiero postularme","¿has trabajado antes");
+            await ask("¿Y dónde queda?","zona publicada es Zona Norte QA");
+            await ask("No tengo experiencia","¿En qué has trabajado");
+            if(writes.length||pilotErrors.length)throw Error("La prueba de landing no debe enviar datos ni generar errores");
+            console.log("13 turnos desde la landing móvil: contexto, aclaración y continuidad; cero escrituras");
+            await landing.close();
             await browser.close();
           })().catch(err=>{console.error(err);process.exit(1)});
           JS
