@@ -53,7 +53,17 @@ await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await pag
 const dates=await page.evaluate(()=>{const f=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);return [2,3,4,5,6].map(n=>f(new Date(Date.now()+n*3600000)));});
 await page.locator('#interview-start').fill(dates[0]);await page.locator('#interview-end').fill(dates[1]);await page.getByRole('button',{name:'Programar entrevista'}).click();await page.locator('.interview-card').waitFor();
 await page.getByRole('button',{name:'Confirmar cita'}).click();await page.getByText('Confirmada (registro manual)',{exact:true}).waitFor();
-await page.getByRole('button',{name:'Reprogramar'}).click();await page.locator('#interview-start').fill(dates[2]);await page.locator('#interview-end').fill(dates[3]);await page.getByRole('button',{name:'Guardar nueva fecha'}).click();await page.locator('#interview-events').getByText('Reprogramación',{exact:false}).waitFor();assert.equal(await page.locator('.interview-card').count(),1);
+const beforeAndy=(await rpc(actor(2),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).data;
+const prep=async()=>{await page.getByRole('button',{name:'Reprogramar con Andy',exact:true}).click();await page.locator('#interview-start').fill(dates[2]);await page.locator('#interview-end').fill(dates[3]);await page.getByRole('button',{name:'Revisar cambio con Andy',exact:true}).click();await page.locator('#andy-interview-review').waitFor({state:'visible'});};
+await prep();assert.match(await page.locator('#andy-interview-summary').innerText(),/Persona A QA integrada.*Antes:.*Nueva:/);
+assert.deepEqual((await rpc(actor(2),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).data,beforeAndy);
+await page.getByRole('button',{name:'Descartar borrador',exact:true}).click();await page.locator('#andy-interview-review').waitFor({state:'hidden'});
+assert.deepEqual((await rpc(actor(2),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).data,beforeAndy);
+await prep();await page.getByRole('button',{name:'Confirmar cambio',exact:true}).click();
+await page.locator('#interview-events').getByText('Reprogramación',{exact:false}).waitFor();assert.equal(await page.locator('.interview-card').count(),1);
+const afterAndy=(await rpc(actor(2),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).data;
+assert.equal(afterAndy.events.filter(x=>x.action==='reschedule').length,1);
+assert.equal(afterAndy.events.find(x=>x.action==='reschedule').before_state.starts_at,beforeAndy.interviews[0].starts_at);
 const interview=(await rpc(actor(2),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).data.interviews[0];assert.equal(interview.version,3);
 await page.getByRole('button',{name:'Abrir agenda'}).click();await page.locator('[data-calendar-view=day]').click();await page.locator('#calendar-date').fill(dates[2].slice(0,10));await page.locator('#calendar-date').dispatchEvent('change');await page.locator('.calendar-entry').first().waitFor();
 await page.locator('[data-calendar-view=week]').click();await page.locator('.calendar-entry').first().waitFor();
