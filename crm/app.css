@@ -673,3 +673,10 @@ body{background:#edf2f8}
  .andy-private-pane .andy-private-log{overscroll-behavior:contain}
  .andy-private-pane .andy-private-bubble{font-size:14px}
 }
+
+#cl360-team-pilot .ats-review-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#cl360-team-pilot .ats-compare{margin-top:8px}
+#cl360-team-pilot .ats-compare summary{cursor:pointer;font-weight:700;color:#24568e}
+#cl360-team-pilot .ats-compare .ats-group-facts{margin-top:8px}
+#cl360-team-pilot .ats-compare .ats-group-facts small{display:block;overflow-wrap:anywhere}
+@media(max-width:700px){#cl360-team-pilot .ats-review-actions{width:100%;justify-content:flex-start}}
