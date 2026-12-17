@@ -34,7 +34,7 @@ function rpc(uid,name,p={}){
   if(!Object.hasOwn(map,name))throw Error('unlisted RPC '+name);
   const keys=map[name];if(Object.keys(p).some(k=>!keys.includes(k))||keys.some(k=>!Object.hasOwn(p,k)))throw Error('RPC args mismatch '+name+':'+Object.keys(p).join(','));
   try{await db.exec('set role authenticated;');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);const args=keys.map((k,i)=>k+' => $'+(i+1)).join(',');const r=await db.query('select public.'+name+'('+args+') as value',keys.map(k=>p[k]));return {data:r.rows[0].value,error:null};}
-  catch(e){return {data:null,error:{code:e.code,message:e.message}};}finally{await db.exec('reset role;');}
+  catch(e){console.error('Fixture RPC error',name,e.code,e.message);return {data:null,error:{code:e.code,message:e.message}};}finally{await db.exec('reset role;');}
  });chain=task.catch(()=>{});return task;
 }
 async function as(uid,sql,params=[]){try{await db.exec('set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);return (await db.query(sql,params)).rows[0].value;}finally{await db.exec('reset role');}}
@@ -46,7 +46,7 @@ await as(actor(4),"select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true)
 const executable=process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));browser=await chromium.launch({...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']});
 async function open(uid){const page=await browser.newPage({viewport:{width:1280,height:850},timezoneId:'America/Mexico_City'});await page.route('http**://**',r=>r.request().url().startsWith('https://cdn.jsdelivr.net/')?r.fulfill({status:200,contentType:'application/javascript',body:''}):r.abort());await page.exposeFunction('qaRpc',(name,p)=>rpc(uid,name,p));
  await page.addInitScript(uid=>{window.supabase={createClient:()=>({auth:{onAuthStateChange:()=>{},getSession:async()=>({data:{session:{user:{id:uid}}}}),signOut:async()=>({error:null})},rpc:(name,p={})=>window.qaRpc(name,p)})}},uid);
- await page.goto(pathToFileURL(path.join(root,'saas/recruiter/index.html')).href);await page.getByText('Información autorizada actualizada.').waitFor();return page;}
+ const diagnostics=[];page.on('pageerror',e=>diagnostics.push('pageerror: '+e.message));page.on('console',m=>{if(m.type()==='error')diagnostics.push('console: '+m.text());});await page.goto(pathToFileURL(path.join(root,'saas/recruiter/index.html')).href);try{await page.getByText('Información autorizada actualizada.').waitFor();}catch(e){console.error('Initial recruiter load:',await page.locator('#status').textContent(),diagnostics);throw e;}return page;}
 const page=await open(actor(2));
 await page.locator('#person').fill('Persona A QA integrada');await page.locator('#vacancy').selectOption(vac);await page.getByRole('button',{name:'Registrar',exact:true}).click();await page.locator('#applications').getByText('Persona A QA integrada',{exact:true}).waitFor();const app=(await rpc(actor(2),'cl360_saas_recruiter_snapshot',{p_workspace:A})).data.applications[0].id;
 await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
