@@ -12,6 +12,7 @@ const sdk=`window.supabase={createClient:()=>({
   if(name==="cl360_saas_platform_companies")return {data:[
    {workspace_id:"00000000-0000-0000-0000-00000000000a",company:"Empresa Prueba",workspace:"Equipo A",status:"active",available:true},
    {workspace_id:"00000000-0000-0000-0000-00000000000b",company:"Empresa Pendiente",workspace:"Equipo B",status:"pending",available:true}]};
+  if(name==="cl360_saas_platform_overview"&&location.search.includes("empty=1"))return {data:{counts:{companies:0,spaces:0,active:0,pending:0,suspended:0,unavailable:0},recent:[]}};
   if(name==="cl360_saas_platform_overview")return {data:{counts:{companies:2,spaces:2,active:1,pending:1,suspended:0,unavailable:0},recent:[{at:"2026-12-17T16:00:00Z",company:"Empresa Prueba",workspace:"Equipo A",previous_status:"suspended",next_status:"active",by_me:true}]}};
   throw Error("Unexpected RPC "+name);
  }
@@ -29,8 +30,14 @@ const sdk=`window.supabase={createClient:()=>({
    });
    await page.goto('https://cl360.example.invalid/saas/platform/');
    await page.getByRole('heading',{name:'Estado de la plataforma'}).waitFor();
-   assert.equal(await page.locator('#kpis dt').count(),6);
-   await page.getByRole('button',{name:'Empresas',exact:true}).click();
+   assert.equal(await page.locator('#kpis dt').count(),3);
+   await page.getByRole('heading',{name:'Requiere atención'}).waitFor();
+   assert.ok(await page.evaluate(()=>document.getElementById('attention-title').offsetTop<document.getElementById('platform-state-title').offsetTop));
+   assert.equal(await page.locator('#audit-preview li').count(),1);
+   await page.getByRole('button',{name:'Revisar altas pendientes'}).click();
+   assert.equal(await page.getByLabel('Estado de los espacios cargados').inputValue(),'pending');
+   assert.equal(await page.locator('#companies li').count(),1);
+   await page.getByLabel('Estado de los espacios cargados').selectOption('all');
    await page.locator('#companies').getByText('Empresa Prueba · Equipo A',{exact:true}).waitFor();
    assert.equal(await page.locator('#history').isVisible(),false);
    await page.getByLabel('Estado de los espacios cargados').selectOption('pending');
@@ -40,6 +47,10 @@ const sdk=`window.supabase={createClient:()=>({
    await page.locator('#audit').getByText('Pausado → Activo · Por ti',{exact:true}).waitFor();
    assert.equal(await page.locator('#directory').isVisible(),false);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.goto('https://cl360.example.invalid/saas/platform/?empty=1');
+   await page.locator('#attention-empty').waitFor();
+   assert.equal(await page.locator('#attention-list button').count(),0);
+   await page.locator('#audit-preview-empty').waitFor();
    await page.goto('https://cl360.example.invalid/saas/platform/?deny=1');
    await page.getByText('No tienes acceso a este panel o no se pudo verificar tu permiso.',{exact:true}).waitFor();
    assert.equal(await page.locator('#workspace').isVisible(),false);

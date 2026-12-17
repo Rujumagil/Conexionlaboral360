@@ -4,13 +4,19 @@ const auth=window.supabase?.createClient('https://qwxydjotwhniahaovrff.supabase.
 const workspace=$('workspace'),rows=$('companies'),more=$('more'),logout=$('logout'),status=$('status');
 const login=$('login'),form=$('login-form'),filter=$('company-filter');
 const labels={pending:'Pendiente',active:'Activo',suspended:'Pausado',unavailable:'No disponible'};
-const metrics={companies:'Empresas',spaces:'Espacios',active:'Activos',pending:'Pendientes',suspended:'Pausados',unavailable:'No disponibles'};
+const metrics={active:'Activos',pending:'Pendientes',suspended:'Pausados'};
+const countKeys=['companies','spaces','active','pending','suspended','unavailable'];
+const priority=[
+ {key:'unavailable',title:'Acceso no disponible',note:'El espacio está marcado como activo en CL360, pero la empresa o su espacio no está activo.',cta:'Ver espacios no disponibles'},
+ {key:'pending',title:'Altas pendientes de verificación',note:'Revisa el estado de la empresa antes de conceder su primer acceso.',cta:'Revisar altas pendientes'},
+ {key:'suspended',title:'Accesos pausados',note:'Comprueba el motivo antes de reanudar el acceso.',cta:'Ver accesos pausados'}
+];
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let version=0,actor=null,cursor=null,busy=false,companies=[];const views=['overview','directory','history'];
 const fmt=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Mexico_City'});
 const label=x=>x.status==='active'&&!x.available?'unavailable':x.status;
 const create=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n;};
-function clear(){version++;actor=null;cursor=null;busy=false;companies=[];rows.replaceChildren();$('audit').replaceChildren();$('kpis').replaceChildren();workspace.hidden=true;more.hidden=true;more.disabled=false;}
+function clear(){version++;actor=null;cursor=null;busy=false;companies=[];rows.replaceChildren();$('audit').replaceChildren();$('audit-preview').replaceChildren();$('attention-list').replaceChildren();$('platform-total').textContent='';$('kpis').replaceChildren();workspace.hidden=true;more.hidden=true;more.disabled=false;}
 function showLogin(){clear();logout.hidden=true;login.hidden=false;status.textContent='Inicia sesión con una cuenta autorizada.';}
 function view(section){if(!views.includes(section))return;for(const x of views){$(x).hidden=x!==section;document.querySelector('[data-view="'+x+'"]').setAttribute('aria-pressed',String(x===section));}}
 function renderDirectory(){
@@ -34,15 +40,26 @@ function renderDirectory(){
  }
 }
 function renderOverview(data){
- if(!data||!Array.isArray(data.recent)||Object.keys(metrics).some(k=>!Number.isSafeInteger(data.counts?.[k])||data.counts[k]<0))throw Error();
- $('kpis').replaceChildren();$('audit').replaceChildren();
+ if(!data||!Array.isArray(data.recent)||countKeys.some(k=>!Number.isSafeInteger(data.counts?.[k])||data.counts[k]<0))throw Error();
+ $('kpis').replaceChildren();$('audit').replaceChildren();$('audit-preview').replaceChildren();$('attention-list').replaceChildren();
+ $('platform-total').textContent=data.counts.companies+' empresas · '+data.counts.spaces+' espacios registrados en CL360';
+ for(const entry of priority){
+  if(data.counts[entry.key]===0)continue;
+  const row=document.createElement('li'),label=document.createElement('div'),b=create('button',entry.cta);
+  label.append(create('strong',entry.title+' ('+data.counts[entry.key]+')'),create('p',entry.note));
+  b.type='button';b.onclick=()=>{filter.value=entry.key;renderDirectory();view('directory');filter.focus();};
+  row.append(label,b);$('attention-list').append(row);
+ }
+ $('attention-empty').hidden=$('attention-list').childElementCount>0;
  for(const [k,v] of Object.entries(metrics)){const d=document.createElement('div');d.append(create('dt',v),create('dd',String(data.counts[k])));$('kpis').append(d);}
  for(const e of data.recent){
   if(!e||typeof e.company!=='string'||typeof e.workspace!=='string'||!Object.hasOwn(labels,e.previous_status)||!Object.hasOwn(labels,e.next_status)||!Number.isFinite(Date.parse(e.at)))continue;
   const li=document.createElement('li'),info=document.createElement('div'),at=create('time',fmt.format(new Date(e.at)));
   at.dateTime=e.at;info.append(create('strong',e.company+' · '+e.workspace),create('p',labels[e.previous_status]+' → '+labels[e.next_status]+(e.by_me===true?' · Por ti':'')));li.append(info,at);$('audit').append(li);
+  if($('audit-preview').childElementCount<3)$('audit-preview').append(li.cloneNode(true));
  }
  $('audit-empty').hidden=$('audit').childElementCount>0;
+ $('audit-preview-empty').hidden=$('audit-preview').childElementCount>0;
 }
 async function load(append=false,notice=''){
  if(busy||!actor)return;
@@ -66,6 +83,7 @@ async function start(){
  catch{showLogin();}
 }
 for(const n of document.querySelectorAll('[data-view]'))n.onclick=()=>view(n.dataset.view);
+$('open-audit').onclick=()=>{view('history');document.querySelector('[data-view="history"]').focus();};
 filter.onchange=renderDirectory;more.onclick=()=>void load(true);$('refresh-panel').onclick=()=>void load();
 logout.onclick=async()=>{clear();try{await auth.auth.signOut({scope:'local'});}catch{}showLogin();};
 form.onsubmit=async e=>{
