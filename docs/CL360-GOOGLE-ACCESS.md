@@ -1,6 +1,6 @@
 # Acceso con Google · Conexión Laboral 360
 
-La app conserva contraseña y recuperación. Google usa PKCE en las rutas canónicas `/crm/` y `/saas/recruiter/`. El botón se ofrece sólo cuando Auth confirma que el proveedor está habilitado. La app no provisiona miembros ni asigna roles: siguen mandando los accesos del CRM y las membresías SaaS de la cuenta autenticada. No habilita enlaces de identidad manuales, invitaciones ni acceso de candidatos.
+La app conserva contraseña y recuperación. Google usa PKCE en las rutas canónicas `/crm/` y `/saas/recruiter/`. Durante el piloto el botón sólo aparece al abrir `/crm/?piloto-google=1` o `/saas/recruiter/?piloto-google=1` y si Auth confirma que Google está habilitado. El enlace sólo controla la visibilidad: no autentica ni asigna permisos. Google vuelve a la ruta canónica, sin el parámetro. Tras verificar la sesión autorizada, retirar el requisito explícitamente para abrir el botón al equipo. La app no provisiona miembros ni asigna roles: siguen mandando los accesos del CRM y las membresías SaaS de la cuenta autenticada. No habilita enlaces de identidad manuales, invitaciones ni acceso de candidatos.
 
 ## Verificar y habilitar
 

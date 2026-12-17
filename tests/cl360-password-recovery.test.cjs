@@ -15,7 +15,7 @@ test("failed or old token callbacks cannot update passwords",async()=>{for(const
 {
 const src=fs.readFileSync(require('node:path').join(__dirname,'../assets/cl360-google-auth.js'),'utf8');
 const base='https://conexionlaboral360.app',service='https://example.supabase.co',goodCode='sample-code-12345';
-function build({path='/crm/',suffix='',host=base,on=true,shared=new Map(),oauth,exchange,noStorage=false}={}){
+function build({path='/crm/',suffix='?piloto-google=1',host=base,on=true,shared=new Map(),oauth,exchange,noStorage=false}={}){
  const current=new URL(host+path+suffix),calls=[],elements=[],msgs=[];
  const g={URL,location:{href:current.href,origin:current.origin,pathname:current.pathname,assign:u=>calls.push(['navigate',u])},
   history:{replaceState:(_s,_u,to)=>calls.push(['cleanup',to])},sessionStorage:{getItem:k=>shared.get(k),removeItem:k=>shared.delete(k),setItem:(k,v)=>{if(noStorage)throw Error();shared.set(k,v);}},
@@ -28,6 +28,9 @@ function build({path='/crm/',suffix='',host=base,on=true,shared=new Map(),oauth,
 }
 test('only enabled provider is displayed; no redirect on tests, alternate host or unauthorised route',async()=>{
  for(const x of [{host:'https://preview.example'},{path:'/crm/vacantes/'},{path:'/recuperar-contrasena/'}])assert.equal(build(x).api,null);
+ for(const suffix of ['', '?piloto-google=0', '?piloto-google=1&piloto-google=1']){
+  const unlisted=build({suffix});await unlisted.api.check();unlisted.button.click();await unlisted.settle();assert.equal(unlisted.button.hidden,true);assert.equal(unlisted.calls.length,0);
+ }
  const s=build({on:false});await s.api.check();s.button.click();await s.settle();assert.equal(s.button.hidden,true);assert.equal(s.calls.length,1);
 });
 test('Google uses the configured project, exact return path, PKCE code exchange once and account picker',async()=>{
