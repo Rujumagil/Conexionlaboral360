@@ -1,0 +1,8 @@
+# CL360 SaaS 1C — administración de equipo
+Depende de #58, #57 y #56. Ruta independiente `saas/team/`. No modifica el CRM piloto ni crea enlaces hacia él. Login Supabase con la llave publicable que utiliza el sitio; las RPC aplican autorización viva del servidor.
+
+- Selector: devuelve únicamente espacios de los que el usuario tiene membresía CL360 activa y organización/workspace/producto habilitados. UI de administración limitada a owner/admin; el RPC valida de nuevo. No hay fallback al espacio piloto.
+- Directorio: nombres visibles, rol CL360, estado efectivo, invitaciones vigentes con correo, rol y vencimiento. No muestra teléfonos, expedientes, tokens ni hash. Total real del catálogo, vista limitada a 200 por categoría; no afirmar que es un total de candidatos.
+- Acción de suspensión sólo supervisor/reclutador/colaborador del propio workspace; nunca el propio actor, owner ni admin. Conserva el historial y la membresía general. Revoca sólo invitaciones vigentes de roles inferiores. Cambios auditados con actor/fecha/target; sin borrado. Acciones de reactivación/cambio de rol y emisión de nuevas invitaciones requieren entregas posteriores (no mostrar controles inertes).
+- UX: limpiar datos al cambiar empresa o sesión, invalidar solicitudes obsoletas, mostrar estados vacíos y errores sin números inventados, confirmar cambios. La UI no otorga permisos por sí misma.
+- QA: PostgreSQL aislado para aislamiento, revocación/suspensión y bitácora; navegador con API simulada para búsqueda, cambio de espacio, seguridad de texto y ancho móvil. No sustituye prueba autenticada real, revisión RLS, grants, exposición, triggers, suscripciones, entrega de correos, ni permisos de ATS. No aplicar a producción sin revisión integral.
