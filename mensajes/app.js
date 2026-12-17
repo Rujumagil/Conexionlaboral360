@@ -11,7 +11,7 @@ const messageScope=new window.URL("./",document.baseURI).href;
 const personalMessenger=new URLSearchParams(location.search).get("vista")==="personal";
 if(personalMessenger){
  $("inbox-title").textContent="Mis conversaciones";$("inbox-subtitle").textContent="Messenger · conversaciones asignadas a tu cuenta";
- $("inbox-personal-channels").hidden=false;$("inbox-personal-channels").classList.remove("hidden");$("composer").hidden=true;$("composer").classList.add("hidden");$("info-toggle").hidden=true;$("info-toggle").classList.add("hidden");
+ $("inbox-personal-channels").hidden=false;$("inbox-personal-channels").classList.remove("hidden");$("send-inapp").hidden=true;$("send-inapp").classList.add("hidden");$("send-whatsapp").hidden=true;$("send-whatsapp").classList.add("hidden");$("info-toggle").hidden=true;$("info-toggle").classList.add("hidden");
  for(const item of document.querySelectorAll("[data-filter=waiting],[data-filter=bot],[data-tab=waiting],[data-tab=bot]")){item.hidden=true;item.classList.add("hidden");}
 }
 const pushClient=window.CL360Push?.setup({db,url:URL,key:KEY,scope:messageScope,getActor:()=>user?.id,onStatus:message=>{$("install-hint").textContent=message;}});
@@ -192,6 +192,13 @@ async function sendFacebook(t,body){
 }
 function updateComposer(){
  const t=threads.find(x=>x.id===activeId),c=t&&candidate(t.candidate_id);
+ if(personalMessenger){
+  const owns=personalDraftScope(t,user?.id);
+  $("reply").disabled=!owns;$("send-inapp").disabled=true;$("copy").hidden=false;$("copy").disabled=!owns||!$("reply").value.trim();
+  $("channel-state").textContent="· Messenger · Solo borradores";
+  $("reply-hint").textContent=owns?"Puedes editar o copiar el borrador. No se envía desde esta bandeja.":"Los borradores solo están disponibles en tus conversaciones abiertas.";
+  return;
+ }
  if(t?.channel==="messenger"){
   const blocked=t.status==="closed"||(t.handler_id&&t.handler_id!==user?.id);
   const pending=messengerPending(t);
@@ -256,7 +263,7 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  });
  if(preserveDraft&&oldHeight>0&&oldHeight-oldScroll>timeline.clientHeight+75)timeline.scrollTop=oldScroll;
  else timeline.scrollTop=timeline.scrollHeight;
- if(personalMessenger){$("human-controls").replaceChildren();return;}
+ if(personalMessenger){const wrap=$("human-controls");wrap.replaceChildren();if(!error&&personalDraftScope(t,user?.id))appendAndyDraftControls(wrap,t);updateComposer();return;}
  renderActions(t);
  renderContext(t,data||[],live.error?null:live.data);
 }
@@ -415,8 +422,17 @@ function appendAndyMemoryControls(wrap,t){
  };
  wrap.append(b);
 }
+function personalDraftScope(t,actor){
+ return Boolean(actor&&t?.channel==="messenger"&&t.id===activeId&&user?.id===actor&&t.status==="human"&&t.handler_id===actor);
+}
+async function verifyPersonalDraft(t,actor){
+ if(!personalDraftScope(t,actor))return false;
+ const {data,error}=await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
+ const current=threads.find(x=>x.id===t.id);
+ return !error&&Array.isArray(data)&&personalDraftScope(current,actor)&&current.externalId===t.externalId&&data.some(x=>x.id===t.externalId&&x.assigned_user_id===actor&&!["closed","archived"].includes(x.status));
+}
 function appendAndyDraftControls(wrap,t){
- if(t.status==="closed"||(t.handler_id&&t.handler_id!==user?.id))return;
+ if(t.status==="closed"||(t.handler_id&&t.handler_id!==user?.id)||(personalMessenger&&!personalDraftScope(t,user?.id)))return;
  const topics={auto:"Siguiente paso según memoria",greeting:"Saludo y nombre",vacancies:"Vacantes disponibles",schedule:"Turnos y disponibilidad",experience:"Experiencia laboral",pay_frequency:"Frecuencia de pago",benefits:"Prestaciones",uniform:"Uniforme y equipo",start:"Proceso de ingreso",application:"Cómo postularse",handoff:"Derivar a Astrid"};
  const select=document.createElement("select");select.setAttribute("aria-label","Tema de respuesta de Andy");
  for(const [value,label] of Object.entries(topics)){const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);}
@@ -429,6 +445,7 @@ function appendAndyDraftControls(wrap,t){
   try{
    const {data:{session},error}=await db.auth.getSession();
    if(error||!session||session.user.id!==actor)throw Error("SESSION");
+   if(personalMessenger&&!(await verifyPersonalDraft(t,actor)))throw Error("SCOPE");
    const {data:mem,error:memoryError}=await db.rpc("cl360_messenger_memory",{p_conversation:t.externalId});
    if(memoryError||!mem)throw Error("MEMORY");
    if(activeId!==t.id||user?.id!==actor)return;
@@ -436,13 +453,14 @@ function appendAndyDraftControls(wrap,t){
    if(!["greeting","vacancies","schedule","experience","pay_frequency","benefits","uniform","start","application","handoff"].includes(topic))throw Error("TOPIC");
    const response=await fetch(URL+"/functions/v1/cl360-messenger-draft",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({conversationId:t.externalId,topic,jobSlug:mem.job_slug||""})});
    const result=await response.json().catch(()=>null);
-   if(!response.ok||result?.ok!==true||typeof result.draft!=="string")throw Error(result?.code||"UNAVAILABLE");
+   if(!response.ok||result?.ok!==true||typeof result.draft!=="string"||!result.draft.trim()||result.draft.length>2000)throw Error(result?.code||"UNAVAILABLE");
+   if(personalMessenger&&!(await verifyPersonalDraft(t,actor)))return;
    if(activeId!==t.id||user?.id!==actor||$("reply").value!==initial||messengerPending(t)||messengerSending)return;
    const current=threads.find(x=>x.id===t.id);
    if(!current||current.status==="closed"||(current.handler_id&&current.handler_id!==actor))return;
    $("reply").value=result.draft;resizeReply();updateComposer();$("reply-hint").textContent="Borrador de Andy. Revisa y edita antes de enviar; aún no se ha enviado.";
   }catch{if(activeId===t.id&&user?.id===actor)$("reply-hint").textContent="Andy no pudo preparar la sugerencia. Puedes escribir una respuesta manual.";}
-  finally{andyDraftBusy=false;button.disabled=false;button.textContent="Sugerir con Andy";if(activeId===t.id&&user?.id===actor){const hint=$("reply-hint").textContent;const current=threads.find(x=>x.id===t.id);if(current)renderActions(current);$("reply-hint").textContent=hint;}}
+  finally{andyDraftBusy=false;button.disabled=false;button.textContent="Sugerir con Andy";if(activeId===t.id&&user?.id===actor){const hint=$("reply-hint").textContent;const current=threads.find(x=>x.id===t.id);if(current&&!personalMessenger)renderActions(current);$("reply-hint").textContent=hint;}}
  };
  wrap.append(select,button);
 }
