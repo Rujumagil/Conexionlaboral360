@@ -31,6 +31,13 @@ const db={from(table){
   await page.addScriptTag({content:fixture+appCode+(personal?'window.fixture.records.push({...base,source_row:8,recruiter_user_id:"someone-else",full_name:"Otra reclutadora mismo equipo"},{...base,source_row:9,recruiter_user_id:null,full_name:"Sin asignar"});':'')+'\nrenderWeeklyWork({panel:$("pilot-weekly-work"),actorId:user.id,actorName:"Reclutadora de ejemplo",initialTab:"agenda",personal:'+personal+',isValid:()=>true});'});
   const agenda=page.locator(".ww-appointment-calendar"),list=agenda.locator(".ac-list");
   await list.getByRole("button",{name:"Persona ficticia C"}).waitFor();
+  if(personal){
+   await page.evaluate(()=>renderWeeklyWork({panel:document.querySelector("#pilot-weekly-work"),actorId:"tester",actorName:"Reclutadora de ejemplo",initialTab:"agenda",initialDay:"2026-12-16",initialResult:window.fixture.records[0],personal:true,isValid:()=>true}));
+   const target=agenda.locator("article").filter({hasText:"Persona ficticia A"});
+   await target.getByRole("button",{name:"Asistió",exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>window.fixture.events.length),0);
+   await target.locator("summary").click();
+  }
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.equal(await agenda.getAttribute("data-mode"),width===390?"day":"week");
   assert.equal(await page.getByRole("button",{name:"Exportar PDF"}).isVisible(),false);
