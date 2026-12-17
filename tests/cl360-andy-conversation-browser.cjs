@@ -71,9 +71,12 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
    await ask("¿Y ella asistió?","sin resultado");
    await ask("Reprograma su cita","No hice cambios");
    await ask("Háblame de Doble Registro","2 registros que coinciden");
-   await ask("¿Y su teléfono?","Puedo seguir el hilo");
+   const beforeAmbiguous=await page.evaluate(()=>window.fixture.reads.length);
+   const unresolved=await ask("¿Y su teléfono?","¿Quieres revisar tus citas");
+   assert.doesNotMatch(unresolved,/5550100000/);
+   assert.equal(await page.evaluate(()=>window.fixture.reads.length),beforeAmbiguous);
    const reads=await page.evaluate(()=>window.fixture.reads.length);
-   await ask("¿Cuántas contrataciones del equipo esta semana?","solo consulto tu gestión");
+   await ask("¿Cuántas contrataciones del equipo esta semana?","Para ver el total del equipo, abre Rendimiento compartido");
    assert.equal(await page.evaluate(()=>window.fixture.reads.length),reads);
    await ask("¿Cuántas contrataciones registré esta semana?","1 contratación registrada");
    await ask("¿Y la semana pasada?","0 contrataciones registradas");
@@ -83,9 +86,9 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
    assert.match(await last.innerText(),/Empieza por el de.*9:00/);
    await ask("¿Cuál atiendo primero?","2 seguimientos vencidos");
    await ask("¿Qué seguimientos tengo mañana?","1 seguimiento pendiente");
-   await ask("¿Qué seguimientos tengo vencidos mañana?","No veo seguimientos vencidos");
+   await ask("¿Qué seguimientos tengo vencidos mañana?","No encontré seguimientos vencidos");
    const beforeTeam=await page.evaluate(()=>window.fixture.reads.length);
-   await ask("¿Qué seguimientos vencidos tiene todo el equipo?","solo consulto tu gestión");
+   await ask("¿Qué seguimientos vencidos tiene todo el equipo?","Para ver el total del equipo, abre Rendimiento compartido");
    assert.equal(await page.evaluate(()=>window.fixture.reads.length),beforeTeam);
    await ask("Manda recordatorio a los seguimientos vencidos","No hice cambios");
    assert.equal(await page.evaluate(()=>window.fixture.reads.filter(r=>r.table==="cl360_followups").every(r=>r.eq.assigned_user_id==="staff-a"&&r.eq.workspace_id==="qa"&&r.eq.status==="pending")),true);
@@ -93,8 +96,9 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
    await ask("¿Qué seguimientos tengo vencidos?","No pude verificar los datos");
    await ask("Citas de mañana","No pude verificar los datos");
    await page.evaluate(()=>window.fixture.ignoreScope=false);
-   await ask("Cambiemos de tema","Empecemos de nuevo");
-   await ask("¿Y mañana?","Quieres revisar citas");
+   await ask("Cambiemos de tema","Qué quieres revisar primero");
+   await ask("¿Y mañana?","Qué quieres revisar mañana: citas");
+   await ask("¿Cuántas citas tengo hoy?","Hoy: 1 cita registrada");
    await page.evaluate(()=>window.fixture.fail=true);
    await ask("Citas de hoy","No pude verificar los datos");
   }else{
