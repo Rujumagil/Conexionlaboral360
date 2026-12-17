@@ -89,4 +89,13 @@ const W=(id)=>({p_workspace:id});
  assert.deepEqual((await snap(recruiter)).applications.map(x=>x.id),[mine.id]);
  assert.equal(sql("select legacy_note from public.cl360_weekly_work_records where id='legacy-sentinel';"),'unchanged fixture');
  console.log('PASS: revocation takes effect on existing session; recruiter and legacy fixture unchanged');
+
+ // Exercise the control-plane rollback without deleting companies, membership, or legacy records.
+ sql('update public.cl360_saas_platform_operators set active=false where user_id='+safe(operator.id)+';');
+ denied(await rpc('cl360_saas_platform_overview',{},operator.token),'platform role rollback applies to existing session');
+ assert.deepEqual((await snap(recruiter)).applications.map(x=>x.id),[mine.id]);
+ assert.deepEqual((await snap(coordinator)).applications.map(x=>x.id),[other.id]);
+ assert.equal(sql("select legacy_note from public.cl360_weekly_work_records where id='legacy-sentinel';"),'unchanged fixture');
+ console.log('PASS: platform rollback revokes only the separate control-plane role, leaves existing recruiter work unchanged');
+
 })().catch(e=>{console.error(e.message);process.exitCode=1});
