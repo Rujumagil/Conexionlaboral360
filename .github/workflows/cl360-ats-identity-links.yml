@@ -5,6 +5,7 @@ on:
       - 'crm/app.js'
       - 'docs/cl360-ats-confirmed-identity-links.sql'
       - 'tests/cl360-ats-identity-links.*'
+      - 'tests/cl360-ats-consolidated-view.test.cjs'
       - '.github/workflows/cl360-ats-identity-links.yml'
 permissions:
   contents: read
@@ -30,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check crm/app.js && node --test tests/cl360-ats-identity-links.test.cjs
+      - run: node --check crm/app.js && node --test tests/cl360-ats-identity-links.test.cjs tests/cl360-ats-consolidated-view.test.cjs
       - name: Validate RLS and audit on disposable database
         run: psql -h 127.0.0.1 -U postgres -d cl360_test -v ON_ERROR_STOP=1 -f tests/cl360-ats-identity-links.sql
         env:
