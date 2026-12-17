@@ -1,0 +1,36 @@
+name: CL360 SaaS Platform Administration QA
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-saas-access-foundation.sql'
+      - 'docs/cl360-saas-platform-admin.sql'
+      - 'tests/cl360-saas-platform-admin.sql'
+      - 'saas/platform/**'
+      - '.github/workflows/cl360-saas-platform-admin.yml'
+permissions:
+  contents: read
+jobs:
+  platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: cl360_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check saas/platform/platform.js
+      - run: psql -h localhost -U postgres -d cl360_test -v ON_ERROR_STOP=1 -f tests/cl360-saas-platform-admin.sql
+        env:
+          PGPASSWORD: disposable_test_only
