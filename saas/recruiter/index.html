@@ -48,5 +48,9 @@
 <label>Lugar o referencia (opcional)<input id="interview-location" maxlength="180"></label>
 <p id="interview-timezone" class="hint"></p><div class="interview-actions"><button id="interview-save" class="primary" type="submit">Programar entrevista</button><button id="interview-reset" type="button" hidden>Cancelar edición</button></div></form>
 <p id="interview-coverage" class="hint"></p><div id="interview-list" class="interview-list"></div>
+<section id="andy-interview-review" class="panel andy-priorities" hidden aria-labelledby="andy-interview-title">
+<h3 id="andy-interview-title" tabindex="-1">Andy · Confirma la reprogramación</h3><p id="andy-interview-summary" role="status"></p>
+<p class="hint">Al confirmar, se comprueba que el horario siga libre y se guarda la fecha anterior en el historial. No se envían mensajes.</p>
+<div class="interview-actions"><button type="button" class="primary" id="andy-interview-confirm">Confirmar cambio</button><button type="button" id="andy-interview-discard">Descartar borrador</button></div></section>
 <h3>Historial de citas</h3><ol id="interview-events" class="interview-events"></ol></section>
 <section class="panel" id="history" hidden><div class="heading"><h2>Historial de postulación</h2><button id="history-close">Cerrar</button></div><p id="history-name"></p><ol id="events"></ol></section></div></section></main></body></html>
