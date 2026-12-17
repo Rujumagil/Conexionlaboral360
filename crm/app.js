@@ -442,7 +442,7 @@ async function mountTeamPilot(actor,profile){
  fillFilter(ownerFilter,Array.from(new Map(rows.filter(r=>r.recruiter_user_id).map(r=>[r.recruiter_user_id,r.recruiter||"Sin responsable"]))).sort((a,b)=>a[1].localeCompare(b[1],"es")),"Todos los responsables");
  fillFilter(weekFilter,Array.from(new Set(rows.map(r=>r.week_start))).sort().reverse().map(d=>[d,"Semana del "+d]),"Todas las semanas");loadState="ready";refreshMonth.setRecords(rows,"ready");page=1;drawHome();draw();if(!dossierArea.hidden)await readDirectoryGroups(current,preferredMode);
  }catch{if(valid()&&current===version){rows=[];identityGroups=[];groupState="unavailable";viewMode.value="records";viewMode.disabled=true;viewMessage.textContent="Agrupación no disponible.";loadState="error";refreshMonth.setRecords([],"error");nav.hidden=true;list.replaceChildren();status.textContent="No se pudo verificar el acceso a los registros. Actualiza para reintentar.";drawHome();}}finally{if(valid()&&current===version){refresh.disabled=false;homeReload.disabled=false;}}}
- search.oninput=sortMode.onchange=ownerFilter.onchange=weekFilter.onchange=situationFilter.onchange=appointmentFilter.onchange=viewMode.onchange=()=>{page=1;draw();};prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};refresh.onclick=()=>{void loadPilot();};dossierArea.hidden=true;const requested=new URLSearchParams(location.search);if(requested.get("vista")==="resumen"||requested.get("tab")==="agenda")showWeekly(null,requested.get("tab")==="agenda"?"agenda":null);else if(requested.get("vista")==="candidatos"||/\/candidatos\/?$/.test(location.pathname))showDossiers();else showHome();mountPrivateAndy({root,actorId:actor.id,valid,openWeekly:showWeekly});
+ search.oninput=sortMode.onchange=ownerFilter.onchange=weekFilter.onchange=situationFilter.onchange=appointmentFilter.onchange=viewMode.onchange=()=>{page=1;draw();};prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};refresh.onclick=()=>{void loadPilot();};dossierArea.hidden=true;const requested=new URLSearchParams(location.search);if(requested.get("vista")==="resumen"||requested.get("tab")==="agenda")showWeekly(null,requested.get("tab")==="agenda"?"agenda":null);else if(requested.get("vista")==="candidatos"||/\/candidatos\/?$/.test(location.pathname))showDossiers();else showHome();mountPrivateAndy({root,actorId:actor.id,valid,openWeekly:showWeekly,openDirectory:showDossiers});
 }
 async function checkAuth(){
   if(!db){$("login-error").textContent="No se pudo cargar la biblioteca de autenticación. Revisa tu conexión.";return;}
@@ -800,7 +800,7 @@ function privateAndyAnswer(question,selected){
  }
  if(/vacante|puesto/.test(q))return {text:"Vacantes activas:\n"+jobs.filter(j=>j.status==="active").map(j=>title(j.slug)+" · "+(j.location||"Ubicación sin registrar")+" · "+(j.shift||"Turno sin registrar")).join("\n"),target:"vacantes"};
  if(/mensaje|conversacion|messenger|andy|rendimiento|resultado/.test(q))return {text:(!operationsLoaded||messengerUnavailable?"Messenger no disponible.":"Messenger: "+messengerContacts.length+" conversaciones cargadas; "+messengerContacts.filter(x=>x.candidate_id).length+" vinculadas a expedientes; "+messengerContacts.filter(x=>Number(x.andy?.sent_count)>0).length+" con respuesta de Andy.")+"\nExpedientes registrados: "+candidates.length,target:"conversaciones"};
- if(/candidato|postulante|expediente/.test(q))return {text:"Hay "+candidates.length+" expedientes cargados. Para consultar uno, selecciónalo arriba o escribe su nombre completo.",target:"candidatos"};
+ if(/candidato|postulante|expediente/.test(q))return {text:"Hay "+candidates.length+" expedientes cargados. Para consultar uno, abre Opciones para seleccionarlo o escribe su nombre completo.",target:"candidatos"};
  return {text:"No estoy segura de qué información necesitas. ¿Te refieres a un candidato, a tus pendientes o a los resultados del reclutamiento?"};
 }
 
@@ -832,9 +832,17 @@ function andyAgendaReadPeriod(question,now=Date.now()){
  else if(!/\bhoy\b/.test(q))return null;
  const iso=d=>d.toISOString().slice(0,10);return {from:iso(start)+"T00:00:00-06:00",until:iso(end)+"T00:00:00-06:00",label,kind:/\bentrevistas?\b/.test(q)?"interview":/\bllamadas?\b/.test(q)?"call":/\bcitas?\b/.test(q)?"appointment":"all"};
 }
+function andyContinueStaffAgenda(question,prior){
+ if(!prior)return question;
+ const q=andyUnderstand(question).q.replace(/[.,;:]+/g," ").trim();
+ const period=q.match(/^(?:y )?(hoy|ayer|manana|pasado manana|esta semana|la proxima semana|la semana que viene|la siguiente semana|proxima semana)$/);
+ if(!period)return question;
+ const kind={interview:"entrevistas",call:"llamadas",appointment:"citas",all:"agenda"}[prior.kind];
+ return kind?"Que "+kind+" tengo "+period[1]:question;
+}
 async function andyReadAgenda(question){
  const p=andyAgendaReadPeriod(question);if(!p)return null;const actor=user?.id;if(!actor)return {text:"Inicia sesión para consultar tu agenda."};
- const results=await Promise.all([db.from("cl360_followups").select("id,candidate_id,title,due_at,status,assigned_user_id").eq("workspace_id",WS).eq("assigned_user_id",actor).eq("status","pending").gte("due_at",p.from).lt("due_at",p.until).order("due_at").limit(500),db.from("cl360_weekly_work_records").select("full_name,appointment_at,source_sheet,source_row").eq("workspace_id",WS).eq("recruiter_user_id",actor).gte("appointment_at",p.from).lt("appointment_at",p.until).order("appointment_at").limit(500)]);
+ const results=await Promise.all([db.from("cl360_followups").select("id,candidate_id,title,due_at,status,assigned_user_id").eq("workspace_id",WS).eq("assigned_user_id",actor).eq("status","pending").gte("due_at",p.from).lt("due_at",p.until).order("due_at").limit(500),db.from("cl360_weekly_work_records").select("full_name,appointment_at,appointment_status").eq("workspace_id",WS).eq("recruiter_user_id",actor).neq("appointment_status","cancelled").gte("appointment_at",p.from).lt("appointment_at",p.until).order("appointment_at").limit(500)]);
  if(!canLoad||user?.id!==actor)return {text:"La sesión cambió. Vuelve a consultar."};
  const [tasks,weekly]=results,filter=t=>p.kind==="all"||p.kind==="appointment"&&(/\bcitas?\b/i.test(t.title)||followupKind(t.title)==="interview")||followupKind(t.title)===p.kind;
  const rows=(tasks.data||[]).filter(filter),appointments=p.kind==="all"||p.kind==="appointment"?(weekly.data||[]):[];
@@ -842,7 +850,7 @@ async function andyReadAgenda(question){
  const lines=["Para "+p.label+" ("+p.from.slice(0,10)+(p.label.includes("semana")?" en adelante":"")+", hora de Guadalajara), en tu cuenta:"];
  if(tasks.error)lines.push("No pude consultar la agenda del CRM.");else{lines.push("Agenda CRM: "+rows.length+(tasks.data?.length===500?" o más":"")+" actividades pendientes del tipo solicitado.");for(const t of rows.slice(0,8))lines.push("• "+t.title+" · "+fmtAgenda(t.due_at));}
  if(p.kind==="appointment"||p.kind==="all"){if(weekly.error)lines.push("No pude consultar las citas del resumen semanal.");else{lines.push("Resumen semanal: "+appointments.length+(weekly.data?.length===500?" o más":"")+" citas con fecha registrada.");for(const t of appointments.slice(0,8))lines.push("• "+(t.full_name||"Sin nombre")+" · "+fmtAgenda(t.appointment_at));lines.push("Las dos fuentes se muestran por separado para no contar dos veces una misma cita. No incluyo citas sin fecha confirmada.");}}
- return {text:lines.join("\n"),target:"seguimientos"};
+ return {text:lines.join("\n"),target:"seguimientos",staffAgenda:tasks.error||(p.kind==="appointment"||p.kind==="all")&&weekly.error?null:{kind:p.kind,label:p.label}};
 }
 function andyPersonSearch(question){
  const q=andyUnderstand(question).q.replace(/[.,;:]/g," ").trim();
@@ -1009,7 +1017,7 @@ function andyAgendaStep(d,answer,people,selection,now=Date.now()){
  if(d.step==="candidate"){
   const matches=people.filter(c=>norm(c.full_name)===n);
   const c=n==="seleccionado"&&selection?.kind==="candidate"?people.find(c=>c.id===selection.id):matches.length===1?matches[0]:null;
-  if(!c)return {text:"Escribe el nombre completo del candidato o elige su expediente arriba y escribe «seleccionado». Necesito identificarlo sin confusiones."};
+  if(!c)return {text:"Escribe el nombre completo del candidato o abre Opciones, elige su expediente y escribe «seleccionado». Necesito identificarlo sin confusiones."};
   d.id=c.id;d.name=c.full_name;d.step="title";return {text:"Perfecto, vamos a organizar la "+(d.kind==="interview"?"entrevista":"tarea")+" de "+c.full_name+". ¿Qué actividad quieres anotar? Por ejemplo, "+(d.kind==="interview"?"entrevista presencial":"llamar para confirmar disponibilidad")+"."};
  }
  if(d.step==="title"){
@@ -1272,40 +1280,113 @@ async function andyGoalRead(week,valid){
  return {text,target:"executive"};
 }
 
-async function andyTeamWeeklyAnswer(question,pilot,valid){
- const u=andyUnderstand(question),q=u.q;
+function andyTeamPeriod(q,now=Date.now()){
+ const day=appointmentLocalDay(new Date(now)), week=weeklyWorkPeriod(day).start;
+ if(/todo el historico|todo el periodo|sin limite de fecha/.test(q))return {label:"todo el histórico",from:null,to:null};
+ const monthShift=/\b(el )?mes (pasado|anterior)\b/.test(q)?-1:/\b(este mes|mes actual)\b/.test(q)?0:null;
+ if(monthShift!==null)return {label:monthShift?"el mes pasado":"este mes",from:appointmentMonth(day,monthShift),to:appointmentMonth(day,monthShift+1)};
+ const weekShift=/\b(semana pasada|semana anterior)\b/.test(q)?-7:/\b(proxima semana|semana que viene|siguiente semana)\b/.test(q)?7:/\b(esta semana)\b/.test(q)?0:null;
+ if(weekShift!==null)return {label:weekShift<0?"la semana pasada":weekShift>0?"la próxima semana":"esta semana",from:appointmentShiftDay(week,weekShift),to:appointmentShiftDay(week,weekShift+7)};
+ const rolling=q.match(/\bultimos (7|30|90) dias\b/);
+ if(rolling)return {label:"los últimos "+rolling[1]+" días",from:appointmentShiftDay(day,1-Number(rolling[1])),to:appointmentShiftDay(day,1)};
+ const match=q.match(/\b(pasado manana|manana|ayer|hoy)\b/);
+ if(!match)return null;
+ const delta={"pasado manana":2,manana:1,ayer:-1,hoy:0}[match[1]];
+ return {label:["ayer","hoy","mañana","pasado mañana"][delta+1],from:appointmentShiftDay(day,delta),to:appointmentShiftDay(day,delta+1)};
+}
+async function andyTeamWeeklyAnswer(question,pilot,valid,prior=null,now=Date.now()){
+ if(!valid())return {text:"La sesión cambió. Vuelve a abrir el chat.",context:null};
+ const u=andyUnderstand(question),q=u.q.replace(/[.,;:]+/g," ").replace(/\s+/g," ").trim();
+ const reply=(text,target=null,context=undefined)=>({text,target,context});
+ if(/^(?:cambiemos de tema|otro tema|empezar de nuevo|reiniciar(?: el)? contexto)$/.test(q))return reply("Listo. Empecemos de nuevo. ¿Vemos citas, candidatos o resultados?",null,null);
  const greeting=andySmallTalk(question);if(greeting)return greeting;
- if(u.negated||u.hypothetical)return {text:"No haré cambios. Puedo consultar la información registrada del equipo."};
- if(/messenger|publicidad|campana|marketing|pipeline|postulacion formal|meta ads/.test(q))return {text:"Tu acceso a Andy está conectado al trabajo semanal del equipo. Messenger, campañas y pipeline formal todavía no están habilitados en esta cuenta."};
- if(u.action||/\b(crear|agregar|guardar|editar|cambiar|modificar|registrar|programar|agendar|cancelar|reprogramar)\b/.test(q)&&!/\b(cuantos|cuantas|que|cuando)\b/.test(q))return {text:"Puedo orientarte. Para registrar o editar datos y citas usa el formulario de Trabajo semanal; ahí tú confirmas los cambios. No he guardado nada.",target:"resumen"};
- const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
- const fmt=v=>v?new Intl.DateTimeFormat("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}).format(new Date(v)):"Sin fecha confirmada";
- const read=async filter=>{const rows=[];for(let offset=0;offset<10000;offset+=200){let query=db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,experience,information,viable,hired,departure,work_date,appointment_at").eq("workspace_id",WS);query=filter(query);const result=await query.order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||result.error||!Array.isArray(result.data))throw Error("read");rows.push(...result.data);if(result.data.length<200)return rows;}throw Error("limit");};
- const onlyMine=/\b(mis|mios|mias|yo|registre yo|mi trabajo)\b/.test(q),onlyAstrid=/\bastrid\b/.test(q)&&/\b(registros|resultados|candidatos|contratados|viables|trabajo)\b/.test(q);
- const scope=query=>onlyMine?query.eq("recruiter_user_id",pilot.actorId):onlyAstrid?query.eq("recruiter","Astrid Araiza"):query;
- const scopeLabel=onlyMine?"tus registros":onlyAstrid?"los registros de Astrid":"los registros compartidos del equipo";
- const agenda=andyAgendaReadPeriod(question);
- if(agenda||/\b(agenda|citas|entrevistas|calendario|llamadas)\b/.test(q)&&!/expediente de|informacion de|datos de/.test(q)){
-  if(agenda&&["interview","call"].includes(agenda.kind)||/\b(entrevistas|llamadas)\b/.test(q)&&!/citas/.test(q))return {text:"En Trabajo semanal las citas no distinguen entre llamadas y entrevistas. Puedo consultar las citas con fecha registrada; la agenda CRM formal aún no está habilitada.",target:"resumen"};
-  const rows=await read(query=>{let x=scope(query).not("appointment_at","is",null);if(agenda)x=x.gte("appointment_at",agenda.from).lt("appointment_at",agenda.until);return x;});
-  rows.sort((a,b)=>String(a.appointment_at).localeCompare(String(b.appointment_at)));return {text:"En "+scopeLabel+" encontré "+rows.length+" citas con fecha "+(agenda?agenda.label:"registrada en el histórico autorizado")+".\n"+rows.slice(0,12).map(r=>"• "+(r.full_name||"Sin nombre")+" · "+fmt(r.appointment_at)).join("\n")+"\nLas posibles citas sin fecha confirmada no están incluidas.",target:"resumen"};
+ const write=/\b(?:crea|crear|registra|registrar|edita|editar|agrega|agregar|cambia|cambiar|guarda|guardar|reprograma|reprogramar|agenda(?:la|lo|me)|agendar|cancela|cancelar|elim(?:ina|inar)|borra|borrar|manda|mandar|envia|enviar|contacta|contactar|mueve|mover|marca|marcar|programa|programar)\b/;
+ if(u.negated||u.hypothetical||u.action||write.test(q)) {
+  if(!u.action&&!u.negated&&!u.hypothetical&&/^\b(?:cuantos|cuantas)\b/.test(q)&&/\bregistrar\b/.test(q)&&!/\b(guardar|crea|borra|envia)\b/.test(q))return reply("Puedo consultar lo registrado, no iniciar cambios. ¿Qué dato quieres revisar?",null,null);
+  return reply("No hice cambios. Desde aquí puedo revisar el contexto y orientarte; si quieres registrar o reprogramar una cita, confírmalo en la agenda.","agenda");
  }
- const terms=andyDossierTerms(question)||andyPersonSearch(question);
- if(terms?.length){const rows=await read(query=>query),hits=rows.filter(r=>terms.every(t=>norm(r.full_name).replace(/[^a-z0-9 ]/g," ").split(/\s+/).includes(t)));
-  if(!hits.length)return {text:"No encontré ese nombre en el trabajo semanal autorizado. Prueba con el nombre completo.",target:"resumen"};
-  if(hits.length>1)return {text:"Encontré "+hits.length+" registros. No los combinaré sin verificar su identidad.\n"+hits.slice(0,8).map(r=>"• "+r.full_name+" · "+(r.zone||"Sin zona")+" · "+r.week_start).join("\n"),target:"resumen"};
-  const r=hits[0],v=x=>x||"Sin registrar";return {text:r.full_name+" · Registro semanal "+r.week_start+"\n• Responsable: "+v(r.recruiter)+"\n• Zona: "+v(r.zone)+"\n• Teléfono: "+v(r.phone)+"\n• Experiencia: "+v(r.experience)+"\n• Observaciones: "+v(r.information)+"\n• Viabilidad registrada: "+v(r.viable)+"\n• Contratación: "+v(r.hired)+"\n• Cita: "+fmt(r.appointment_at)+"\nDatos declarados; no es una nueva evaluación.",target:"resumen"};
+ if(/\b(messenger|publicidad|campanas?|marketing|pipeline|meta ads)\b/.test(q))return reply("Este chat ve el trabajo semanal y la agenda. No tengo acceso aquí a Messenger, campañas ni al pipeline formal.",null,null);
+ const explicitScope=/\b(del equipo|todo el equipo|en equipo|compartid[oa]s?)\b/.test(q)?"team":/\b(mis|mios|mias|yo|registre yo|mi trabajo|solo las mias|solo los mios)\b/.test(q)?"mine":/\b(?:de|con|solo) astrid\b/.test(q)?"astrid":null;
+ const scopeKey=explicitScope||prior?.scope||"team";
+ const scopeLabel={mine:"tus registros",astrid:"los registros de Astrid",team:"los registros autorizados del equipo"}[scopeKey];
+ const scope=(v,key=scopeKey)=>key==="mine"?v.eq("recruiter_user_id",pilot.actorId):key==="astrid"?v.eq("recruiter","Astrid Araiza"):v;
+ const period=andyTeamPeriod(q,now);
+ const clean=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g," ").trim();
+ const columns="week_start,source_sheet,source_row,imported_at,recruiter,full_name,appointment_at,appointment_status,viable,hired,hired_on";
+ const read=async(fields,filter)=>{const rows=[];for(let offset=0;offset<10000;offset+=200){
+  const query=filter(db.from("cl360_weekly_work_records").select(fields).eq("workspace_id",WS));
+  const result=await query.order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);
+  if(!valid()||result.error||!Array.isArray(result.data))throw Error("andy_weekly_read");
+  rows.push(...result.data);if(result.data.length<200)return rows;
+ }throw Error("andy_weekly_limit");};
+ const range=(query,field,p,timestamp=false)=>{
+  const suffix=timestamp?"T00:00:00-06:00":"";
+  return p.from?query.gte(field,p.from+suffix).lt(field,p.to+suffix):query;
+ };
+ const formatDate=v=>v?new Intl.DateTimeFormat("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}).format(new Date(v)):"Sin fecha confirmada";
+ const state=r=>({pending:"sin resultado",attended:"asistió",no_show:"no asistió",cancelled:"cancelada"})[appointmentStatus(r)];
+ const next=/\b(que (?:me recomiendas|sigue|hago primero|debo atender|atiendo primero)|por donde empiezo|cual (?:es|va) (?:la primera|primero)|quien va primero|cual es la siguiente)\b/.test(q);
+ const agendaWord=/\b(agenda|citas?|entrevistas?|calendario|asistieron|asistencia|inasistencias?|canceladas?|vencidas?)\b/.test(q);
+ const hiring=/\b(contratacion(?:es)?|contratad[oa]s|contratamos|contrate)\b/.test(q);
+ const metric=hiring?"hired":/\bviables\b/.test(q)?"viable":null;
+ const candidatesWord=/\b(candidatos|postulantes|postulaciones|registros|resultados|rendimiento|productividad|resumen)\b/.test(q);
+ const pronoun=/\b(ella|el candidato|la candidata|esta persona|ese candidato|esa candidata|su|sus)\b/.test(q);
+ const namedText=q.match(/^(?:que paso con|busca a|como va) ([a-z ]{4,90})$/)?.[1];
+ const named=(!explicitScope&&!period&&!u.count&&!next&&!pronoun&&!hiring)?andyDossierTerms(question)||andyPersonSearch(question)||(namedText&&!/^(el |la |todo|reclutamiento|equipo)/.test(namedText)?namedText.split(" "):null):null;
+ const person=new Set(["person","person_field"]);
+ const field=/\b(telefono|celular|numero)\b/.test(q)?"phone":/\bexperiencia\b/.test(q)?"experience":/\b(zona|vive)\b/.test(q)?"zone":/\b(?:observaciones|notas)\b/.test(q)?"information":null;
+ if(named?.length || (person.has(prior?.mode)&&!explicitScope&&!period&&!u.count&&(pronoun||field||next||/\b(asistio|contrataron|que paso|su cita|seguimiento|estado|cuando es su cita)\b/.test(q)))){
+  let hits;
+  if(named?.length){
+   const rows=await read(columns,v=>scope(v,"team"));
+   hits=rows.filter(r=>named.every(term=>clean(r.full_name).split(/\s+/).includes(term)));
+  }else{
+   const ref=prior.ref;
+   hits=ref?await read(columns+(field?","+field:""),v=>scope(v,"team").eq("week_start",ref.week).eq("source_sheet",ref.sheet).eq("source_row",ref.row).eq("imported_at",ref.generation)):[];
+  }
+  if(!hits.length)return reply("No puedo confirmar ese expediente en tus registros autorizados. Dime el nombre completo y lo reviso de nuevo.","resumen",null);
+  if(hits.length!==1)return reply("Veo "+hits.length+" registros que coinciden. Para no confundirme de persona, abre el expediente correcto en Candidatos. No combiné los registros.","candidatos",null);
+  let r=hits[0];
+  const ref={week:r.week_start,sheet:r.source_sheet,row:r.source_row,generation:r.imported_at};
+  const context={mode:"person",scope:"team",ref,label:r.full_name||"Expediente"};
+  if(field&&!(field in r)){
+   const current=await read(columns+","+field,v=>scope(v,"team").eq("week_start",ref.week).eq("source_sheet",ref.sheet).eq("source_row",ref.row).eq("imported_at",ref.generation));
+   if(current.length!==1)return reply("No puedo confirmar ese dato en el expediente autorizado.","resumen",null);
+   r=current[0];
+  }
+  if(field){const title={phone:"Teléfono",experience:"Experiencia",zone:"Zona",information:"Observaciones"}[field];return reply(title+" de "+context.label+": "+(r[field]||"sin registrar")+".","resumen",context);}
+  const scheduled=r.appointment_at?"Su cita figura el "+formatDate(r.appointment_at)+" ("+state(r)+").":"No encuentro una cita con fecha en ese registro.";
+  if(next)return reply(context.label+": "+scheduled+" "+(!r.appointment_at?"Primero confirma su disponibilidad antes de agendar.":appointmentStatus(r)==="pending"&&Date.parse(r.appointment_at)<=now?"Primero verifica si asistió y registra el resultado en la agenda.":appointmentStatus(r)==="pending"?"Primero verifica que pueda asistir.":appointmentStatus(r)==="attended"?"Revisa el resultado de la entrevista antes de decidir el siguiente paso.":"Verifica si sigue interesada la persona antes de proponer otra fecha."),"agenda",context);
+  if(/asistio|cita|entrevista/.test(q)&&!named?.length)return reply(context.label+": "+scheduled,"agenda",context);
+  return reply("Encontré el expediente de "+context.label+". "+scheduled+" "+(r.hired_on&&clean(r.hired)==="si"?"Contratación registrada el "+r.hired_on+".":clean(r.hired)==="si"?"Está marcada la contratación, pero sin fecha efectiva.":"No veo una contratación confirmada en ese registro.")+" ¿Te interesa la cita o algún dato del expediente?","resumen",context);
  }
- if(/cuant|total|resumen|resultado|rendimiento|pendiente|contrat|viabl|registro|candidat|semana|productividad|estadistic/.test(q)){
-  const week=andyGoalWeek();let start=week.start,end=week.end,day=null,range="esta semana";
-  if(/semana pasada|semana anterior/.test(q)){end=start;start=new Date(Date.parse(start+"T00:00:00Z")-7*86400000).toISOString().slice(0,10);range="la semana pasada";}
-  else if(/historico|todos los|todo el/.test(q)){start=end=null;range="todo el histórico";}
-  else if(/\b(hoy|ayer)\b/.test(q)){const p=andyRegistrationPeriod("cuantos candidatos "+(/\bayer\b/.test(q)?"ayer":"hoy"));day=p.from.slice(0,10);range=p.label;start=end=null;}
-  else if(/este mes|mes pasado|ultimos \d+ dias/.test(q)){const p=andyRegistrationPeriod("cuantos candidatos "+q.match(/este mes|mes pasado|ultimos (?:7|30|90) dias/)?.[0]);if(!p)return {text:"Indica una semana, hoy, ayer o todo el histórico."};const rows=await read(query=>scope(query).gte("work_date",p.from.slice(0,10)).lt("work_date",p.until.slice(0,10)));return summarize(rows,scopeLabel,p.label,true);}
-  const rows=await read(query=>{let x=scope(query);if(day)x=x.eq("work_date",day);else if(start)x=x.gte("week_start",start).lt("week_start",end);return x;});return summarize(rows,scopeLabel,range,!!day);
+ const follow=Boolean(prior&&(period||explicitScope||next)&&!agendaWord&&!hiring&&!candidatesWord&&!metric);
+ const mode=agendaWord?"agenda":hiring?"hired":metric||candidatesWord?"summary":follow&&prior.mode!=="person"?prior.mode:next||/\bpendientes\b/.test(q)?"agenda":null;
+ if(!mode)return reply(period?"¿Quieres revisar citas, contrataciones o registros "+period.label+"?":"Puedo seguir el hilo sobre citas, resultados y candidatos. ¿Qué quieres revisar?");
+ const p=period||((prior&&prior.mode!=="person"&&(follow||agendaWord||hiring||metric))?prior.period:null)||andyTeamPeriod(mode==="agenda"?"hoy":"esta semana",now);
+ const context={mode,scope:scopeKey,period:p,metric:metric||(follow?prior.metric:null),label:(mode==="agenda"?"Citas":mode==="hired"?"Contrataciones":"Registros")+" · "+p.label+" · "+scopeLabel};
+ if(mode==="agenda"){
+  const rows=await read("appointment_at,appointment_status,full_name",v=>range(scope(v).not("appointment_at","is",null),"appointment_at",p,true));
+  rows.sort((a,b)=>Date.parse(a.appointment_at)-Date.parse(b.appointment_at));
+  const tally=appointmentDayCounts(rows),pending=rows.filter(r=>appointmentStatus(r)==="pending"),overdue=pending.filter(r=>Date.parse(r.appointment_at)<now);
+  const upcoming=pending.find(r=>Date.parse(r.appointment_at)>=now);
+  if(next){
+   const first=overdue[0]||upcoming;
+   return reply(first?(overdue.length?"Primero verifica el resultado de la cita de ":"Primero revisa la próxima cita de ")+(first.full_name||"un candidato sin nombre")+" · "+formatDate(first.appointment_at)+". "+(overdue.length?"Sigue sin resultado; no la cuento como inasistencia.":"Todavía no tiene resultado."):"No hay citas pendientes de atender "+p.label+" en "+scopeLabel+".","agenda",context);
+  }
+  if(/\b(asistieron|asistencia|inasistencias?|no llegaron)\b/.test(q))return reply("En "+scopeLabel+" "+p.label+": "+tally.attended+" asistieron y "+tally.no_show+" no asistieron. Las "+tally.pending+" sin resultado y las "+tally.cancelled+" canceladas se cuentan aparte.","agenda",context);
+  const focus=pending[0],focusLine=focus?" "+(overdue.length?"La primera que conviene revisar es la de ":"La primera pendiente es la de ")+(focus.full_name||"un candidato sin nombre")+" · "+formatDate(focus.appointment_at)+".":"";
+  return reply("En "+scopeLabel+" "+p.label+" hay "+tally.active+(tally.active===1?" cita no cancelada":" citas no canceladas")+(tally.cancelled?" y "+tally.cancelled+(tally.cancelled===1?" cancelada":" canceladas"):"")+". "+overdue.length+(overdue.length===1?" vencida sin resultado.":" vencidas sin resultado.")+focusLine,"agenda",context);
  }
- function summarize(rows,label,range,byDay){const st=weeklyHistoricalSummary(rows),m=new Map(st.rows),pending=rows.filter(r=>!r.full_name||!r.phone||!r.zone).length,groups=[...rows.reduce((map,r)=>map.set(r.recruiter,(map.get(r.recruiter)||0)+1),new Map())];return {text:"Resumen de "+label+" · "+range+":\n• Registros: "+rows.length+"\n• Viables (valoración humana): "+m.get("Viables (valoración humana)")+"\n• No viables: "+m.get("No viables")+"\n• Sin valoración: "+m.get("Sin valoración")+"\n• Contratados marcados: "+m.get("Contratados marcados")+"\n• Bajas: "+m.get("Bajas marcadas")+"\n• Citas con fecha: "+rows.filter(r=>r.appointment_at).length+"\n• Expedientes incompletos: "+pending+"\n"+groups.map(([name,n])=>"• "+name+": "+n+" registros").join("\n")+"\n"+(byDay?"Solo registros con fecha de trabajo declarada; los históricos sin fecha individual quedan fuera. ":"")+"Son registros, no personas únicas.",target:"resumen"};}
- return {text:"Puedo ayudarte a revisar los resultados semanales, consultar un candidato por nombre, ver citas registradas y encontrar pendientes. ¿Qué quieres revisar?"};
+ if(mode==="hired"){
+  const rows=await read("hired,hired_on",v=>range(scope(v).not("hired_on","is",null),"hired_on",p));
+  const count=rows.filter(r=>clean(r.hired)==="si").length;
+  return reply("En "+scopeLabel+" "+p.label+" hay "+count+" "+(count===1?"contratación registrada":"contrataciones registradas")+" por fecha efectiva. Una cita o asistencia no cuentan como contratación.","performance",context);
+ }
+ const byWeek=p.label.includes("semana"),useWorkDate=!!p.from&&!byWeek;
+ const rows=await read("viable",v=>range(scope(v),byWeek?"week_start":"work_date",p));
+ const viable=rows.filter(r=>clean(r.viable)==="si").length;
+ return reply((context.metric==="viable"?"En "+scopeLabel+" "+p.label+" hay "+viable+" registros con viabilidad marcada.":"En "+scopeLabel+" "+p.label+" hay "+rows.length+" registros de trabajo; "+viable+" tienen viabilidad marcada.")+(useWorkDate?" El corte usa la fecha de trabajo registrada.":"")+(next?" Para decidir qué atender primero, revisemos los pendientes de la agenda.":""),"performance",context);
 }
 function mountPrivateAndy(pilot=null){
  if(!(pilot?pilot.valid():canLoad)||document.getElementById("andy-private-launch"))return;
@@ -1313,7 +1394,18 @@ function mountPrivateAndy(pilot=null){
  const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls||"";if(text)x.textContent=text;return x;};
  if(!document.getElementById("andy-mobile-compact-style")){const st=document.createElement("style");st.id="andy-mobile-compact-style";st.textContent="@media(max-width:650px){ .andy-private-launch#andy-private-launch{width:56px;height:56px;min-height:56px;padding:5px!important;font-size:0!important;gap:0;right:12px;bottom:calc(82px + env(safe-area-inset-bottom,0px));justify-content:center;overflow:visible} .andy-private-launch#andy-private-launch::before{width:44px;height:44px} .andy-private-launch#andy-private-launch[data-count]:not([data-count=\"0\"])::after{content:attr(data-count);position:absolute;right:-3px;top:-3px;background:#b72d38;color:white;font-size:11px;font-weight:700;border:2px solid white;min-width:19px;height:19px;border-radius:20px;display:grid;place-items:center;box-sizing:border-box}}";document.head.append(st);}
  const launch=el("button","btn andy-private-launch","Hablar con Andy");launch.id="andy-private-launch";launch.type="button";
- const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("aria-label","Chat privado con Andy");
+ const pane=el("section","andy-private-pane hide");pane.id="andy-private-pane";pane.setAttribute("role","dialog");pane.setAttribute("aria-label","Chat privado con Andy");
+ const mobileChat=window.matchMedia("(max-width: 700px)"),viewport=window.visualViewport;
+ const adjustViewport=()=>{if(!mobileChat.matches||!viewport)return;pane.style.setProperty("--andy-view-height",viewport.height+"px");pane.style.setProperty("--andy-view-top",viewport.offsetTop+"px");};
+ const detachViewport=()=>{viewport?.removeEventListener("resize",adjustViewport);viewport?.removeEventListener("scroll",adjustViewport);};
+ pane.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){e.preventDefault();close.click();return;}
+  if(e.key!=="Tab"||!mobileChat.matches)return;
+  const items=[...pane.querySelectorAll("button,input,summary,select")].filter(x=>!x.disabled&&x.getClientRects().length);
+  const first=items[0],last=items.at(-1);
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+  if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+ });
  const head=el("div","andy-private-head"),h=el("div","andy-identity"),close=el("button","btn ghost","Cerrar");close.type="button";const identity=el("div","andy-identity-copy"),state=el("span","andy-state","Disponible");state.setAttribute("role","status");identity.append(el("span","","Andy · Compás Fly"),state);h.append(identity);head.append(h,close);pane.dataset.voiceState="ready";
  const brief=el("details","andy-proactive-brief"),briefTitle=el("summary","","Prioridades de hoy"),briefBody=el("div","");brief.append(briefTitle,briefBody);const note=el("p","small","Operaciones privadas con confirmación. La IA opcional recibe únicamente consultas generales predefinidas e indicadores agregados.");
  const aiToggle=el("input","");aiToggle.type="checkbox";aiToggle.disabled=!["owner","admin","manager"].includes(staffRole);
@@ -1322,6 +1414,7 @@ function mountPrivateAndy(pilot=null){
  const select=el("select","field");select.setAttribute("aria-label","Seleccionar candidato o conversación");let selected=null;
  function refreshSelect(){select.replaceChildren();const o=el("option","","Selecciona un candidato o conversación");o.value="";select.append(o);for(const [kind,rows] of [["candidate",candidates],["messenger",messengerContacts.filter(x=>!x.candidate_id)]])for(const row of rows){const op=el("option","",(row.full_name||row.display_name||"Sin nombre")+" · "+(kind==="candidate"?"Expediente":"Messenger"));op.value=kind+":"+row.id;select.append(op);}select.value=selected?selected.kind+":"+selected.id:"";}
  select.onchange=()=>{const [kind,id]=select.value.split(":");selected=id?{kind,id}:null;};
+ const pilotTopic=el("p","andy-chat-topic","");pilotTopic.setAttribute("aria-live","polite");
  const log=el("div","andy-private-log");log.setAttribute("role","log");log.setAttribute("aria-live","polite");
  const form=el("form","andy-private-form"),input=el("input","field");input.placeholder="Pregunta a Andy…";input.maxLength=500;input.required=true;input.setAttribute("aria-label","Pregunta privada");const send=el("button","btn yellow","Enviar");send.type="submit";form.append(input,send);
  
@@ -1331,9 +1424,9 @@ function mountPrivateAndy(pilot=null){
  const mic=el("button","btn ghost","🎙");mic.type="button";mic.title="Dictar mensaje";mic.setAttribute("aria-label","Dictar mensaje");mic.setAttribute("aria-pressed","false");mic.disabled=!SpeechRecognition;
  const voice=el("button","btn ghost","🔊");voice.type="button";voice.title="Leer última respuesta";voice.setAttribute("aria-label","Leer última respuesta");voice.disabled=!synth||!window.SpeechSynthesisUtterance;
  const voiceStatus=el("p","small","");voiceStatus.setAttribute("role","status");voiceStatus.setAttribute("aria-live","polite");voiceStatus.style.margin="0";
- const auto=el("input","");auto.type="checkbox";auto.disabled=voice.disabled;auto.checked=!auto.disabled;let voiceSessionOverride=null,greetingRead=false;
+ const auto=el("input","");auto.type="checkbox";auto.disabled=voice.disabled;auto.checked=!pilot&&!auto.disabled;let voiceSessionOverride=null,greetingRead=false;
  const autoLabel=el("label","small");autoLabel.style.cssText="display:flex;align-items:center;gap:6px";autoLabel.append(auto,document.createTextNode("Leer respuestas en voz alta"));
- const voiceControls=el("div","");voiceControls.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap";voiceControls.append(voice,autoLabel);
+ const voiceControls=el("div","andy-voice-options");voiceControls.append(voice,autoLabel);
  const live=el("button","btn ghost","Iniciar voz");live.type="button";live.disabled=mic.disabled||voice.disabled;live.setAttribute("aria-pressed","false");voiceControls.append(live);form.insertBefore(mic,send);
  let recognition=null,lastSpeech="",speaking=false,listening=false,utterance=null,liveActive=false,liveTimer=null;
  let neuralRun=null,neuralAudio=null,neuralUrl=null;
@@ -1385,7 +1478,8 @@ function mountPrivateAndy(pilot=null){
   if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}
   if(utterance){utterance=null;speaking=false;synth.cancel();}
   const u=new SpeechSynthesisUtterance(andySpeechText(value).replace(/\*\*/g,""));u.lang="es-MX";u.rate=.96;u.pitch=1.05;
-  const voices=synth.getVoices(),spanish=voices.filter(v=>/^es(?:-|_)/i.test(v.lang));
+  const voices=synth.getVoices(),spanish=voices.filter(v=>/^es(?:-|_)/i.test(v.lang)&&(!pilot||v.localService===true));
+  if(pilot&&!spanish.length){endLive();syncState();voiceStatus.textContent="No hay una voz local en español disponible. Puedes seguir por texto.";return;}
   const chosen=spanish.find(v=>/^es[-_]MX$/i.test(v.lang)&&/paulina|sabina|mujer|female|dalia/i.test(v.name))||spanish.find(v=>/^es[-_]MX$/i.test(v.lang))||spanish.find(v=>/paulina|sabina|monica|helena|female/i.test(v.name))||spanish[0];
   if(chosen){u.voice=chosen;u.lang=chosen.lang;}
   utterance=u;voice.textContent="■";voice.title="Detener lectura";voice.setAttribute("aria-label",voice.title);voiceStatus.textContent="Preparando voz…";u.onstart=()=>{if(utterance!==u)return;speaking=true;syncState();voiceStatus.textContent="Andy está hablando…";};
@@ -1411,7 +1505,7 @@ function mountPrivateAndy(pilot=null){
  mic.onclick=()=>{if(liveActive){stopVoice();return;}startDictation(false);};
  live.onclick=()=>{if(liveActive){stopVoice();return;}if(!validVoice()||asking||live.disabled)return;if(!confirm("El modo voz utiliza servicios del navegador que pueden procesar audio externamente. No dictes datos personales. Cada mensaje se revisa y se envía manualmente. ¿Iniciar conversación por voz?"))return;stopVoice();liveActive=true;live.textContent="Terminar voz";live.setAttribute("aria-pressed","true");startDictation(true);};
  pane._andyStopVoice=stopVoice;
- const voiceObserver=new MutationObserver(()=>{if(!pane.isConnected){stopVoice();voiceObserver.disconnect();}else if(pane.classList.contains("hide"))stopVoice();});
+ const voiceObserver=new MutationObserver(()=>{if(!pane.isConnected){detachViewport();stopVoice();voiceObserver.disconnect();}else if(pane.classList.contains("hide"))stopVoice();});
  voiceObserver.observe(pane,{attributes:true,attributeFilter:["class"]});voiceObserver.observe(root,{childList:true});
 const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?" mine":""));b.append(el("strong","",who),el("div","",value));log.append(b);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;};
  let prefs={},memoryDraft=null,goalDraft=null;const memoryValid=()=>andyValid()&&pane.isConnected;
@@ -1432,7 +1526,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   launch.setAttribute("aria-label",positive.length?"Hablar con Andy, "+positive.length+" áreas por revisar":"Hablar con Andy");
  }
  pane._andyProactive=updateProactive;
- let previousTopic=null;let createChoice=false;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!andyValid()||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{if(pilot){a=await andyTeamWeeklyAnswer(q,pilot,()=>andyValid()&&pane.isConnected);}else{const understood=andyUnderstand(q);const corrected=andyDossierTerms(q)?understood.q:understood.read;const contextual=andyContextQuestion(corrected,previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
+ let previousTopic=null,pilotContext=null,staffAgenda=null;let createChoice=false;let intake=null;let edit=null;let agenda=null;let agendaEdit=null;let asking=false;const ask=async q=>{if(asking||!andyValid()||!q.trim())return;asking=true;syncState();send.disabled=true;bubble("Tú",q);let a;try{if(pilot){a=await andyTeamWeeklyAnswer(q,pilot,()=>andyValid()&&pane.isConnected,pilotContext);}else{const understood=andyUnderstand(q);const corrected=andyDossierTerms(q)?understood.q:understood.read;const contextual=andyContextQuestion(andyContinueStaffAgenda(corrected,staffAgenda),previousTopic);const intent=understood.q;const wantsRegistration=understood.action==="registration",wantsEdit=understood.action==="edit",wantsAgenda=understood.action==="agenda",wantsAgendaEdit=understood.action==="agendaEdit";
  const memory=andyMemoryIntent(q);
  const performance=andyPerformanceIntent(contextual);const strategy=andyStrategyIntent(q);
  const dossierRequest=!createChoice&&!agendaEdit&&!agenda&&!edit&&!intake&&!memoryDraft&&!goalDraft&&andyDossierTerms(q);const dossierAnswer=dossierRequest?await andyDossierAnswer(q,()=>canLoad&&user?.id===owner&&pane.isConnected):null;
@@ -1492,7 +1586,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   else{memoryDraft=memory;a={text:(memory.action==="save"?"Guardaré "+ANDY_PREFS[memory.key].label+": "+ANDY_PREFS[memory.key].values[memory.value]:memory.action==="delete"?"Eliminaré "+ANDY_PREFS[memory.key].label:"Eliminaré todas tus preferencias de Andy")+". Escribe «confirmo» o «cancelar»."};}
  }else if(!agendaEdit&&!agenda&&!edit&&!intake&&!understood.action&&!understood.negated&&!understood.hypothetical&&andyMarketingIntent(contextual)){a=await andyMarketingAnswer(contextual,()=>canLoad&&user?.id===owner&&pane.isConnected)||{text:'No pude consultar Marketing.'};}else if(!agendaEdit&&!agenda&&!edit&&!intake&&!understood.action&&!understood.negated&&!understood.hypothetical&&performance){a=await andyPerformanceAnswer(performance,()=>canLoad&&user?.id===owner&&pane.isConnected)||{text:'No pude consultar los indicadores.'};}else if(!agendaEdit&&!agenda&&!edit&&!intake&&(understood.negated||understood.hypothetical)){a={text:understood.negated?"De acuerdo, no haré ningún cambio. Si solo quieres revisar información, dime qué necesitas consultar.":"Puedo ayudarte a registrar candidatos, actualizar su etapa y organizar su agenda. Primero revisamos los datos y después tú confirmas. ¿Qué necesitas hacer?"};}
  else if(agendaEdit||(!agenda&&!edit&&!intake&&wantsAgendaEdit)){
-  if(!agendaEdit){agendaEdit={step:"candidate",action:understood.agendaAction,kind:understood.kind};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
+  if(!agendaEdit){agendaEdit={step:"candidate",action:understood.agendaAction,kind:understood.kind};a={text:"Claro. ¿De qué candidato es la actividad? Escribe su nombre completo o abre Opciones, elige su expediente y escribe «seleccionado». Puedes escribir «descartar» en cualquier momento."};}
   else{a=andyManageAgendaStep(agendaEdit,q,candidates,followups,selected,owner);if(a.done)agendaEdit=null;if(a.save){
    const draft=agendaEdit,t=draft.task;agendaEdit=null;
    if(!canLoad||user?.id!==owner||!pane.isConnected){a={text:"La sesión terminó. No hice cambios."};}
@@ -1509,7 +1603,7 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
    }
   }}
  }else if(agenda||(!edit&&!intake&&wantsAgenda)){
-  if(!agenda){agenda={step:"candidate",kind:understood.kind==="interview"?"interview":"other"};a={text:"¡Claro! ¿Para qué candidato? Escribe su nombre completo o elige su expediente arriba y escribe «seleccionado»."};}
+  if(!agenda){agenda={step:"candidate",kind:understood.kind==="interview"?"interview":"other"};a={text:"¡Claro! ¿Para qué candidato? Escribe su nombre completo o abre Opciones, elige su expediente y escribe «seleccionado»."};}
   else{a=andyAgendaStep(agenda,q,candidates,selected);if(a.done)agenda=null;if(a.save){
    const draft=agenda;
    const check=await db.from("cl360_candidates").select("id,full_name").eq("workspace_id",WS).eq("id",draft.id).maybeSingle();
@@ -1561,12 +1655,33 @@ const bubble=(who,value)=>{const b=el("div","andy-private-bubble"+(who==="Tú"?"
   try{a=await andyGeneralAI({...topic,prompt:topic.prompt+(prefs.response_style==='brief'?' Responde en máximo tres frases.':prefs.response_style==='detailed'?' Explica los pasos con detalle.':'')+(prefs.priority?' Considera mi preferencia de revisar '+ANDY_PREFS.priority.values[prefs.priority]+' sin ignorar vencimientos urgentes.':'')},()=>canLoad&&user?.id===owner&&pane.isConnected&&aiToggle.checked);}catch{a=null;}
   if(a){lastGeneralTopic=topic;}else{a=await andyOperationalAnswer(contextual)||privateAndyAnswer(contextual,selected);a.text="La IA generativa no está disponible ahora. "+a.text;}
  }else a=andySmallTalk(q)||await andyOperationalAnswer(contextual)||await andyRegistrationAnswer(contextual)||privateAndyAnswer(contextual,selected);
- }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}}catch{a={text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!andyValid()||!pane.isConnected)return;if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;lastAdvice=a.structuredAdvice&&adviceText(a.structuredAdvice)===lastSpeech?a.structuredAdvice:null;if((auto.checked||liveActive)&&validVoice()){if(liveActive){const safeTopic=andyGeneralTopic(q);const safeGreeting=andySmallTalk(q);if(a.generated&&safeTopic||safeGreeting||lastAdvice){readAndy(lastSpeech);}else{endLive();if(auto.checked)readAndy(lastSpeech);else voiceStatus.textContent="Respuesta disponible en texto. El modo continuo se pausó para proteger los datos del CRM.";}}else readAndy(lastSpeech);}if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));if(lastAdvice)b.append(el("small","small","Orientación general autorizada · sin consultar expedientes"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{if(!andyValid())return;pane.classList.add("hide");if(pilot)pilot.openWeekly();else navigate(a.target);};b.append(action);}};
+ }if(/cuant|total|registr/i.test(contextual)){if(/messenger|conversacion|mensaje/i.test(contextual))previousTopic="conversaciones Messenger";else if(/contactad/i.test(contextual))previousTopic="candidatos contactados";else if(/candidat|postul/i.test(contextual))previousTopic="candidatos registrados";}}}catch{a=pilot?{text:"No pude verificar los datos ahora. No voy a darte un número sin confirmarlo. Intenta de nuevo.",context:null}:{text:"No pude consultar los datos del CRM. Intenta nuevamente."};}finally{asking=false;syncState();send.disabled=false;}if(!andyValid()||!pane.isConnected)return;if(pilot&&a.context!==undefined){pilotContext=a.context;pilotTopic.textContent=pilotContext?.label?"Tema actual: "+pilotContext.label:"";}
+ if(!pilot&&(a.staffAgenda!==undefined||a.target)){staffAgenda=a.staffAgenda||null;pilotTopic.textContent=staffAgenda?"Agenda · "+staffAgenda.label:"";}
+ updateShortcuts();
+ if(a.selected){selected=a.selected;refreshSelect();}const b=bubble("Andy",a.text);b.dataset.speechText=andySpeechText(a.text);lastSpeech=b.dataset.speechText;lastAdvice=a.structuredAdvice&&adviceText(a.structuredAdvice)===lastSpeech?a.structuredAdvice:null;if((auto.checked||liveActive)&&validVoice()){if(liveActive){const safeTopic=andyGeneralTopic(q);const safeGreeting=andySmallTalk(q);if(a.generated&&safeTopic||safeGreeting||lastAdvice){readAndy(lastSpeech);}else{endLive();if(auto.checked)readAndy(lastSpeech);else voiceStatus.textContent="Respuesta disponible en texto. El modo continuo se pausó para proteger los datos del CRM.";}}else readAndy(lastSpeech);}if(a.generated)b.append(el("small","small","Orientación generativa · no ejecuta cambios"));if(lastAdvice)b.append(el("small","small","Orientación general autorizada · sin consultar expedientes"));for(const x of a.links||[]){const action=el("button","btn ghost",x.name||"Abrir registro");action.type="button";action.onclick=()=>{if(!canLoad||user?.id!==owner)return;pane.classList.add("hide");if(x.kind==="candidate")openCandidate(x.id);else if(x.kind==="messenger"){const m=messengerContacts.find(m=>m.id===x.id);if(m)openMessenger(m);}else if(x.kind==="internal"){navigate("conversaciones");void openConversation(x.id);}else if(x.candidateId)openCandidate(x.candidateId);else navigate("seguimientos");};b.append(action);}if(a.target){const action=el("button","btn ghost","Abrir módulo");action.type="button";action.onclick=()=>{if(!andyValid())return;pane.classList.add("hide");launch.setAttribute("aria-expanded","false");pane.removeAttribute("aria-modal");if(pilot){if(a.target==="candidatos")pilot.openDirectory();else pilot.openWeekly(null,a.target==="agenda"||a.target==="performance"?a.target:null);}else navigate(a.target);};b.append(action);}};
 
  form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(asking)return;const keepLive=liveActive; if(neuralRun){clearNeural();speaking=false;} if(recognition){const current=recognition;recognition=null;try{current.abort();}catch{}setListening(false);}if(utterance){utterance=null;speaking=false;synth.cancel();}if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}if(!keepLive)stopVoice();input.value="";ask(q);};
- launch.onclick=()=>{refreshSelect();updateProactive();pane.classList.toggle("hide");if(!pane.classList.contains("hide")){input.focus();if(!greetingRead&&auto.checked&&!auto.disabled&&lastSpeech&&!asking){greetingRead=true;readAndy(lastSpeech);}}};close.onclick=()=>{pane.classList.add("hide");launch.focus();};
- bubble("Andy","¡Hola! Soy Andy. Estoy aquí para ayudarte con el reclutamiento. Podemos revisar tus pendientes, hablar de un candidato o consultar cómo van los resultados. ¿Por dónde empezamos?");
- if(pilot){note.textContent="Consulta privada de Trabajo semanal. Andy utiliza los registros autorizados del equipo; no envía datos a IA generativa ni realiza cambios desde el chat.";pane.append(head,note,brief,log,voiceControls,form,voiceStatus);}else pane.append(head,note,brief,aiLabel,select,log,voiceControls,form,voiceStatus);root.append(launch,pane);updateProactive();if(!pilot)void loadPrefs();lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
+ const shortcuts=el("div","andy-private-shortcuts");shortcuts.setAttribute("aria-label","Preguntas sugeridas");
+ function updateShortcuts(){
+  shortcuts.replaceChildren();const agendaTopic=pilotContext?.mode==="agenda"||staffAgenda;
+  const suggestions=agendaTopic?[["¿Y mañana?","¿Y mañana?"],["Esta semana","¿Qué citas tengo esta semana?"],...(pilot?[["¿Por dónde empiezo?","¿Qué hago primero?"]]:[])]:pilot?[["Citas de hoy","¿Qué citas tengo hoy?"],["Mis contrataciones","¿Cuántas contrataciones llevo esta semana en mis registros?"],["Resultados","¿Cómo va el equipo esta semana?"]]:[["Citas de hoy","¿Qué citas tengo hoy?"],["Pendientes","¿Qué pendientes tengo?"],["Postulaciones","¿Cuántos candidatos registramos esta semana?"]];
+  for(const [label,text] of suggestions){const item=el("button","btn ghost",label);item.type="button";item.onclick=()=>{if(asking||!andyValid())return;input.value=text;form.requestSubmit();};shortcuts.append(item);}
+ }
+ launch.setAttribute("aria-controls",pane.id);launch.setAttribute("aria-expanded","false");
+ launch.onclick=()=>{refreshSelect();updateProactive();if(!pane.classList.contains("hide")){close.click();return;}pane.classList.remove("hide");launch.setAttribute("aria-expanded","true");if(mobileChat.matches){pane.setAttribute("aria-modal","true");adjustViewport();close.focus();}else{pane.removeAttribute("aria-modal");input.focus();}if(!greetingRead&&auto.checked&&!auto.disabled&&lastSpeech&&!asking){greetingRead=true;readAndy(lastSpeech);}};
+ close.onclick=()=>{stopVoice();pane.classList.add("hide");launch.setAttribute("aria-expanded","false");pane.removeAttribute("aria-modal");launch.focus();};
+ viewport?.addEventListener("resize",adjustViewport);viewport?.addEventListener("scroll",adjustViewport);
+ bubble("Andy","¡Hola! ¿Vemos las citas de hoy o revisamos cómo va el reclutamiento? También puedes preguntarme por un candidato.");updateShortcuts();
+ if(pilot)note.textContent="Andy consulta los registros autorizados. No cambia datos ni los envía a IA externa. La lectura usa únicamente voces locales disponibles.";
+ const opts=el("details","andy-chat-options"),optsSummary=el("summary","","Opciones"),optsBody=el("div","andy-chat-option-body");
+ opts.append(optsSummary,optsBody);optsBody.append(note,brief);
+ const fresh=el("button","btn ghost","Empezar otra conversación");fresh.type="button";
+ fresh.onclick=()=>{if(asking||!andyValid())return;stopVoice();pilotContext=staffAgenda=previousTopic=lastGeneralTopic=lastAdvice=selected=null;createChoice=false;intake=edit=agenda=agendaEdit=memoryDraft=goalDraft=null;pilotTopic.textContent="";lastSpeech="";log.replaceChildren();bubble("Andy","Empecemos de nuevo. ¿Qué te gustaría revisar?");refreshSelect();updateShortcuts();opts.open=false;input.focus();};
+ optsBody.append(fresh);if(!pilot)optsBody.append(aiLabel,select);optsBody.append(voiceControls);voiceStatus.classList.add("andy-voice-status");
+ const chrome=el("div","andy-chat-menu");chrome.append(pilotTopic,opts);
+ const composer=el("div","andy-chat-composer");composer.append(shortcuts,form,voiceStatus);
+ pane.append(head,chrome,log,composer);
+ root.append(launch,pane);updateProactive();if(!pilot)void loadPrefs();lastSpeech=andySpeechText(log.lastChild?.lastChild?.textContent||"");
 }
 
 function mountAndyExecutive(){
