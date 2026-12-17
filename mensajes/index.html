@@ -39,7 +39,8 @@
  <main class="layout">
   <section class="inbox" id="inbox-section" aria-label="Bandeja de mensajes">
    <div class="inbox-top">
-    <div class="inbox-heading"><div><h2>Conversaciones</h2><p id="inbox-subtitle">Atención de candidatos</p></div><span id="inbox-badge" class="inbox-badge" hidden>0</span></div>
+    <div class="inbox-heading"><div><h2 id="inbox-title">Conversaciones</h2><p id="inbox-subtitle">Atención de candidatos</p></div><span id="inbox-badge" class="inbox-badge" hidden>0</span></div>
+    <div id="inbox-personal-channels" hidden class="filter-chips hidden" aria-label="Canales de mis conversaciones"><span class="filter-chip active" aria-current="true">Messenger</span><button type="button" class="filter-chip" disabled>WhatsApp · Próximamente</button></div>
     <label class="search-wrap" for="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar candidato o vacante" autocomplete="off"></label>
     <div id="filter-chips" class="filter-chips" role="group" aria-label="Filtrar conversaciones">
       <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true">Todos</button>
