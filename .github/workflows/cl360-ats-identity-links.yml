@@ -1,0 +1,38 @@
+name: CL360 ATS Identity Links QA
+on:
+  pull_request:
+    paths:
+      - 'crm/app.js'
+      - 'docs/cl360-ats-confirmed-identity-links.sql'
+      - 'tests/cl360-ats-identity-links.*'
+      - 'tests/cl360-ats-consolidated-view.test.cjs'
+      - '.github/workflows/cl360-ats-identity-links.yml'
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: cl360_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cl360_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check crm/app.js && node --test tests/cl360-ats-identity-links.test.cjs tests/cl360-ats-consolidated-view.test.cjs
+      - name: Validate RLS and audit on disposable database
+        run: psql -h 127.0.0.1 -U postgres -d cl360_test -v ON_ERROR_STOP=1 -f tests/cl360-ats-identity-links.sql
+        env:
+          PGPASSWORD: disposable_test_only
