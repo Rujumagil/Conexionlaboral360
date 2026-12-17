@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+(async()=>{const {PGlite}=await import('@electric-sql/pglite');const db=new PGlite();
+const ws='c7ab2a78-08e0-4a29-8a3b-fadaf244002f',other='00000000-0000-0000-0000-000000000001';
+const id=(n)=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0'),a=id(1),b=id(2),noMember=id(3);
+try{
+await db.exec("create role anon;create role authenticated;create role service_role;create table workspaces(id uuid,status text);create table workspace_members(workspace_id uuid,user_id uuid,role text,status text);create table conversations(id uuid,workspace_id uuid,channel text,status text,assigned_user_id uuid);create table cl360_messenger_send_attempts(request_id uuid primary key,workspace_id uuid not null,conversation_id uuid not null,sender_user_id uuid not null,status text not null check(status in ('claimed','sent','history_pending','unconfirmed')));grant select on workspaces,workspace_members,conversations,cl360_messenger_send_attempts to service_role;grant update on conversations to service_role;grant insert on cl360_messenger_send_attempts to service_role;");
+await db.exec(fs.readFileSync(path.join(__dirname,'../docs/cl360-saas-messenger-personal-send-gate.sql'),'utf8'));
+await db.query("insert into workspaces values($1,'active'),($2,'active')",[ws,other]);
+await db.query("insert into workspace_members values($1,$2,'sales','active'),($1,$3,'sales','active')",[ws,a,b]);
+for(const [n,w,channel,status,owner] of [[11,ws,'messenger','open',a],[12,ws,'messenger','open',null],[13,ws,'messenger','closed',a],[14,ws,'whatsapp','open',a],[15,other,'messenger','open',a],[16,ws,'messenger','open',noMember]])await db.query('insert into conversations values($1,$2,$3,$4,$5)',[id(n),w,channel,status,owner]);
+async function claim(role,actor,c,q){await db.exec('set role '+role);try{return (await db.query('select public.cl360_reserve_personal_messenger_send($1,$2,$3) result',[actor,id(c),id(q)])).rows[0].result;}finally{await db.exec('reset role');}}
+await assert.rejects(claim('anon',a,11,50),/permission denied/);
+await assert.rejects(claim('authenticated',a,11,50),/permission denied/);
+for(const n of [12,13,14,15,16])assert.equal(await claim('service_role',a,n,50),'denied');
+assert.equal(await claim('service_role',noMember,16,50),'denied');
+assert.equal(await claim('service_role',b,11,50),'denied');
+assert.equal(await claim('service_role',a,11,50),'reserved');
+assert.equal(await claim('service_role',a,11,50),'request_seen');
+assert.equal(await claim('service_role',a,11,51),'review_pending');
+await db.query('update conversations set assigned_user_id=$1 where id=$2',[b,id(11)]);
+assert.equal(await claim('service_role',a,11,52),'denied');
+assert.equal(await claim('service_role',b,11,53),'review_pending');
+await db.query("update cl360_messenger_send_attempts set status='unconfirmed' where request_id=$1",[id(50)]);
+assert.equal(await claim('service_role',b,11,54),'review_pending');
+await db.query("update cl360_messenger_send_attempts set status='sent' where request_id=$1",[id(50)]);
+assert.equal(await claim('service_role',b,11,55),'reserved');
+const rows=(await db.query("select sender_user_id,status from cl360_messenger_send_attempts order by request_id")).rows;
+assert.deepEqual(rows,[{sender_user_id:a,status:'sent'},{sender_user_id:b,status:'claimed'}]);
+console.log('PASS: reservation requires active owner; reassignment, cross-tenant, other channel, duplicate and uncertain attempts gated; browser roles denied. No provider call.');
+}finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
