@@ -1,0 +1,11 @@
+# CL360 SaaS 1A — catálogo de autorización
+Complementa #54 y el inventario de #55. Esquema aditivo, no aplicado todavía a producción.
+
+- `cl360_saas_workspaces`: activación explícita por workspace; comienza pendiente. No es una suscripción ni modifica la facturación.
+- `cl360_saas_memberships`: rol específico del producto por miembro existente. Comienza inactivo; no concede permisos en otros productos.
+- El único acceso de navegador es SELECT de sus propias membresías activas. Para que una fila sea legible deben estar activos simultáneamente workspace, activación CL360, membresía compartida y membresía CL360. No hay acceso por ser administrador global, ni excepción para el piloto.
+- El esquema privado contiene una función de autorización que sólo devuelve el rol de la identidad de sesión, no de otro usuario. Definer acotada para evitar recursión RLS; search_path vacío, nombres calificados, EXECUTE restringido. Verificar que schema privado no esté en los schemas expuestos por PostgREST y que el propietario pueda consultar los catálogos compartidos. No ampliar grants para resolver un fallo.
+- Sólo service_role administra el catálogo en esta entrega; nunca desde cliente. Sin invitaciones, gestión de equipos, acceso a expedientes, reglas por asignación, ni automatización de suscripciones todavía. Un propietario CL360 tampoco puede autoconceder autoridad. No se provisiona ningún workspace ni usuario real.
+- Reejecutar el SQL no debe crear filas ni duplicar políticas. No elimina datos existentes. Si falla compatibilidad, la transacción revierte. Antes de aplicar: revisar propietarios, grants por defecto y advisor; confirmar que no hay colisión de nombres. No ejecutar rollback destructivo sobre datos provisionados. Para bloqueo de un cliente, suspender activación mediante operador autorizado; para revertir despliegue de app se puede volver a la ruta previa sin tocar tablas.
+- Validación: GitHub Actions con PostgreSQL 17 descartable y fixtures sintéticos. Es contrato mínimo, no copia exacta del ecosistema ni prueba de todos los recursos ATS. Verificar permisos, revocación, ausencia de exposición y navegación real posterior en ambiente aislado antes de habilitar clientes.
+- Siguiente: provisioning e invitaciones con autorización de servidor, selector de contexto, luego políticas ATS para acceso por asignación. El piloto continúa intacto.
