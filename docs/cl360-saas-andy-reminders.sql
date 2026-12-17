@@ -20,7 +20,7 @@ create or replace function cl360_saas_private.andy_reminders(p_workspace uuid,p_
 returns jsonb language plpgsql stable security definer set search_path='' set timezone='UTC' as $$
 declare v_actor uuid:=auth.uid();v_now timestamptz:=statement_timestamp();v_enabled boolean;v_version integer;v_changed timestamptz;v_rows jsonb;v_total bigint;
 begin
- if v_actor is null or cl360_saas_private.caller_product_role(p_workspace) is distinct from 'recruiter'
+ if v_actor is null or cl360_saas_private.caller_recruitment_role(p_workspace) is null
  then raise exception 'reminders_unavailable' using errcode='42501';end if;
  if p_page is null or p_page not between 1 and 10000 then raise exception 'invalid_reminder_page' using errcode='22023';end if;
  select enabled,version,updated_at into v_enabled,v_version,v_changed from public.cl360_saas_andy_reminder_preferences where workspace_id=p_workspace and user_id=v_actor;

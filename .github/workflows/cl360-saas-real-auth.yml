@@ -1,0 +1,66 @@
+name: CL360 SaaS Real Auth QA
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-saas-*.sql'
+      - 'tests/cl360-real-auth-*'
+      - '.github/workflows/cl360-saas-real-auth.yml'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+          POSTGRES_DB: cl360_auth_qa
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: cl360_auth_qa
+      PGPASSWORD: local_fixture_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Isolated Auth and PostgREST, no external requests or users
+        shell: bash
+        run: |
+          set -euo pipefail
+          export QA_JWT_SECRET="$(node -p "require('node:crypto').randomBytes(48).toString('hex')")"
+          psql -X -f tests/cl360-real-auth-bootstrap.sql
+          docker run -d --name cl360-auth-qa --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 -e GOTRUE_SITE_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e 'GOTRUE_DB_DATABASE_URL=postgres://postgres:local_fixture_only@127.0.0.1:5432/cl360_auth_qa?search_path=auth' \
+            -e GOTRUE_JWT_SECRET="$QA_JWT_SECRET" -e GOTRUE_JWT_ADMIN_ROLES=service_role \
+            -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_JWT_AUD=authenticated \
+            -e GOTRUE_DISABLE_SIGNUP=true -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
+            -e GOTRUE_MAILER_AUTOCONFIRM=true supabase/gotrue:v2.200.0 >/dev/null
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:9999/health >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:9999/health >/dev/null
+          psql -X -f tests/cl360-real-auth-schema.sql
+          docker run -d --name cl360-rest-qa --network host \
+            -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3000 \
+            -e PGRST_DB_URI=postgres://authenticator:local_fixture_only@127.0.0.1:5432/cl360_auth_qa \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_JWT_SECRET="$QA_JWT_SECRET" postgrest/postgrest:v16.8 >/dev/null
+          for i in {1..30}; do if curl -fsS http://127.0.0.1:3000/ >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:3000/ >/dev/null
+          node tests/cl360-real-auth-rehearsal.cjs
+      - name: Service diagnostics
+        if: failure()
+        run: |
+          docker logs --tail 25 cl360-auth-qa 2>&1 | grep -viE 'token|authorization|password|secret|@' || true
+          docker logs --tail 25 cl360-rest-qa 2>&1 | grep -viE 'token|authorization|password|secret|@' || true
