@@ -92,6 +92,9 @@ const db={from(table){
   await page.getByRole("tab",{name:"Resumen"}).click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.equal(await page.evaluate(()=>window.fixture.events.length),1);
+  assert.equal(await reportView.locator(".ww-kpis-primary").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length),width===390?2:4);
+  assert.equal(await kpis.first().evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 255, 255)");
+  await page.evaluate(()=>window.scrollTo(0,0));
   if(process.env.CL360_WEEK_SCREENSHOTS)await page.screenshot({path:process.env.CL360_WEEK_SCREENSHOTS+"/cl360-semanal-"+width+(personal?"-personal":"")+".png",fullPage:true});
 
   if(personal){
