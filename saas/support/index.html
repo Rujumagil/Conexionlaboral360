@@ -1,0 +1,8 @@
+<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Soporte autorizado · Conexión Laboral 360</title><link rel="stylesheet" href="../team/team.css"><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script><script defer src="support.js"></script></head>
+<body><header><img src="../../assets/logo-oficial.svg" width="42" height="42" alt=""><strong>Conexión Laboral 360</strong><a href="../platform/">Administración</a></header>
+<main><h1>Soporte autorizado</h1><p>Diagnóstico de acceso de solo lectura. No muestra expedientes, candidatos, agenda ni mensajes.</p><p id="status" role="status" aria-live="polite">Verificando sesión…</p>
+<section id="request" hidden><h2>Autorizar diagnóstico</h2><p>Comparte con el operador de soporte designado solo el estado del espacio y el número de roles activos durante 30 minutos. Puedes revocarlo antes.</p>
+<form id="authorize"><label>Espacio <select id="company" required></select></label><label>Motivo <select id="reason"><option value="access">Problema de acceso</option><option value="permissions">Revisar permisos</option><option value="configuration">Verificar configuración</option></select></label><button type="submit">Autorizar 30 minutos</button></form></section>
+<section id="ticket-section" hidden><h2>Autorizaciones</h2><ul id="tickets"></ul><button id="refresh" type="button">Actualizar</button></section>
+<section id="diagnostic-section" hidden><h2>Diagnóstico de acceso</h2><p id="diagnostic"></p></section>
+</main></body></html>
