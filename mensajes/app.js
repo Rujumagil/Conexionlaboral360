@@ -8,6 +8,12 @@ const statusNames={waiting:"Pendiente",bot:"Andy",human:"Atención humana",close
 let user=null,threads=[],candidates=[],jobs=[],previews=[],activeId=null,loading=false,installPrompt=null,refreshTimer=null,messengerReadError=false;
 let messageAlertsEnabled=false;
 const messageScope=new window.URL("./",document.baseURI).href;
+const personalMessenger=new URLSearchParams(location.search).get("vista")==="personal";
+if(personalMessenger){
+ $("inbox-title").textContent="Mis conversaciones";$("inbox-subtitle").textContent="Messenger · conversaciones asignadas a tu cuenta";
+ $("inbox-personal-channels").hidden=false;$("inbox-personal-channels").classList.remove("hidden");$("composer").hidden=true;$("composer").classList.add("hidden");$("info-toggle").hidden=true;$("info-toggle").classList.add("hidden");
+ for(const item of document.querySelectorAll("[data-filter=waiting],[data-filter=bot],[data-tab=waiting],[data-tab=bot]")){item.hidden=true;item.classList.add("hidden");}
+}
 const pushClient=window.CL360Push?.setup({db,url:URL,key:KEY,scope:messageScope,getActor:()=>user?.id,onStatus:message=>{$("install-hint").textContent=message;}});
 for(const [id,action] of [["push-menu","enable"],["push-test-menu","test"],["push-disable-menu","disable"]]){
  $(id)?.addEventListener("click",()=>{$("app-menu").classList.add("hidden");pushClient?.perform(action);});
@@ -42,18 +48,58 @@ async function authenticate(){
  if(!db){$("signin-error").textContent="No se pudo iniciar el servicio de acceso.";return;}
  const {data:{user:current},error}=await db.auth.getUser();
  if(error||!current){showApp(false);return;}
- const {data:member,error:membershipError}=await db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",current.id).eq("status","active").maybeSingle();
- if(membershipError||!member||!["owner","admin","manager","sales","support"].includes(member.role)){
-  showApp(false);$("signin-error").textContent="Esta cuenta no tiene permiso para consultar estos mensajes.";return;
+ if(personalMessenger){
+  // This RPC is the only admission check for a restricted personal inbox.
+  // Never fall back to a team role, shared inbox, or cached conversations.
+  const initial=await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
+  if(!validPersonalInbox(initial,current.id)){
+   user=null;threads=[];candidates=[];jobs=[];previews=[];clearPersonalMessenger();
+   showApp(false);$("signin-error").textContent="No se pudo verificar el acceso a Mis conversaciones.";return;
+  }
+  user=current;showApp(true);await refreshPersonalMessenger(current.id,false,initial);
+ }else{
+  const {data:member,error:membershipError}=await db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",current.id).eq("status","active").maybeSingle();
+  if(membershipError||!member||!["owner","admin","manager","sales","support"].includes(member.role)){
+   showApp(false);$("signin-error").textContent="Esta cuenta no tiene permiso para consultar estos mensajes.";return;
+  }
+  user=current;showApp(true);await refresh();
  }
- user=current;showApp(true);await refresh();
  const requested=new URLSearchParams(location.search).get("conversation");
  if(requested&&threads.some(t=>t.id==="messenger:"+requested))await openConversation("messenger:"+requested);
  if(refreshTimer)clearInterval(refreshTimer);
  refreshTimer=setInterval(()=>{if(document.visibilityState==="visible")refresh(true);},30000);
 }
+function validPersonalInbox({data,error},actor){
+ return !error&&Array.isArray(data)&&data.every(x=>x&&x.assigned_user_id===actor&&typeof x.id==="string");
+}
+async function refreshPersonalMessenger(actor,silent,initial){
+ loading=true;$("refresh").disabled=true;
+ if(!silent)$("count").textContent="Consultando tus conversaciones…";
+ try{
+  const inbox=initial??await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
+  if(user?.id!==actor)return;
+  if(!validPersonalInbox(inbox,actor))throw Error("scope");
+  const {data}=inbox;
+  messengerReadError=false;threads=[];candidates=[];jobs=[];previews=[];
+  for(const x of data){
+   const id="messenger:"+x.id;threads.push({id,externalId:x.id,channel:"messenger",candidate_id:id,status:["closed","archived"].includes(x.status)?"closed":"human",handler_id:actor,last_message_at:x.last_message_at});
+   candidates.push({id,full_name:x.display_name||"Contacto de Facebook",job_slug:"Facebook Messenger"});
+   if(x.last_message_preview)previews.push({conversation_id:id,source:"candidate",visibility:"candidate",body:x.last_message_preview});
+  }
+  renderThreads();
+  if(activeId&&threads.some(t=>t.id===activeId))await openConversation(activeId,false,true);
+  else if(activeId)clearPersonalMessenger();
+ }catch{
+  if(user?.id===actor){threads=[];candidates=[];previews=[];clearPersonalMessenger();$("thread-list").replaceChildren();$("count").textContent="No se pudo verificar tu bandeja personal. No mostramos conversaciones anteriores.";}
+ }finally{loading=false;$("refresh").disabled=false;}
+}
+function clearPersonalMessenger(){
+ activeId=null;setActiveChat(false);$("timeline").replaceChildren();$("person").textContent="Selecciona una conversación";
+ $("conversation-section").classList.add("hidden-mobile");$("inbox-section").classList.remove("hidden-mobile");
+}
 async function refresh(silent=false){
  if(!user||loading)return;
+ if(personalMessenger){await refreshPersonalMessenger(user.id,silent===true);return;}
  const actor=user.id;
  loading=true;$("refresh").disabled=true;
  if(!silent)$("count").textContent="Actualizando conversaciones…";
@@ -109,7 +155,7 @@ function renderThreads(){
  const list=$("thread-list");list.replaceChildren();
  if(!filtered.length){
   const p=document.createElement("p");p.className="empty";
-  p.textContent=q?"No hay candidatos con esa búsqueda.":filter==="all"?"Aún no hay conversaciones vinculadas a postulaciones.":"No hay conversaciones en esta sección.";list.append(p);
+  p.textContent=q?"No hay candidatos con esa búsqueda.":filter==="all"?(personalMessenger?"No tienes conversaciones de Messenger asignadas.":"Aún no hay conversaciones vinculadas a postulaciones."):"No hay conversaciones en esta sección.";list.append(p);
  }
  filtered.forEach(t=>{
   const c=candidate(t.candidate_id),button=document.createElement("button");button.type="button";
@@ -184,7 +230,8 @@ function updateComposer(){
   direct?"Enviar aquí entrega la respuesta al chat vinculado del candidato. WhatsApp abre otra aplicación y debes pulsar Enviar allí.":"No hay un canal de respuesta habilitado.";
 }
 async function openConversation(id,changeLayout=true,preserveDraft=false){
- const t=threads.find(x=>x.id===id);if(!t)return;
+ const t=threads.find(x=>x.id===id);if(!t||(personalMessenger&&(t.channel!=="messenger"||t.handler_id!==user?.id)))return;
+ const openedBy=user?.id;
  const draft=preserveDraft?$("reply").value:"";
  const oldScroll=preserveDraft?$("timeline").scrollTop:0;
  const oldHeight=preserveDraft?$("timeline").scrollHeight:0;
@@ -199,12 +246,12 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  $("reply").value=draft;resizeReply();updateComposer();
  if(changeLayout){$("conversation-section").classList.remove("hidden-mobile");$("inbox-section").classList.add("hidden-mobile");}
  const [response,live]=await Promise.all([
- t.channel==="messenger"?db.rpc("cl360_messenger_inbox",{p_conversation:t.externalId}):db.from("cl360_chat_messages").select("id,source,visibility,body,created_at").eq("workspace_id",WS).eq("conversation_id",id).order("created_at",{ascending:true}).limit(150),
- t.channel==="messenger"?db.rpc("cl360_messenger_live_intake",{p_conversation:t.externalId}):Promise.resolve({data:null})
+ t.channel==="messenger"?db.rpc(personalMessenger?"cl360_messenger_my_inbox":"cl360_messenger_inbox",{p_conversation:t.externalId}):db.from("cl360_chat_messages").select("id,source,visibility,body,created_at").eq("workspace_id",WS).eq("conversation_id",id).order("created_at",{ascending:true}).limit(150),
+ t.channel==="messenger"&&!personalMessenger?db.rpc("cl360_messenger_live_intake",{p_conversation:t.externalId}):Promise.resolve({data:null})
  ]);
  const error=response.error||!Array.isArray(response.data);
  const data=t.channel==="messenger"?(Array.isArray(response.data)?response.data:[]).map(m=>({...m,source:m.direction==="incoming"?"candidate":"staff",visibility:"candidate",body:m.body||"["+ (m.message_type||"Mensaje") +"]"})):response.data;
- if(activeId!==id)return;
+ if(activeId!==id||user?.id!==openedBy)return;
  const timeline=$("timeline");timeline.replaceChildren();
  if(error||!data?.length){const p=document.createElement("p");p.className="conversation-empty";p.textContent=error?"No se pudo consultar el historial.":"Todavía no hay mensajes guardados en este expediente.";timeline.append(p);}
  else if(!data.some(m=>m.source!=="system")){
@@ -224,6 +271,7 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  });
  if(preserveDraft&&oldHeight>0&&oldHeight-oldScroll>timeline.clientHeight+75)timeline.scrollTop=oldScroll;
  else timeline.scrollTop=timeline.scrollHeight;
+ if(personalMessenger){$("human-controls").replaceChildren();return;}
  renderActions(t);
  renderContext(t,data||[],live.error?null:live.data);
 }
@@ -640,6 +688,7 @@ $("reply").addEventListener("keydown",event=>{
  }
 });
 $("send-inapp").addEventListener("click",async()=>{
+ if(personalMessenger)return;
  const t=threads.find(x=>x.id===activeId),body=$("reply").value.trim();
  if(t?.channel==="messenger"){if(body)await sendFacebook(t,body);return;}
  if(!t||t.status!=="human"||t.handler_id!==user?.id||!t.fly_session_hash||t.live_chat_enabled!==true||!body)return;
