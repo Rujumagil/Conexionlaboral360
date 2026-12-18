@@ -610,7 +610,7 @@ $("new-job-form").addEventListener("submit",async(e)=>{
  if(!["owner","admin","manager"].includes(staffRole))return;
  const title=$("job-title").value.trim(),area=$("job-area").value.trim(),location=$("job-location").value.trim(),shift=$("job-shift").value.trim();
  const slug=title.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
- const publicWorkZone=$("job-public-work-zone").value.trim();
+ const publicWorkZone=$("job-public-work-zone")?.value.trim()||"";
  if(publicWorkZone&&!validPublicWorkZone(publicWorkZone)){$("job-error").textContent="Escribe una zona pública válida, sin dirección exacta.";return;}
  const details=$("job-details").value.split("\n").map(t=>t.trim()).filter(Boolean);
  if(slug.length<3||!area||!location||!shift){$("job-error").textContent="Completa todos los campos.";return;}

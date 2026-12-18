@@ -89,3 +89,11 @@ test("12x36 y 12×36 equivalen pero 24x24 no",()=>{
  assert.match(format(candidate,[{...job,shift:"12x36"}]),/el horario le funciona; sin verificar/);
  assert.match(format(candidate,[{...job,shift:"24x24"}]),/difiere del turno publicado/);
 });
+
+test("todos los accesos de CRM conservan el formulario de zona pública",()=>{
+ for(const page of ["index.html","shell.html","vacantes/index.html","candidatos/index.html","pipeline/index.html","conversaciones/index.html","seguimientos/index.html","fly/index.html","ajustes/index.html"]){
+  const html=readFileSync(join(__dirname,"../crm",page),"utf8");
+  assert.equal((html.match(/id="job-public-work-zone"/g)||[]).length,1,page);
+  assert.match(html,/id="job-public-work-zone" maxlength="80"/,page);
+ }
+});
