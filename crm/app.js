@@ -40,6 +40,29 @@ function candidateReviewNotes(candidate){
  if(candidate.screening_data?.experience_level==="prefiero_comentarlo")notes.push("Prefiere conversar sobre su experiencia con Astrid.");
  return notes;
 }
+function candidatePreScreen(candidate,job){
+ const d=candidate.screening_data||{};
+ const normalize=value=>typeof value==="string"?value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," "):"";
+ const out=[];const topics=new Set();
+ const active=job?.status==="active";
+ const area=normalize(job?.area);
+ const zone=normalize(d.preferred_zone);
+ const catalogShift=normalize(job?.shift).replace(/\s/g,"");
+ const declaredShift=normalize(d.declared_shift).replace(/\s/g,"");
+ if(!active){out.push("Vacante: sin vigencia confirmada. Revisar catálogo.");topics.add("vigencia de vacantes");}
+ if(!active||!area||!zone){out.push("Zona: falta confirmar la zona preferida o la publicada.");topics.add("cobertura por zona");}
+ else if(area===zone){out.push("Zona: coincide con la preferencia declarada. Confirmar traslado si hace falta.");}
+ else {out.push("Zona: diferente a la preferida. Preguntar si le queda bien u ofrecer alternativas.");topics.add("alternativas por zona");}
+ if(!active||!catalogShift){out.push("Turno: sin horario vigente confirmado.");topics.add("turnos de vacantes");}
+ else if(d.availability==="no"){out.push("Turno: la persona dice que el horario no le funciona. Explorar alternativas.");topics.add("turnos alternativos");}
+ else if(declaredShift&&declaredShift!==catalogShift){out.push("Turno: lo declarado difiere del turno publicado. Confirmar antes de avanzar.");topics.add("turnos de vacantes");}
+ else if(d.availability==="si"){out.push("Turno: la persona indica que el horario le funciona; sin verificar.");}
+ else {out.push("Turno: disponibilidad pendiente de confirmar.");topics.add("turnos de vacantes");}
+ if(d.experience_level==="si"){out.push("Experiencia: declarada por la persona; confirmar lo que pide la vacante.");}
+ else if(d.experience_level==="no"){out.push("Experiencia: la persona dijo que no tiene experiencia similar. Revisar el requisito específico sin descartarla.");topics.add("requisitos por vacante");}
+ else {out.push("Experiencia: pendiente de revisar con Astrid.");topics.add("requisitos por vacante");}
+ return {out,topics:[...topics]};
+}
 function candidateIntakeSummary(candidate){
  const screened=candidate.screening_data||{};
  const job=jobs.find(x=>x.slug===candidate.job_slug);
@@ -48,6 +71,7 @@ function candidateIntakeSummary(candidate){
  const experience=choice({si:"Con experiencia previa declarada",no:"Sin experiencia previa en puesto similar",prefiero_comentarlo:"Prefiere comentar la experiencia con Astrid"},screened.experience_level);
  const availability=choice({si:"Indica que el turno le funciona",no:"Indica que el turno no le funciona",consultar:"Necesita revisar el turno"},screened.availability);
  const review=candidateReviewNotes(candidate);
+ const preScreen=candidatePreScreen(candidate,job);
  if(!job||job.status&&job.status!=="active")review.push("Confirmar que la vacante y sus condiciones sigan disponibles.");
  if(experience==="Por confirmar")review.push("Confirmar experiencia relevante para los requisitos de la vacante.");
  if(availability==="Por confirmar")review.push("Confirmar disponibilidad para el turno publicado.");
@@ -72,9 +96,13 @@ function candidateIntakeSummary(candidate){
   "Turno declarado: "+text(screened.declared_shift),
   "Zona de interés: "+text(screened.preferred_zone),
   "",
+  "COMPARACIÓN PARA REVISIÓN · NO ES UNA CALIFICACIÓN",
+  ...preScreen.out.map(note=>"• "+note),
+  "",
   "PUNTOS PARA ASTRID",
   ...review.map(note=>"• "+note),
   "",
+  ...(preScreen.topics.length?["TEMAS PARA MEJORAR LAS RESPUESTAS DE ANDY", "Revisar en la base de conocimiento: "+preScreen.topics.join(", ")+". No se guarda ni se envía información del candidato para aprendizaje.", ""]:[]),
   "CITA · No verificable desde esta preentrevista. Revisar la agenda antes de confirmar una fecha.",
   "Siguiente paso sugerido: revisar los puntos pendientes y decidir si procede ofrecer una entrevista.",
   "Este resumen no confirma una cita ni toma una decisión de contratación."

@@ -3,7 +3,7 @@ const app=readFileSync(join(__dirname,"../crm/app.js"),"utf8");
 const start=app.indexOf("function candidateReviewNotes(candidate)"),end=app.indexOf("const stageNames=",start);
 assert.ok(start>=0&&end>start);
 const setup=new Function("jobs","fmt",app.slice(start,end)+"; return candidateIntakeSummary;");
-const job={slug:"guardia-qa",title:"Guardia Aurora QA",location:"Zona Norte QA",shift:"12x12",status:"active"};
+const job={slug:"guardia-qa",title:"Guardia Aurora QA",location:"Zona Norte QA",area:"Zapopan",shift:"12x12",status:"active"};
 const record={job_slug:job.slug,full_name:"Persona Ficticia",phone:"5550100010",stage:"new",screening_data:{source_channel:"web",experience_level:"si",availability:"no",preferred_zone:"Zapopan"},experience:"Atención a clientes"};
 const format=(r=record,items=[job])=>setup(items,()=> "Fecha de prueba")(r);
 test("separa el catálogo de lo declarado y los pendientes",()=>{
@@ -41,4 +41,25 @@ test("reutiliza el expediente y su botón de copia sin enviar ni reservar",()=>{
  assert.ok(app.includes('safe(candidateIntakeSummary(candidate))'));
  assert.ok(app.includes('navigator.clipboard.writeText(candidateIntakeSummary(candidate))'));
  assert.doesNotMatch(app.slice(start,end),/\bfetch\(|\.insert\(|\.rpc\(|\.update\(/);
+});
+
+test("zona coincidente y turno distinto son señales declaradas, no dictamen",()=>{
+ const s=format({...record,screening_data:{...record.screening_data,availability:"si",declared_shift:"24x48",preferred_zone:"ZAPOPÁN",experience_level:"no"}});
+ assert.match(s,/Zona: coincide con la preferencia declarada/);
+ assert.match(s,/Turno: lo declarado difiere/);
+ assert.match(s,/Experiencia: la persona dijo que no tiene experiencia similar/);
+ assert.match(s,/Pendiente de revisión humana/);
+});
+test("vacante no activa y zona no equivalente no se presentan como confirmadas",()=>{
+ const d={...record,screening_data:{...record.screening_data,preferred_zone:"Zapopan Norte",availability:"si"}};
+ assert.match(format(d),/Zona: diferente a la preferida/);
+ const s=format(d,[{...job,status:"closed"}]);
+ assert.match(s,/Vacante: sin vigencia confirmada/);
+ assert.doesNotMatch(s,/Turno: la persona indica que el horario le funciona|Zona: coincide/);
+});
+test("temas para mejorar respuestas no incluyen texto libre ni datos de la persona",()=>{
+ const d={...record,screening_data:{...record.screening_data,preferred_zone:"Zona privada QA",availability:"no"},phone:"5550100077"};
+ const s=format(d);const topics=s.split("TEMAS PARA MEJORAR LAS RESPUESTAS DE ANDY")[1].split("CITA ·")[0];
+ assert.match(topics,/alternativas por zona.*turnos alternativos/);
+ assert.doesNotMatch(topics,/Zona privada QA|5550100077|Persona Ficticia/);
 });
