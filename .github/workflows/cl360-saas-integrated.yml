@@ -21,4 +21,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 @electric-sql/pglite@0.6.1
+      - run: node tests/cl360-messenger-personal-center.cjs
       - run: node tests/cl360-saas-integrated-browser.cjs

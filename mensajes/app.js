@@ -48,23 +48,38 @@ async function authenticate(){
  if(!db){$("signin-error").textContent="No se pudo iniciar el servicio de acceso.";return;}
  const {data:{user:current},error}=await db.auth.getUser();
  if(error||!current){showApp(false);return;}
- const {data:member,error:membershipError}=await db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",current.id).eq("status","active").maybeSingle();
- if(membershipError||!member||!["owner","admin","manager","sales","support"].includes(member.role)){
-  showApp(false);$("signin-error").textContent="Esta cuenta no tiene permiso para consultar estos mensajes.";return;
+ if(personalMessenger){
+  // This RPC is the only admission check for a restricted personal inbox.
+  // Never fall back to a team role, shared inbox, or cached conversations.
+  const initial=await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
+  if(!validPersonalInbox(initial,current.id)){
+   user=null;threads=[];candidates=[];jobs=[];previews=[];clearPersonalMessenger();
+   showApp(false);$("signin-error").textContent="No se pudo verificar el acceso a Mis conversaciones.";return;
+  }
+  user=current;showApp(true);await refreshPersonalMessenger(current.id,false,initial);
+ }else{
+  const {data:member,error:membershipError}=await db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",current.id).eq("status","active").maybeSingle();
+  if(membershipError||!member||!["owner","admin","manager","sales","support"].includes(member.role)){
+   showApp(false);$("signin-error").textContent="Esta cuenta no tiene permiso para consultar estos mensajes.";return;
+  }
+  user=current;showApp(true);await refresh();
  }
- user=current;showApp(true);await refresh();
  const requested=new URLSearchParams(location.search).get("conversation");
  if(requested&&threads.some(t=>t.id==="messenger:"+requested))await openConversation("messenger:"+requested);
  if(refreshTimer)clearInterval(refreshTimer);
  refreshTimer=setInterval(()=>{if(document.visibilityState==="visible")refresh(true);},30000);
 }
-async function refreshPersonalMessenger(actor,silent){
+function validPersonalInbox({data,error},actor){
+ return !error&&Array.isArray(data)&&data.every(x=>x&&x.assigned_user_id===actor&&typeof x.id==="string");
+}
+async function refreshPersonalMessenger(actor,silent,initial){
  loading=true;$("refresh").disabled=true;
  if(!silent)$("count").textContent="Consultando tus conversaciones…";
  try{
-  const {data,error}=await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
+  const inbox=initial??await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
   if(user?.id!==actor)return;
-  if(error||!Array.isArray(data)||data.some(x=>x.assigned_user_id!==actor||typeof x.id!=="string"))throw Error("scope");
+  if(!validPersonalInbox(inbox,actor))throw Error("scope");
+  const {data}=inbox;
   messengerReadError=false;threads=[];candidates=[];jobs=[];previews=[];
   for(const x of data){
    const id="messenger:"+x.id;threads.push({id,externalId:x.id,channel:"messenger",candidate_id:id,status:["closed","archived"].includes(x.status)?"closed":"human",handler_id:actor,last_message_at:x.last_message_at});
