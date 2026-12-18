@@ -203,13 +203,14 @@ async function fetchJobs(){
  }
 }
 async function showJobs(){
+ selected=null;lastDiscussedJob=null;pendingIntroJob=null;
  setPhase("choose");
  if(!jobs.length){await reply("Por ahora no tengo vacantes activas confirmadas. Puedes volver a consultarme más tarde.");suggestOptions([]);return;}
  await reply("Claro 😊. Estas son las "+jobs.length+" vacantes que tenemos disponibles en este momento:\n"+describeJobs()+"\n\n¿Cuál te interesa? Puedes decirme el nombre o tocar una opción.");
  showJobChoices();
 }
 async function selectJob(job,fromLink=false){
- selected=job;
+ selected=job;lastDiscussedJob=job;
  // Conserva el contexto y las preguntas autorizadas anteriores a la elección.
  answers.experience_level="";answers.experience="";answers.availability="";answers.preferred_zone="";
  if(!fromLink)say("Me interesa "+job.title+".");
@@ -381,6 +382,38 @@ const faqLabels={salary:"Quisiera saber el sueldo",benefits:"¿Qué prestaciones
 
 function normalizeQuestion(text){return String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 function isJobQuestion(q){return /\b(vacant(?:e|es)|opcion(?:es)?|puesto(?:s)?|empleo(?:s)?|trabajo(?:s)?|ofrecen|tienen disponible|hay disponible)\b/.test(q);}
+// Contexto de consulta en esta pestaña; no implica elegir ni registrar una vacante.
+let lastDiscussedJob=null;
+function jobQuestionWords(value){
+ return " "+normalizeQuestion(value).replace(/[^a-z0-9]+/g," ").trim()+" ";
+}
+function publishedJobReply(message){
+ const q=normalizeQuestion(message), words=jobQuestionWords(message);
+ const direct=/[?¿]|^(y |cual|que |donde|cuanto|a que hora|en que zona|me dices|dime|me puedes)/.test(q);
+ const shift=(direct||/^turno$|^horario$/.test(q))&&/\b(turno|horario|jornada|a que hora)\b/.test(q);
+ const location=(direct||/^ubicacion$|^direccion$/.test(q))&&/\b(donde|queda|ubicacion|direccion|en que zona|municipio)\b/.test(q);
+ const salary=/\b(sueldo|salario|cuanto pagan|cuanto se paga|remuneracion)\b/.test(q);
+ if(!shift&&!location&&!salary)return null;
+ if(/\b(postularme|registrarme|inscribirme)\b/.test(q)&&!direct)return null;
+ if(salary)return {text:"No tengo una cifra confirmada para darte. Astrid puede aclararte el sueldo de la vacante.",handoff:true};
+ const byTitle=jobs.filter(job=>job.title?.trim()&&words.includes(jobQuestionWords(job.title)));
+ if(byTitle.length>1)return {text:"¿De cuál de esas vacantes quieres que te comparta el dato?"};
+ // Si se nombra una vacante desconocida, no contestar con datos del puesto anterior.
+ const named=/(?:turno|horario|ubicacion|direccion)\s+(?:de|del|para)\s+([^?!]+)|(?:donde queda|donde esta)\s+([^?!]+)/.exec(q);
+ const target=(named?.[1]||named?.[2]||"").trim();
+ if(!byTitle.length&&target&&!/^(?:(?:la|el|esta|esa|esa misma|este|ese|mi)\s+(?:vacante|puesto|trabajo|opcion)|esa|esta|ese|este|ahi|exactamente)$/.test(target))
+  return {text:"No pude identificar esa vacante. ¿Me dices el nombre con el que aparece publicado?"};
+ const remembered=byTitle[0]||lastDiscussedJob||selected||pendingIntroJob;
+ const job=jobs.find(item=>item.slug===remembered?.slug);
+ if(!job)return {text:"¿De cuál vacante quieres que te comparta "+(location&&shift?"el turno y la zona":location?"la zona":"el turno")+"?"};
+ lastDiscussedJob=job;
+ const fact=value=>typeof value==="string"&&value.trim()&& !/^(por confirmar|no disponible|pendiente|n\/?a|-)$/i.test(value.trim())?value.trim():"";
+ const shiftValue=fact(job.shift), locationValue=fact(job.location);
+ const lines=[];
+ if(shift)lines.push(shiftValue?"el turno publicado es "+shiftValue:"el turno todavía no está confirmado");
+ if(location)lines.push(locationValue?"la zona publicada es "+locationValue:"la zona todavía no está confirmada");
+ return {text:"Para "+job.title+", "+lines.join(" y ")+".",handoff:(shift&&!shiftValue)||(location&&!locationValue)};
+}
 function isInformational(q){return /\?|sueldo|salario|paga|prestacion|beneficio|horario|turno|jornada|ubicacion|donde|zona|requisito|documento|edad|experiencia|proceso|entrevista|quien|humano|bot|virtual|privacidad|datos|imss|seguro/.test(q);}
 function answerQuestion(question){
  const q=normalizeQuestion(question);
@@ -396,8 +429,7 @@ function answerQuestion(question){
  if(/ubicacion|donde queda|direccion|zona|cerca|transporte|municipio|ubicado/.test(q))return selected?
   selected.title+" se anuncia en "+selected.location+". La ubicación precisa puede confirmártela Astrid.":
   "Tenemos oportunidades en distintas zonas. Si me dices una vacante o una zona, te ayudo a ubicar las opciones.";
- if(/experiencia|requisitos|documentos|edad|escolaridad|sin experiencia/.test(q))return
-  "Puedes postularte aunque no tengas experiencia previa. Los requisitos específicos y los documentos del puesto los confirma Astrid; no descartamos tu interés por esta respuesta.";
+ if(/experiencia|requisitos|documentos|edad|escolaridad|sin experiencia/.test(q))return "Puedes postularte aunque no tengas experiencia previa. Los requisitos específicos y los documentos del puesto los confirma Astrid; no descartamos tu interés por esta respuesta.";
  if(/pasos|proceso|entrevista|contratan|siguiente|postular|registro/.test(q))return faq.process;
  if(/datos|privacidad|consentimiento|guardar|informacion personal/.test(q))return faq.privacy;
  return selected?"Te ayudo a revisarlo. Puedo contarte sobre el turno, la zona o el proceso, y Astrid confirma los detalles que no estén publicados.":"Claro, podemos platicarlo. Si buscas trabajo, te comparto las opciones activas o podemos empezar por la zona que te interesa.";
@@ -429,6 +461,12 @@ async function referToAstrid(){
 }
 async function handleNaturalMessage(message){
  const q=normalizeQuestion(message);
+ const published=phase==="loading"?null:publishedJobReply(message);
+ if(published){
+  await reply(published.text);
+  if(published.handoff&&!$("controls").querySelector("a[href*=\'wa.me\']"))addAstridWhatsApp();
+  return;
+ }
  if(phase==="introName"){
   if(isSkipIntro(message)||isJobQuestion(q)||matchJob(message)){
    const requestedJob=matchJob(message);
