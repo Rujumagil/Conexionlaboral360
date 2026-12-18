@@ -765,3 +765,10 @@ body{background:#edf2f8}
   :is(#view-resumen,#pilot-weekly-work) .ww-report .ww-tabs { position:static; display:grid!important; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; }
   :is(#view-resumen,#pilot-weekly-work) .ww-report .ww-tabs button { min-width:0; padding-inline:2px!important; font-size:.63rem; overflow-wrap:anywhere; }
 }
+
+/* Private Messenger activity in the recruiter home. */
+#cl360-team-pilot .pilot-messenger-summary{overflow-wrap:anywhere}
+#cl360-team-pilot .pilot-messenger-summary [role=status]:empty{display:none}
+#cl360-team-pilot .pilot-messenger-entry{display:grid;gap:4px;padding:9px 0;border-top:1px solid #e2e8f0;color:#122d49;text-decoration:none;min-width:0}
+#cl360-team-pilot .pilot-messenger-entry:hover strong,#cl360-team-pilot .pilot-messenger-entry:focus-visible strong{text-decoration:underline}
+#cl360-team-pilot .pilot-messenger-entry span,#cl360-team-pilot .pilot-messenger-entry small{color:#526078;font-size:12px}
