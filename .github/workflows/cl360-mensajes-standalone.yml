@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - mensajes/**
+      - docs/cl360-saas-messenger-personal-center.sql
+      - tests/cl360-messenger-personal-center.cjs
       - .github/workflows/cl360-mensajes-standalone.yml
   workflow_dispatch:
 jobs:
@@ -13,7 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Instalar navegador
-        run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+        run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 @electric-sql/pglite@0.6.1
+      - name: Validar la bandeja personal y su alcance en PostgreSQL aislado
+        run: node tests/cl360-messenger-personal-center.cjs
       - name: Probar autenticación y toma humana móvil
         shell: bash
         run: |
@@ -110,6 +114,30 @@ jobs:
             console.log('Escritorio: bienvenida, filtros y compositor contextual OK');
             await desktop.close();
             console.log('OK: rediseño completo CL360 Mensajes y doble respuesta');
+            const personal=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+            const personalErrors=[];personal.on('pageerror',error=>personalErrors.push(error.message));
+            const ownId='20000000-0000-4000-8000-000000000011',actorId='10000000-0000-4000-8000-000000000003';
+            const personalMock=
+              'window.__denyDetail=false;window.__calls=[];window.__list='+JSON.stringify([
+                {id:ownId,assigned_user_id:actorId,status:'open',display_name:'Chat de prueba',andy_handoff_reason:'callback_requested',last_message_preview:'Mensaje de prueba',last_message_at:'2026-11-24T12:00:00Z'}
+              ])+';window.supabase={createClient:()=>({auth:{getUser:async()=>({data:{user:{id:'+JSON.stringify(actorId)+'}}}),signOut:async()=>({})},from(name){throw Error("tabla no permitida "+name)},rpc:async(name,args)=>{window.__calls.push(name);if(name!=="cl360_messenger_my_inbox")throw Error("RPC no permitido");if(args.p_conversation===null)return {data:window.__list,error:null};if(window.__denyDetail||args.p_conversation!=='+JSON.stringify(ownId)+')return {data:null,error:{message:"no autorizado"}};return {data:[{id:"fixture-msg",direction:"incoming",body:"Mensaje de prueba",message_type:"text",created_at:"2026-11-24T12:00:00Z"}],error:null};}})};';
+            await personal.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:200,contentType:'application/javascript',body:personalMock}));
+            await personal.goto(base+'?vista=personal',{waitUntil:'domcontentloaded'});
+            await personal.getByRole('button',{name:/Chat de prueba/}).click();
+            await personal.getByText('Andy · Revisión pendiente',{exact:true}).waitFor({state:'visible'});
+            await personal.getByText(/Revisa el consentimiento antes de contactar/).waitFor({state:'visible'});
+            if(!await personal.locator('#composer').isHidden()||await personal.getByRole('button',{name:'Tomar conversación'}).count())throw Error('La bandeja personal de lectura ganó controles de escritura');
+            await personal.evaluate(()=>{window.__denyDetail=true});
+            await personal.locator('#refresh').evaluate(button=>button.click());
+            await personal.getByText('No se pudo consultar el historial.',{exact:true}).waitFor({state:'visible'});
+            if(await personal.getByText('Andy · Revisión pendiente',{exact:true}).count())throw Error('Se mostró un traspaso después de denegar el historial');
+            await personal.evaluate(()=>{window.__list=[]});
+            await personal.locator('#refresh').evaluate(button=>button.click());
+            await personal.getByText('No tienes conversaciones de Messenger asignadas.',{exact:true}).waitFor({state:'visible'});
+            if(await personal.getByText('Andy · Revisión pendiente',{exact:true}).count()||personalErrors.length)throw Error('Hubo un traspaso obsoleto o error en bandeja personal: '+personalErrors.join('; '));
+            if(!(await personal.evaluate(()=>window.__calls.every(name=>name==='cl360_messenger_my_inbox'))))throw Error('Hubo una llamada RPC fuera del permiso personal');
+            await personal.close();
+            console.log('Bandeja personal: traspaso visible para la asignación propia; sin acceso de escritura; desaparece tras denegar lectura o revocar el chat');
             await browser.close();
           })().catch(err=>{console.error(err);process.exit(1)});
           JS
