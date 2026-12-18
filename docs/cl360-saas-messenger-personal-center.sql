@@ -39,10 +39,17 @@ begin
     order by m.created_at desc,m.id desc limit 150) x;
   return result;
  end if;
- select coalesce(jsonb_agg(to_jsonb(x) order by x.last_message_at desc nulls last,x.id),'[]'::jsonb) into result
+ select coalesce(jsonb_agg((to_jsonb(x) - 'andy_handoff_reason') || case when x.andy_handoff_reason is null then '{}'::jsonb else jsonb_build_object('andy_handoff_reason',x.andy_handoff_reason) end order by x.last_message_at desc nulls last,x.id),'[]'::jsonb) into result
  from (select c.id,c.status::text,c.assigned_user_id,c.last_message_at,left(c.last_message_preview,160) as last_message_preview,
+   case when c.status::text in ('open','pending') and jsonb_typeof(h.marker)='object' then
+     case when h.marker - array['version','status','reason'] = '{}'::jsonb
+       and h.marker -> 'version' = '1'::jsonb and h.marker ->> 'status' = 'pending_review'
+       and h.marker ->> 'reason' in ('human_requested','callback_requested','preinterview_ready','needs_review')
+       then h.marker ->> 'reason' end
+     end as andy_handoff_reason,
    coalesce(nullif(btrim(k.display_name),''),nullif(btrim(concat_ws(' ',k.first_name,k.last_name)),''),'Contacto de Facebook') as display_name
   from public.conversations c left join public.contacts k on k.id=c.contact_id and k.workspace_id=ws
+ cross join lateral (select c.metadata -> 'cl360_andy_handoff' as marker) h
   where c.workspace_id=ws and c.channel='messenger' and c.assigned_user_id=actor
   order by c.last_message_at desc nulls last,c.id limit 300) x;
  return result;
