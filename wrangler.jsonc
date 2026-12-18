@@ -1,0 +1,7 @@
+{
+  "name": "conexinlaboral360",
+  "compatibility_date": "2026-12-16",
+  "assets": { "directory": "." },
+  "observability": { "enabled": true },
+  "previews": {}
+}

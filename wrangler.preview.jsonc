@@ -1,8 +1,0 @@
-{
-  // Only the Cloudflare non-production preview command reads this file.
-  // Access is enforced separately at Worker scope, Previews only.
-  "name": "conexinlaboral360",
-  "compatibility_date": "2026-12-16",
-  "assets": { "directory": "." },
-  "previews": {}
-}
