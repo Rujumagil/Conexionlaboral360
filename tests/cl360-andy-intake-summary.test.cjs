@@ -3,7 +3,7 @@ const app=readFileSync(join(__dirname,"../crm/app.js"),"utf8");
 const start=app.indexOf("function candidateReviewNotes(candidate)"),end=app.indexOf("const stageNames=",start);
 assert.ok(start>=0&&end>start);
 const setup=new Function("jobs","fmt",app.slice(start,end)+"; return candidateIntakeSummary;");
-const job={slug:"guardia-qa",title:"Guardia Aurora QA",location:"Zona Norte QA",area:"Zapopan",shift:"12x12",status:"active"};
+const job={slug:"guardia-qa",title:"Guardia Aurora QA",location:"Referencia privada QA",area:"Seguridad",public_work_zone:"Zapopan",shift:"12x12",status:"active"};
 const record={job_slug:job.slug,full_name:"Persona Ficticia",phone:"5550100010",stage:"new",screening_data:{source_channel:"web",experience_level:"si",availability:"no",preferred_zone:"Zapopan"},experience:"Atención a clientes"};
 const format=(r=record,items=[job])=>setup(items,()=> "Fecha de prueba")(r);
 test("separa el catálogo de lo declarado y los pendientes",()=>{
@@ -62,4 +62,30 @@ test("temas para mejorar respuestas no incluyen texto libre ni datos de la perso
  const s=format(d);const topics=s.split("TEMAS PARA MEJORAR LAS RESPUESTAS DE ANDY")[1].split("CITA ·")[0];
  assert.match(topics,/alternativas por zona.*turnos alternativos/);
  assert.doesNotMatch(topics,/Zona privada QA|5550100077|Persona Ficticia/);
+});
+
+test("el campo público ubica Miravalle sin exponer ubicación ni usar la categoría",()=>{
+ const candidate={...record,screening_data:{...record.screening_data,preferred_zone:"Miravalle"}};
+ const result=format(candidate,[{...job,public_work_zone:"  MIRAVALLE  "}]);
+ assert.match(result,/Zona anunciada: MIRAVALLE/);
+ assert.match(result,/Zona: coincide con la preferencia/);
+ assert.doesNotMatch(result,/Referencia privada QA|Seguridad|Zona: diferente/);
+});
+test("sin zona explícita no se infiere ni por Área ni por ubicación; vacante pausada tampoco la anuncia",()=>{
+ const candidate={...record,screening_data:{...record.screening_data,preferred_zone:"Miravalle"}};
+ for(const jobRow of [{...job,area:"Miravalle",location:"Miravalle",public_work_zone:null},{...job,status:"paused",public_work_zone:"Miravalle"}]){
+  const result=format(candidate,[jobRow]);
+  assert.match(result,/Zona anunciada: Por confirmar/);
+  assert.match(result,/Zona: falta confirmar/);
+  assert.doesNotMatch(result,/Zona: diferente|Zona: coincide/);
+ }
+});
+test("Santa Ana no equivale a Santa Anita",()=>{
+ const candidate={...record,screening_data:{...record.screening_data,preferred_zone:"Santa Anita"}};
+ assert.match(format(candidate,[{...job,public_work_zone:"Santa Ana"}]),/Zona: diferente a la preferida/);
+});
+test("12x36 y 12×36 equivalen pero 24x24 no",()=>{
+ const candidate={...record,screening_data:{...record.screening_data,availability:"si",declared_shift:"12 × 36"}};
+ assert.match(format(candidate,[{...job,shift:"12x36"}]),/el horario le funciona; sin verificar/);
+ assert.match(format(candidate,[{...job,shift:"24x24"}]),/difiere del turno publicado/);
 });

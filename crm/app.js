@@ -45,13 +45,14 @@ function candidatePreScreen(candidate,job){
  const normalize=value=>typeof value==="string"?value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," "):"";
  const out=[];const topics=new Set();
  const active=job?.status==="active";
- const area=normalize(job?.area);
+ const publicZone=normalize(job?.public_work_zone);
  const zone=normalize(d.preferred_zone);
- const catalogShift=normalize(job?.shift).replace(/\s/g,"");
- const declaredShift=normalize(d.declared_shift).replace(/\s/g,"");
+ const rotation=value=>normalize(value).replace(/^(\d+)\s*[x×]\s*(\d+)$/, "$1x$2");
+ const catalogShift=rotation(job?.shift);
+ const declaredShift=rotation(d.declared_shift);
  if(!active){out.push("Vacante: sin vigencia confirmada. Revisar catálogo.");topics.add("vigencia de vacantes");}
- if(!active||!area||!zone){out.push("Zona: falta confirmar la zona preferida o la publicada.");topics.add("cobertura por zona");}
- else if(area===zone){out.push("Zona: coincide con la preferencia declarada. Confirmar traslado si hace falta.");}
+ if(!active||!publicZone||!zone){out.push("Zona: falta confirmar la zona preferida o la publicada.");topics.add("cobertura por zona");}
+ else if(publicZone===zone){out.push("Zona: coincide con la preferencia declarada. Confirmar traslado si hace falta.");}
  else {out.push("Zona: diferente a la preferida. Preguntar si le queda bien u ofrecer alternativas.");topics.add("alternativas por zona");}
  if(!active||!catalogShift){out.push("Turno: sin horario vigente confirmado.");topics.add("turnos de vacantes");}
  else if(d.availability==="no"){out.push("Turno: la persona dice que el horario no le funciona. Explorar alternativas.");topics.add("turnos alternativos");}
@@ -86,7 +87,7 @@ function candidateIntakeSummary(candidate){
   "",
   "SEGÚN EL CATÁLOGO",
   "Vacante: "+text(job?.title,text(candidate.job_slug)),
-  "Zona anunciada: "+text(job?.location),
+  "Zona anunciada: "+text(job?.status==="active"?job?.public_work_zone:null),
   "Turno anunciado: "+text(job?.shift),
   "",
   "DECLARADO POR LA PERSONA · NO VERIFICADO",
@@ -545,12 +546,20 @@ async function checkAuth(){
   }
   user=activeUser;staffRole=membership.role;canLoad=true;await loadPersonalProfile(activeUser.id,staffRole);document.querySelector('[data-nav="equipo"]')?.classList.toggle("hide",!teamAdmin());syncRecruitmentShortcuts();document.querySelector('[data-nav="expedientes"]')?.classList.toggle("hide",!dossiersAllowed());$("dossier-mobile-link")?.classList.toggle("hide",!dossiersAllowed());navigate(viewFromLocation(),null,true);void checkFlyAvailability();$("signed").textContent=activeUser.email||"";authScreen(false);await load();void pollExecutiveNotifications();
 }
+const jobCatalogFields="id,slug,title,area,location,shift,details,status";
+const publicWorkZoneUnavailable=error=>["42703","PGRST204"].includes(error?.code)&&/\bpublic_work_zone\b/i.test(error.message||"");
+const loadJobCatalog=async()=>{
+ const query=fields=>db.from("cl360_jobs").select(fields).eq("workspace_id",WS).order("title");
+ const result=await query(jobCatalogFields+",public_work_zone");
+ return publicWorkZoneUnavailable(result.error)?query(jobCatalogFields):result;
+};
+const validPublicWorkZone=value=>value.length<=80&&/^[\p{L}0-9][\p{L}\p{M}0-9 .,'’()\/-]*$/u.test(value)&&!/[0-9]{3,}/.test(value);
 async function load(){
  if(!canLoad)return;
  $("refresh").disabled=true;
  const [c,j,f]=await Promise.all([
   db.from("cl360_candidates").select("id,full_name,phone,job_slug,area,experience,screening_data,stage,source,campaign_attribution,consent_at,assigned_user_id,last_contact_at,next_followup_at,created_at,submission_count").eq("workspace_id",WS).order("created_at",{ascending:false}).limit(500),
-  db.from("cl360_jobs").select("id,slug,title,area,location,shift,details,status").eq("workspace_id",WS).order("title"),
+  loadJobCatalog(),
   db.from("cl360_followups").select("id,candidate_id,title,due_at,status,assigned_user_id,created_at,updated_at").eq("workspace_id",WS).order("due_at").limit(500)
  ]);
  $("refresh").disabled=false;
@@ -574,8 +583,19 @@ function title(slug){return jobs.find(x=>x.slug===slug)?.title||slug||"Sin vacan
 function renderJobManagement(){
  const manager=["owner","admin","manager"].includes(staffRole);
  $("new-job-form").classList.toggle("hide",!manager);
- const rows=jobs.map(j=>'<tr><td data-label="Vacante"><b>'+safe(j.title)+'</b><div class="small">'+safe(j.area)+'</div></td><td data-label="Ubicación">'+safe(j.location||"—")+'</td><td data-label="Estado"><span class="pill '+(j.status==="active"?"qualified":"")+'">'+safe(j.status==="active"?"Publicada":j.status==="paused"?"Pausada":"Cerrada")+'</span></td><td data-label="Acción">'+(manager?'<button type="button" class="mini-btn" data-job-toggle="'+safe(j.id)+'">'+(j.status==="active"?"Pausar":"Activar")+'</button>':"—")+'</td></tr>').join("");
- $("job-management-list").innerHTML=jobs.length?'<table class="jobs-table"><thead><tr><th>Vacante</th><th>Ubicación</th><th>Estado</th><th>Acción</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p class="empty">Aún no hay vacantes registradas.</p>';
+ const rows=jobs.map(j=>'<tr><td data-label="Vacante"><b>'+safe(j.title)+'</b><div class="small">'+safe(j.area)+'</div></td><td data-label="Zona pública">'+safe(j.public_work_zone||"Por confirmar")+'</td><td data-label="Estado"><span class="pill '+(j.status==="active"?"qualified":"")+'">'+safe(j.status==="active"?"Publicada":j.status==="paused"?"Pausada":"Cerrada")+'</span></td><td data-label="Acción">'+(manager?'<button type="button" class="mini-btn" data-job-toggle="'+safe(j.id)+'">'+(j.status==="active"?"Pausar":"Activar")+'</button> <button type="button" class="mini-btn" data-job-zone="'+safe(j.id)+'">Editar zona pública</button>':"—")+'</td></tr>').join("");
+ $("job-management-list").innerHTML=jobs.length?'<table class="jobs-table"><thead><tr><th>Vacante</th><th>Zona pública</th><th>Estado</th><th>Acción</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p class="empty">Aún no hay vacantes registradas.</p>';
+ document.querySelectorAll("[data-job-zone]").forEach(btn=>btn.addEventListener("click",async()=>{
+  if(!manager)return;
+  const job=jobs.find(j=>j.id===btn.dataset.jobZone);if(!job)return;
+  const entered=prompt("Zona pública para Andy (solo colonia o municipio, sin domicilios). Deja vacío para marcarla por confirmar.",job.public_work_zone||"");
+  if(entered===null)return;
+  const value=entered.trim();
+  if(value&&!validPublicWorkZone(value)){err(new Error("Escribe una zona pública válida de hasta 80 caracteres, sin dirección exacta."));return;}
+  const {error}=await db.from("cl360_jobs").update({public_work_zone:value||null}).eq("id",job.id).eq("workspace_id",WS);
+  if(error)return err(publicWorkZoneUnavailable(error)?new Error("La zona pública aún no está habilitada en el catálogo."):error);
+  await load();
+ }));
  document.querySelectorAll("[data-job-toggle]").forEach(btn=>btn.addEventListener("click",async()=>{
   if(!manager)return;
   const job=jobs.find(j=>j.id===btn.dataset.jobToggle);if(!job)return;
@@ -590,10 +610,12 @@ $("new-job-form").addEventListener("submit",async(e)=>{
  if(!["owner","admin","manager"].includes(staffRole))return;
  const title=$("job-title").value.trim(),area=$("job-area").value.trim(),location=$("job-location").value.trim(),shift=$("job-shift").value.trim();
  const slug=title.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
+ const publicWorkZone=$("job-public-work-zone").value.trim();
+ if(publicWorkZone&&!validPublicWorkZone(publicWorkZone)){$("job-error").textContent="Escribe una zona pública válida, sin dirección exacta.";return;}
  const details=$("job-details").value.split("\n").map(t=>t.trim()).filter(Boolean);
  if(slug.length<3||!area||!location||!shift){$("job-error").textContent="Completa todos los campos.";return;}
- const {error}=await db.from("cl360_jobs").insert({workspace_id:WS,slug,area,title,location,shift,details,status:"paused"});
- if(error){$("job-error").textContent="No se pudo guardar la vacante. Revisa si el nombre ya existe.";return;}
+ const {error}=await db.from("cl360_jobs").insert({workspace_id:WS,slug,area,title,location,shift,details,status:"paused",...(publicWorkZone?{public_work_zone:publicWorkZone}:{})});
+ if(error){$("job-error").textContent=publicWorkZoneUnavailable(error)?"La zona pública aún no está habilitada en el catálogo.":"No se pudo guardar la vacante. Revisa si el nombre ya existe.";return;}
  e.target.reset();await load();
 });
 function renderCandidates(){
