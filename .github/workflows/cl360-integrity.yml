@@ -4,6 +4,7 @@ on:
     paths:
       - .github/workflows/cl360-integrity.yml
       - crm/**
+      - tests/cl360-andy-intake-summary.test.cjs
       - asistente/index.html
       - supabase/functions/cl360-fly-chat/index.ts
       - supabase/functions/cl360-apply/index.ts
@@ -17,6 +18,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Verificar revisión de preentrevista y zonas de Andy
+        run: node --test tests/cl360-andy-intake-summary.test.cjs
       - name: Instalar TypeScript para analizar errores de sintaxis
         run: npm install --no-save --no-package-lock --ignore-scripts typescript@5.9.3
       - name: Verificar JavaScript de la landing, asistente y CRM
