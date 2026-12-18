@@ -1,0 +1,20 @@
+name: CL360 personal Messenger intake
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-messenger-personal-intake.candidate.sql'
+      - 'docs/cl360-saas-messenger-personal-center.sql'
+      - 'tests/cl360-messenger-personal-intake.cjs'
+      - '.github/workflows/cl360-messenger-personal-intake.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-postgres:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1
+      - run: node --test tests/cl360-messenger-personal-intake.cjs
