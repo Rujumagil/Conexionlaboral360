@@ -2413,6 +2413,10 @@ function recruitmentPerformance(rows,start,now=Date.now(),owner=""){
  return {current:calculate(start,end),previous:calculate(prev,start),today:scoped.filter(r=>appointmentStatus(r)==="pending"&&appointmentLocalDay(r.appointment_at)===today).length,tomorrow:scoped.filter(r=>appointmentStatus(r)==="pending"&&appointmentLocalDay(r.appointment_at)===tomorrow).length,
  followups:scoped.filter(r=>{const day=appointmentLocalDay(r.appointment_at);return day&&day>=start&&day<end&&(appointmentStatus(r)==="no_show"||appointmentStatus(r)==="pending"&&Date.parse(r.appointment_at)<clock);}).sort((a,b)=>Date.parse(a.appointment_at)-Date.parse(b.appointment_at))};
 }
+function weeklyReportMetrics(records,appointments,hires){
+ const uniquePhones=new Set(records.map(r=>weeklyPhoneKey(r.phone)).filter(Boolean)),counts=appointmentDayCounts(appointments);
+ return {records:records.length,uniquePhones:uniquePhones.size,missingPhones:records.filter(r=>!weeklyPhoneKey(r.phone)).length,appointments:counts.total,attended:counts.attended,noShow:counts.no_show,cancelled:counts.cancelled,pending:counts.pending,hires:[...hires].sort((a,b)=>String(a.hired_on).localeCompare(String(b.hired_on))||String(a.full_name||"").localeCompare(String(b.full_name||""),"es"))};
+}
 function renderWeeklyWork(pilot=null){
  const panel=pilot?.panel||$("view-resumen");if(!panel||!(pilot?pilot.isValid():canLoad))return;
  const actor=pilot?.actorId||user?.id,personal=pilot?.personal===true,version=++weeklyWorkVersion,valid=()=>Boolean(pilot?pilot.isValid():canLoad)&&user?.id===actor&&panel.isConnected&&version===weeklyWorkVersion;
@@ -2446,26 +2450,26 @@ function renderWeeklyWork(pilot=null){
    deletingRecord=false;if(!valid())return;void pilot?.onChange?.();await query();if(valid())alert("Registro eliminado. Los demás contactos se conservaron.");
   };return button;
  };
- const show=(p,rows,note,sections=[])=>{
-  saved={p,rows,note,sections};output.replaceChildren();
+ const show=(p,rows,note,sections=[],weekly=null)=>{
+  saved={p,rows,note,sections,weekly};output.replaceChildren();
   const overview=el("section",undefined,"ww-output ww-overview");overview.dataset.wwTab="summary";output.append(overview);
   const fmtDate=d=>new Date(d+"T12:00:00Z").toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric",timeZone:"America/Mexico_City"});
-  const range=p.start.slice(0,7)===p.end.slice(0,7)?Number(p.start.slice(8))+" – "+fmtDate(p.end):fmtDate(p.start)+" – "+fmtDate(p.end);
-  const period=el("header",undefined,"ww-periodhead");period.append(el("span","SEMANA DE REGISTRO · LUNES A SÁBADO","ww-kicker"),el("h2",range,"ww-period"));overview.append(period);
+  const reportEnd=weekly?appointmentShiftDay(p.start,6):p.end;const range=p.start.slice(0,7)===reportEnd.slice(0,7)?Number(p.start.slice(8))+" – "+fmtDate(reportEnd):fmtDate(p.start)+" – "+fmtDate(reportEnd);
+  const period=el("header",undefined,"ww-periodhead");period.append(el("span",weekly?"RESULTADOS SEMANALES · LUNES A DOMINGO":"SEMANA DE REGISTRO · LUNES A SÁBADO","ww-kicker"),el("h2",range,"ww-period"));overview.append(period);
   const grid=el("div",undefined,"ww-kpis ww-kpis-primary");
   const attendanceSlot=el("div",undefined,"ww-attendance-slot");
   const insights=el("details",undefined,"ww-report-detail");insights.append(el("summary","Detalle de los registros"));
   const secondary=el("div",undefined,"ww-kpis ww-kpis-secondary");
   const charts=el("div",undefined,"ww-charts");
   const inCohort=source.value!=="crm",lookup=new Map(rows);
-  const primary=inCohort?["Registros","Viables (valoración humana)","Sin valoración","Contrataciones por fecha efectiva"]:rows.map(([k])=>k);
+  const primary=inCohort?["Contrataciones por fecha efectiva","Registros","Teléfonos únicos","Citas registradas en la semana","Asistieron","No asistieron","Citas canceladas","Citas pendientes"]:rows.map(([k])=>k);
   const filters={"Registros":"all","Viables (valoración humana)":"viable","No viables":"notviable","Sin valoración":"unknown","Bajas marcadas":"departure","Citas con fecha registrada":"appointment"};
-  const labels={"Registros":"Registros de la semana","Viables (valoración humana)":"Viables","Contrataciones por fecha efectiva":"Contrataciones efectivas","Posibles citas por confirmar":"Registros con cita inferida","Citas con fecha registrada":"Registros con fecha de cita"};
-  const notes={"Registros":"Filas, no personas únicas","Viables (valoración humana)":"Valoración humana","Sin valoración":"Sin dictamen registrado","Contrataciones por fecha efectiva":"Fecha efectiva · lunes a domingo"};
+  const labels={"Teléfonos únicos":"Candidatos únicos por teléfono","Registros":"Registros de la semana","Viables (valoración humana)":"Viables","Contrataciones por fecha efectiva":"Contrataciones efectivas","Posibles citas por confirmar":"Registros con cita inferida","Citas con fecha registrada":"Registros con fecha de cita"};
+  const notes={"Teléfonos únicos":"No se fusionan expedientes","Citas registradas en la semana":"Incluye canceladas y citas de registros previos","Registros":"Filas, no personas únicas","Viables (valoración humana)":"Valoración humana","Sin valoración":"Sin dictamen registrado","Contrataciones por fecha efectiva":"Fecha efectiva · lunes a domingo"};
   const makeKpi=(name,n)=>{
    const filterKey=inCohort?filters[name]:null,hires=name==="Contrataciones por fecha efectiva";
    const c=el(filterKey||hires?"button":"div",undefined,"ww-kpi");
-   if(filterKey||hires){c.type="button";c.onclick=()=>{if(filterKey){filterJump?.(filterKey);return;}const target=overview.querySelector("[data-weekly-hires]");if(target){insights.open=true;target.open=true;target.querySelector("summary")?.focus();target.scrollIntoView({block:"start"});}};}
+   if(filterKey||hires){c.type="button";c.onclick=()=>{if(filterKey){filterJump?.(filterKey);return;}const target=overview.querySelector("[data-weekly-hires-list]");if(target){target.querySelector("h3")?.focus();target.scrollIntoView({block:"start"});}};}
    if(name==="Sin valoración"&&n>0)c.dataset.tone="attention";else if(hires)c.dataset.tone="positive";
    const body=el("div");body.append(el("span",labels[name]||name,"ww-kpi-label"),el("strong",n===null?"—":String(n)));
    if(notes[name])body.append(el("small",notes[name]));
@@ -2473,7 +2477,21 @@ function renderWeeklyWork(pilot=null){
   };
   for(const name of primary)if(lookup.has(name))grid.append(makeKpi(name,lookup.get(name)));
   for(const [name,n] of rows)if(!primary.includes(name))secondary.append(makeKpi(name,n));
-  overview.append(grid,attendanceSlot);
+  overview.append(grid);
+ if(weekly){
+  const hiresPanel=el("section",undefined,"ww-chart");hiresPanel.dataset.weeklyHiresList="true";
+  const title=el("h3","Contrataciones confirmadas ("+weekly.hires.length+")");title.tabIndex=-1;hiresPanel.append(title,el("p","Por fecha efectiva registrada, incluso si el expediente se creó una semana anterior.","small"));
+  if(weekly.hires.length){
+   const wrap=el("div");wrap.style.overflowX="auto";const table=el("table",undefined,"ww-table"),head=el("thead"),hr=el("tr");
+   for(const label of ["Candidato","Fecha de contratación","Teléfono","Zona","Semana de origen"]){const th=el("th",label);th.scope="col";hr.append(th);}head.append(hr);table.append(head);const body=el("tbody");
+   for(const row of weekly.hires){const tr=el("tr");for(const [label,value] of [["Candidato",row.full_name],["Fecha de contratación",fmtDate(row.hired_on)],["Teléfono",row.phone],["Zona",row.zone],["Semana de origen",fmtDate(row.week_start)]]){const cell=el("td",value||"Sin dato");cell.dataset.label=label;tr.append(cell);}body.append(tr);}
+   table.append(body);wrap.append(table);hiresPanel.append(wrap);
+  }else hiresPanel.append(el("p","No hay contrataciones con fecha efectiva en esta semana.","small"));
+  const duplicates=weekly.records-weekly.uniquePhones-weekly.missingPhones;
+  if(duplicates||weekly.missingPhones)hiresPanel.append(el("p",(duplicates?duplicates+" registro(s) adicional(es) con teléfono repetido. ":"")+(weekly.missingPhones?weekly.missingPhones+" registro(s) sin teléfono; no se incluyen en el conteo de teléfonos únicos.":""),"ww-note"));
+  overview.append(hiresPanel);
+ }
+ overview.append(attendanceSlot);
   if(inCohort){
    insights.append(el("p","Estos indicadores describen los registros de la semana. Las entrevistas se agrupan aparte por fecha de cita.","small"),secondary,charts);
    overview.append(insights);
@@ -2502,12 +2520,16 @@ function renderWeeklyWork(pilot=null){
  const query=async()=>{editor.replaceChildren();addRecord.disabled=true;filterJump=null;tabs.hidden=true;const run=++request;saved=null;print.disabled=true;output.replaceChildren(el("p","Consultando resultados…"));const p=weeklyWorkPeriod(date.value);if(!p){output.textContent="Selecciona una fecha válida.";return;}date.value=p.start;
  if(source.value!=="crm"){
  try{
- const records=[];for(let offset=0;;offset+=200){let q=db.from("cl360_weekly_work_records").select("source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,age,experience,information,viable,hired,departure,work_date,appointment_at,hired_on,updated_at").eq("workspace_id",WS).eq("week_start",p.start);if(personal)q=personalFilter(q);else if(!pilot){if(astridTeam&&source.value==="team")q=q.in("recruiter_user_id",teamRoster);else q=q.eq("recruiter","Astrid Araiza");}const result=await q.order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||run!==request)return;if(!readableRows(result))throw Error("read");records.push(...result.data);if(result.data.length<200)break;if(offset>=9800)throw Error("limit");}
+ const weeklyScope=q=>personal?personalFilter(q):!pilot?(astridTeam&&source.value==="team"?q.in("recruiter_user_id",teamRoster):q.or("recruiter.eq.Astrid Araiza,recruiter_user_id.in.("+teamRoster.join(",")+")")):q;
+ const records=[];for(let offset=0;;offset+=200){let q=db.from("cl360_weekly_work_records").select("source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,age,experience,information,viable,hired,departure,work_date,appointment_at,hired_on,updated_at").eq("workspace_id",WS).eq("week_start",p.start);q=weeklyScope(q);const result=await q.order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||run!==request)return;if(!readableRows(result))throw Error("read");records.push(...result.data);if(result.data.length<200)break;if(offset>=9800)throw Error("limit");}
  const hireEnd=new Date(p.start+"T00:00:00Z");hireEnd.setUTCDate(hireEnd.getUTCDate()+7);const hireUntil=hireEnd.toISOString().slice(0,10),weeklyHires=[];
- for(let offset=0;;offset+=200){let q=db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,hired,hired_on").eq("workspace_id",WS).gte("hired_on",p.start).lt("hired_on",hireUntil);if(personal)q=personalFilter(q);else if(!pilot){if(astridTeam&&source.value==="team")q=q.in("recruiter_user_id",teamRoster);else q=q.eq("recruiter","Astrid Araiza");}const result=await q.order("week_start").order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||run!==request)return;if(!readableRows(result))throw Error("read");weeklyHires.push(...result.data.filter(r=>String(r.hired??"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase()==="SI"));if(result.data.length<200)break;if(offset>=9800)throw Error("limit");}
+ for(let offset=0;;offset+=200){let q=db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,hired,hired_on").eq("workspace_id",WS).gte("hired_on",p.start).lt("hired_on",hireUntil);q=weeklyScope(q);const result=await q.order("week_start").order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||run!==request)return;if(!readableRows(result))throw Error("read");weeklyHires.push(...result.data.filter(r=>String(r.hired??"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase()==="SI"));if(result.data.length<200)break;if(offset>=9800)throw Error("limit");}
+ const weeklyAppointments=[];
+ for(let offset=0;;offset+=200){let q=db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter_user_id,appointment_at,appointment_status").eq("workspace_id",WS).gte("appointment_at",p.start+"T00:00:00-06:00").lt("appointment_at",hireUntil+"T00:00:00-06:00");q=weeklyScope(q);const result=await q.order("week_start").order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||run!==request)return;if(!readableRows(result))throw Error("read");weeklyAppointments.push(...result.data);if(result.data.length<200)break;if(offset>=9800)throw Error("limit");}
+ const weekly=weeklyReportMetrics(records,weeklyAppointments,weeklyHires);
  addRecord.disabled=false;addRecord.onclick=()=>openEditor(p);tabs.hidden=false;
- const summary=weeklyHistoricalSummary(records);summary.rows=summary.rows.map(([name,n])=>name==="Contratados marcados"?["Contrataciones por fecha efectiva",weeklyHires.length]:[name,n]);summary.sections.push(["Contrataciones por día (fecha efectiva)",Array.from({length:7},(_,i)=>{const day=appointmentShiftDay(p.start,i);return [day,weeklyHires.filter(r=>r.hired_on===day).length];})]);summary.rows.push(["Citas con fecha registrada",records.filter(r=>r.appointment_at).length]);summary.sections.push(["Registro diario (fecha declarada)",Array.from({length:6},(_,i)=>{const d=new Date(p.start+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+i);const k=d.toISOString().slice(0,10);return [k,records.filter(r=>r.work_date===k).length];}).concat([["Sin fecha individual",records.filter(r=>!r.work_date).length]])]);
- show(p,summary.rows,(personal?"Fuente: registros asignados a tu cuenta. ":teamScope()?"Fuente: registros compartidos del equipo en Supabase. ":"Fuente: registros históricos de Astrid en Supabase. ")+"Conteos de filas, no personas únicas. Las celdas vacías no equivalen a NO. Las fechas históricas vacías se conservan; las citas nuevas requieren fecha registrada. Edad solo descriptiva.",summary.sections);
+ const summary=weeklyHistoricalSummary(records);summary.rows=summary.rows.map(([name,n])=>name==="Contratados marcados"?["Contrataciones por fecha efectiva",weeklyHires.length]:[name,n]);summary.sections.push(["Contrataciones por día (fecha efectiva)",Array.from({length:7},(_,i)=>{const day=appointmentShiftDay(p.start,i);return [day,weeklyHires.filter(r=>r.hired_on===day).length];})]);summary.rows=summary.rows.map(([name,n])=>name==="Teléfonos únicos"?[name,weekly.uniquePhones]:[name,n]);summary.rows.push(["Citas registradas en la semana",weekly.appointments],["Asistieron",weekly.attended],["No asistieron",weekly.noShow],["Citas canceladas",weekly.cancelled],["Citas pendientes",weekly.pending],["Citas con fecha registrada",records.filter(r=>r.appointment_at).length]);summary.sections.push(["Registro diario (fecha declarada)",Array.from({length:6},(_,i)=>{const d=new Date(p.start+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+i);const k=d.toISOString().slice(0,10);return [k,records.filter(r=>r.work_date===k).length];}).concat([["Sin fecha individual",records.filter(r=>!r.work_date).length]])]);
+ show(p,summary.rows,(personal?"Fuente: registros asignados a tu cuenta. ":teamScope()?"Fuente: registros compartidos del equipo en Supabase. ":"Fuente: registros históricos de Astrid en Supabase. ")+"Conteos de filas, no personas únicas. Las celdas vacías no equivalen a NO. Las fechas históricas vacías se conservan; las citas nuevas requieren fecha registrada. Edad solo descriptiva.",summary.sections,weekly);
  saved.records=records.map(r=>({...r}));saved.team=teamScope();
  const detail=el("section",undefined,"panel");detail.dataset.wwTab="people";detail.append(el("h3","Registros individuales"),el("p","Solo consulta interna. El PDF detallado opcional incluye nombres y datos de trabajo, sin teléfonos. Los teléfonos repetidos requieren revisión y no se fusionan.","small"));
  const search=el("input",undefined,"field");search.type="search";search.placeholder="Buscar nombre, teléfono, zona u observación";search.setAttribute("aria-label","Buscar registros históricos");
@@ -2602,7 +2624,7 @@ function renderWeeklyWork(pilot=null){
      if(!calendarValid()||!confirm("¿"+title+"?"))return;for(const x of menu.querySelectorAll("button"))x.disabled=true;
      try{
       const res=await db.from("cl360_weekly_work_records").update({appointment_status:k}).eq("workspace_id",WS).eq("week_start",r.week_start).eq("source_sheet",r.source_sheet).eq("source_row",r.source_row).eq("appointment_at",r.appointment_at).eq("updated_at",r.updated_at).select("source_row").single();
-      if(!calendarValid())return;if(res.error||!res.data)throw Error("save");void pilot?.onChange?.();await loadCalendar();void loadPerformance();if(calendarValid()&&loadedRange)calMessage.textContent="Estado de la cita guardado.";
+      if(!calendarValid())return;if(res.error||!res.data)throw Error("save");void pilot?.onChange?.();await loadCalendar();void loadPerformance();if(calendarValid()&&loadedRange){calMessage.textContent="Estado de la cita guardado.";void query();}
      }catch{if(calendarValid()){calMessage.textContent="No se guardó el estado. Verifica permisos o actualiza la agenda.";for(const x of menu.querySelectorAll("button"))x.disabled=false;}}
     });menu.append(b);
    }
@@ -2646,7 +2668,7 @@ function renderWeeklyWork(pilot=null){
  const pfShortcutButton=el("button","Ver rendimiento y seguimiento","btn ghost");pfShortcutButton.type="button";pfShortcutButton.onclick=()=>{switchTab("performance");pfHeading.querySelector("h3")?.focus();};
  pfHeading.querySelector("h3")?.setAttribute("tabindex","-1");
  const pfShortcutText=el("p","Consultando indicadores de citas…","small"),pfShortcutStats=el("div",undefined,"ww-attendance-stats");
- pfCaption.append(el("h3","Asistencia a entrevistas"),el("p","Por fecha de cita · "+pfDateFmt(p.start)+" – "+pfDateFmt(appointmentShiftDay(p.start,6))+" · "+(personal?"mis registros asignados":"registros autorizados"),"small"));pfHeadSummary.append(pfCaption,pfShortcutButton);
+ pfCaption.append(el("h3","Seguimiento de entrevistas"),el("p","Por fecha de cita · "+pfDateFmt(p.start)+" – "+pfDateFmt(appointmentShiftDay(p.start,6))+" · "+(personal?"mis registros asignados":"registros autorizados"),"small"));pfHeadSummary.append(pfCaption,pfShortcutButton);
  pfShortcut.append(pfHeadSummary,pfShortcutText,pfShortcutStats);output.querySelector(".ww-attendance-slot").append(pfShortcut);
 
  let pfRows=[],pfRun=0;
@@ -2676,17 +2698,17 @@ function renderWeeklyWork(pilot=null){
   let qPage=1;const pageSize=5;
   function drawQueue(){if(!pfValid())return;const matches=stats.followups.filter(r=>filter.value==="all"||filter.value==="no_show"&&appointmentStatus(r)==="no_show"||filter.value==="overdue"&&appointmentStatus(r)==="pending");const totalPages=Math.max(1,Math.ceil(matches.length/pageSize));qPage=Math.min(qPage,totalPages);queue.replaceChildren();queueNav.replaceChildren();
    for(const r of matches.slice((qPage-1)*pageSize,qPage*pageSize)){const row=el("article",undefined,"pf-follow"),person=el("div",undefined,"pf-person"),avatar=el("div",String(r.full_name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase(),"pf-avatar"),info=el("div"),status=appointmentStatus(r),badge=el("span",status==="no_show"?"No asistió":"Sin confirmar","pf-badge"+(status==="no_show"?" no":""));info.append(el("strong",r.full_name||"Sin nombre"),el("small",new Date(r.appointment_at).toLocaleString("es-MX",{timeZone:"America/Mexico_City",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+" · "+performanceOwnerName(r)),el("small",r.phone||"Sin teléfono"));person.append(avatar,info);const actions=el("div",undefined,"pf-actions");actions.append(badge);
-    async function saveAttendance(next){if(!pfValid()||!confirm(next==="attended"?"¿Confirmar que asistió a su cita?":"¿Confirmar que no asistió a su cita?"))return;for(const b of actions.querySelectorAll("button"))b.disabled=true;try{const res=await db.from("cl360_weekly_work_records").update({appointment_status:next}).eq("workspace_id",WS).eq("week_start",r.week_start).eq("source_sheet",r.source_sheet).eq("source_row",r.source_row).eq("appointment_at",r.appointment_at).eq("updated_at",r.updated_at).select("source_row").single();if(!pfValid())return;if(res.error||!res.data)throw Error("save");void pilot?.onChange?.();await loadPerformance();void loadCalendar();}catch{if(pfValid()){pfMessage.textContent="No se guardó el resultado. Actualiza y comprueba los permisos.";for(const b of actions.querySelectorAll("button"))b.disabled=false;}}}
+    async function saveAttendance(next){if(!pfValid()||!confirm(next==="attended"?"¿Confirmar que asistió a su cita?":"¿Confirmar que no asistió a su cita?"))return;for(const b of actions.querySelectorAll("button"))b.disabled=true;try{const res=await db.from("cl360_weekly_work_records").update({appointment_status:next}).eq("workspace_id",WS).eq("week_start",r.week_start).eq("source_sheet",r.source_sheet).eq("source_row",r.source_row).eq("appointment_at",r.appointment_at).eq("updated_at",r.updated_at).select("source_row").single();if(!pfValid())return;if(res.error||!res.data)throw Error("save");void pilot?.onChange?.();await loadPerformance();void loadCalendar();if(valid()&&run===request)void query();}catch{if(pfValid()){pfMessage.textContent="No se guardó el resultado. Actualiza y comprueba los permisos.";for(const b of actions.querySelectorAll("button"))b.disabled=false;}}}
     actions.append(makeButton("✓ Asistió",()=>saveAttendance("attended"),"yes"));if(status!=="no_show")actions.append(makeButton("No asistió",()=>saveAttendance("no_show"),"no"));actions.append(makeButton(status==="no_show"?"Reprogramar":"Expediente",()=>{if(pfValid()){openEditor(weeklyWorkPeriod(r.week_start),r);editor.scrollIntoView({block:"start",behavior:"smooth"});}}));row.append(person,actions);queue.append(row);
    }
    if(!matches.length)queue.append(el("p","No hay citas que revisar en esta vista.","pf-empty"));const prevQ=makeButton("‹ Anterior",()=>{qPage--;drawQueue();}),nextQ=makeButton("Siguiente ›",()=>{qPage++;drawQueue();});prevQ.disabled=qPage<=1;nextQ.disabled=qPage>=totalPages;queueNav.append(prevQ,el("span",matches.length+" registros · "+qPage+"/"+totalPages),nextQ);
   }filter.onchange=()=>{qPage=1;drawQueue();};drawQueue();pfResult.append(follow);
   const method=el("details",undefined,"pf-method");method.append(el("summary","Cómo se calculan los indicadores"),el("p","Asistencia = asistieron / (asistieron + no asistieron). Las citas vencidas sin resultado y las canceladas no se cuentan como inasistencias. Conversión = contratados de la cohorte / registros de origen. Contrataciones con fecha de esta semana: "+cur.hiresDated+". Se cuenta la última cita por expediente; no se reconstruyen reprogramaciones anteriores. Las fechas de citas abarcan lunes a domingo."));pfResult.append(method);
   const teamStats=recruitmentPerformance(pfRows,p.start,Date.now(),""),team=teamStats.current;pfShortcutStats.replaceChildren();
-  for(const [label,value,tone] of [["Citas registradas",team.scheduled,""],["Asistieron",team.attended,""],["No asistieron",team.noShow,""],["Vencidas sin resultado",team.overdue,team.overdue?"attention":""],["Tasa de asistencia",pct(team.attendance),""]]){
+  for(const [label,value,tone] of [["Vencidas sin resultado",team.overdue,team.overdue?"attention":""],["Tasa de asistencia",pct(team.attendance),""]]){
    const stat=el("div",undefined,"ww-attendance-stat");if(tone)stat.dataset.tone=tone;stat.append(el("span",label),el("strong",String(value)));pfShortcutStats.append(stat);
   }
-  pfShortcutText.textContent="Citas registradas: "+team.cancelled+" canceladas incluidas. Tasa: "+team.attended+" de "+(team.attended+team.noShow)+" resultados de asistencia confirmados.";
+  pfShortcutText.textContent="Tasa: asistencias / resultados de asistencia confirmados. Consulta Rendimiento para dar seguimiento.";
   andyPriorities.replaceChildren(el("h3","Andy · Prioridades de seguimiento"),el("p","Semana seleccionada · registros autorizados.","small"),el("p",team.noShow+" inasistencias registradas. Contacta para confirmar interés antes de reprogramar."),el("p",team.overdue+" citas vencidas sin resultado. Confirma si asistieron; no se marcarán automáticamente como inasistencia."),el("p",teamStats.today+" citas pendientes hoy · "+teamStats.tomorrow+" mañana (fechas reales, hora CDMX)."));
   const action=el("button","Revisar seguimiento de citas","btn ghost");action.type="button";action.onclick=()=>{pfScope.value="";drawPerformance();switchTab("performance");};andyPriorities.append(action);
  }
@@ -2736,10 +2758,11 @@ function renderWeeklyWork(pilot=null){
  const table=(parent,headers,rows,widths=[],cls="")=>{const t=add("table",null,parent,cls);if(widths.length){const cg=add("colgroup",null,t);for(const width of widths){const col=add("col",null,cg);col.style.width=width+"%";}}const head=add("thead",null,t),hr=add("tr",null,head);for(const h of headers)add("th",h,hr);const body=add("tbody",null,t);for(const values of rows){const tr=add("tr",null,body);for(const value of values){const val=value==null||value===""?"—":String(value);add("td",val,tr,typeof value==="number"?"num":val==="Sí"?"yes":val==="No"?"no":val==="—"?"blank":"");}}return t;};
  const fmt=d=>d?new Date(d+"T12:00:00Z").toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"America/Mexico_City"}):"—";
  const yn=v=>{const n=String(v??"").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return n==="SI"?"Sí":n==="NO"?"No":v||"—";};
- add("h1","Resultados semanales de reclutamiento");add("p",report.team?"Equipo de Astrid · Reporte compartido":"Responsable: "+reportOwner);add("p","Periodo: "+fmt(report.p.start)+" al "+fmt(report.p.end)+" · lunes a sábado");add("h2","Resumen de resultados");
+ add("h1","Resultados semanales de reclutamiento");add("p",report.team?"Equipo de Astrid · Reporte compartido":"Responsable: "+reportOwner);add("p","Periodo: "+fmt(report.p.start)+" al "+fmt(report.weekly?appointmentShiftDay(report.p.start,6):report.p.end)+(report.weekly?" · lunes a domingo":" · lunes a sábado"));add("h2","Resumen de resultados");
  for(let i=0;i<report.rows.length;i+=5){const group=report.rows.slice(i,i+5);table(doc.body,group.map(x=>x[0]),[group.map(x=>x[1]??"No disponible")],[],"summary");}
  add("p","Los indicadores cuentan registros; las celdas vacías no equivalen a No. Los datos de edad son descriptivos.",doc.body,"note");
  const stats=add("div",null,doc.body,"stats");for(const [heading,items] of report.sections){if(!detailed&&!/^(?:Distribución de edades|Contrataciones por día|Registro diario)/.test(heading))continue;const part=add("section",null,stats);add("h2",heading,part);if(heading.startsWith("Información")){add("p","Observaciones individuales disponibles solo en el registro interno.",part,"note");continue;}table(part,["Concepto","Total"],items,[77,23]);}
+ if(detailed&&report.weekly){add("h2","Contrataciones por fecha efectiva");table(doc.body,["Candidato","Fecha de contratación","Zona","Semana de origen"],report.weekly.hires.map(row=>[row.full_name,fmt(row.hired_on),row.zone,fmt(row.week_start)]),[36,22,22,20]);}
  if(detailed){const detail=add("section",null,doc.body,"detail");add("h2","Registro individual de candidatos · uso interno",detail);add("p","Se incluyen todos los registros de la semana, independientemente de los filtros de pantalla. Se omiten teléfonos y observaciones. — = sin información.",detail,"note");const records=report.records;table(detail,["N.º","Nombre","Zona","Edad","Exp.","Viable","Contratado","Baja","Fecha trabajo","Cita (CDMX)","Fecha contratación"],records.map((r,i)=>[i+1,(r.full_name||"Sin nombre")+(report.team?" · "+(r.recruiter||"Sin responsable"):""),r.zone,r.age,yn(r.experience),yn(r.viable),yn(r.hired),yn(r.departure),fmt(r.work_date),r.appointment_at?new Date(r.appointment_at).toLocaleString("es-MX",{timeZone:"America/Mexico_City"}):"—",fmt(r.hired_on)]),[4,23,13,5,6,7,8,5,9,11,9],"sheet");}
  const button=add("button","Guardar como PDF / Imprimir");button.onclick=()=>w.print();w.opener=null;w.focus();w.print();
 };
