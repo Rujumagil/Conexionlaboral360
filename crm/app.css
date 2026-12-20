@@ -990,3 +990,18 @@ body{background:#edf2f8}
  #cl360-team-pilot .pilot-more-panel .nav-item{display:flex;align-items:center;gap:10px;min-height:44px;border:1px solid #dce4ef;background:#fff;border-radius:8px;text-align:left;color:#122d49;padding:8px 12px;text-decoration:none}
  #cl360-team-pilot .pilot-more-panel .nav-item span{font-size:.85rem;line-height:1.2}
 }
+
+/* Conexiones: estados explícitos; una bandeja no equivale a un proveedor habilitado. */
+#cl360-team-pilot .pilot-connections{display:grid;gap:22px;min-width:0;max-width:1080px}
+#cl360-team-pilot .pilot-connections h2,#cl360-team-pilot .pilot-connections h3,#cl360-team-pilot .pilot-connection-card h4{margin:0;color:#153251}
+#cl360-team-pilot .pilot-connections .small{margin:5px 0 0;color:#51677d;line-height:1.5}
+#cl360-team-pilot .pilot-connections-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;background:linear-gradient(125deg,#eaf2fc,#fff 78%)}
+#cl360-team-pilot .pilot-connections-head .eyebrow{margin-bottom:5px}
+#cl360-team-pilot .pilot-connection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-top:11px}
+#cl360-team-pilot .pilot-connection-card{min-width:0;margin:0;padding:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#cl360-team-pilot .pilot-connection-card-head{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+#cl360-team-pilot .pilot-connection-state{font-size:.73rem;font-weight:750;color:#354b63;background:#edf2f8;padding:5px 8px;border-radius:7px}
+#cl360-team-pilot .pilot-connection-state[data-tone=available]{color:#135947;background:#e3f4ec}
+#cl360-team-pilot .pilot-connection-state[data-tone=warning]{color:#7a460b;background:#fff0d7}
+#cl360-team-pilot .pilot-connection-card .btn{margin-top:4px;text-decoration:none}
+@media(max-width:600px){#cl360-team-pilot .pilot-connections-head .btn,#cl360-team-pilot .pilot-connection-card .btn{width:100%;min-height:44px}}
