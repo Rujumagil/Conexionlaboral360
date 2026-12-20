@@ -1,5 +1,8 @@
 name: CL360 · Integridad del asistente y Fly
 on:
+  pull_request:
+    paths:
+      - .github/workflows/cl360-integrity.yml
   push:
     paths:
       - .github/workflows/cl360-integrity.yml
@@ -26,14 +29,18 @@ jobs:
         run: |
           node <<'JS'
           const fs=require('node:fs');
-          for(const path of ['index.html','asistente/index.html']){
+          for(const path of ['index.html','asistente/index.html','vacantes/index.html']){
             const html=fs.readFileSync(path,'utf8');
             const matches=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
-            const scripts=matches.filter(x=>!x[1].includes('src='));
-            if(!scripts.length)throw Error('Sin JS: '+path);
-            scripts.forEach(x=>{
+            const local=path==='index.html'?['assets/cl360-commercial.js','assets/cl360-agentic-flow.js']:path==='asistente/index.html'?['../assets/funnel.js']:[];
+            const sources=matches.map(x=>x[1].match(/\bsrc=["']([^"']+)["']/)?.[1]);
+            for(const src of local)if(!sources.includes(src))throw Error('Sin script local requerido: '+src);
+            const inline=matches.filter((_,i)=>!sources[i]).map(x=>x[2]);
+            if(path!=='index.html'&&!inline.length)throw Error('Sin JS interno: '+path);
+            const scripts=[...inline,...local.map(src=>fs.readFileSync(require('node:path').join(require('node:path').dirname(path),src),'utf8'))];
+            scripts.forEach(code=>{
               const ts=require('typescript');
-              const syntax=ts.createSourceFile(path+'.js',x[2],ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+              const syntax=ts.createSourceFile(path+'.js',code,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
               for(const error of syntax.parseDiagnostics){
                 const loc=syntax.getLineAndCharacterOfPosition(error.start);
                 console.error(path+' línea '+(loc.line+1)+': '+ts.flattenDiagnosticMessageText(error.messageText,' '));
@@ -46,7 +53,7 @@ jobs:
                 }
                 throw Error('Error de sintaxis: '+path);
               }
-              new Function(x[2]);
+              new Function(code);
             });
             console.log('JavaScript correcto:',path);
           }
@@ -132,7 +139,7 @@ jobs:
             throw Error('Dashboard de KPIs incompleto');
           if(!styles.includes('.dashboard-secondary-kpis'))throw Error('Estilos dashboard ausentes');
           console.log('Ocho páginas y dashboard de KPIs: correctos');
-          const landing=fs.readFileSync('index.html','utf8');
+          const landing=fs.readFileSync('vacantes/index.html','utf8');
           const chat=fs.readFileSync('asistente/index.html','utf8');
           const edge=fs.readFileSync('supabase/functions/cl360-fly-chat/index.ts','utf8');
           if(!landing.includes('asistente/?vacante='))throw Error('Falta enlace contextual a vacante');
