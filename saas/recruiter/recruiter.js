@@ -21,21 +21,22 @@ async function history(r){const n=++hseq,ws=workspace,uid=user;$('history-name')
 const interviewLabels={scheduled:'Programada',confirmed:'Confirmada (registro manual)',attended:'Asistió',no_show:'No asistió',cancelled:'Cancelada'};
 const interviewModes={in_person:'Presencial',phone:'Telefónica',video:'Videollamada'};
 const interviewActions={schedule:'Programación',reschedule:'Reprogramación',confirm:'Confirmación',attend:'Asistencia',no_show:'Inasistencia',cancel:'Cancelación'};
-let interviewSeq=0,interviewApp=null,interviewBusy=false,interviewPending=null,interviewEdit=null;
+let interviewSeq=0,interviewApp=null,interviewBusy=false,interviewPending=null,interviewEdit=null,interviewAssisted=false,interviewDraft=null;
 const interviewMessage=(t,e=false)=>{$('interview-status').textContent=t;$('interview-status').classList.toggle('error',e);};
 const interviewDate=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'Fecha no verificada':d.toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});};
 function localInput(v){const d=new Date(v);if(Number.isNaN(d.getTime()))return '';const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);}
 function validLocal(v){if(!v)return null;const d=new Date(v);return Number.isNaN(d.getTime())||localInput(d)!==v?null:d.toISOString();}
-function resetInterviewForm(){interviewEdit=null;$('interview-form').reset();$('interview-form-title').textContent='Nueva entrevista';$('interview-save').textContent='Programar entrevista';$('interview-reset').hidden=true;}
+function clearInterviewDraft(){interviewDraft=null;$('andy-interview-review').hidden=true;$('andy-interview-summary').textContent='';}
+function resetInterviewForm(){interviewEdit=null;interviewAssisted=false;clearInterviewDraft();$('interview-form').reset();$('interview-form-title').textContent='Nueva entrevista';$('interview-save').textContent='Programar entrevista';$('interview-reset').hidden=true;}
 function hideInterviews(){interviewSeq++;interviewApp=null;interviewBusy=false;interviewPending=null;resetInterviewForm();$('interview-panel').hidden=true;$('interview-form').hidden=true;$('interview-list').replaceChildren();$('interview-events').replaceChildren();$('interview-name').textContent='';$('interview-coverage').textContent='';interviewMessage('');}
-function editInterview(r){if(interviewBusy||!interviewApp)return;interviewEdit=r;$('interview-form-title').textContent='Reprogramar entrevista';$('interview-save').textContent='Guardar nueva fecha';$('interview-reset').hidden=false;$('interview-start').value=localInput(r.starts_at);$('interview-end').value=localInput(r.ends_at);$('interview-mode').value=r.mode;$('interview-location').value=r.location||'';$('interview-form').scrollIntoView({block:'nearest'});}
+function editInterview(r,assisted=false){if(interviewBusy||!interviewApp)return;clearInterviewDraft();interviewEdit=r;interviewAssisted=assisted;$('interview-form-title').textContent=assisted?'Andy · Preparar cambio de cita':'Reprogramar entrevista';$('interview-save').textContent=assisted?'Revisar cambio con Andy':'Guardar nueva fecha';$('interview-reset').hidden=false;$('interview-start').value=localInput(r.starts_at);$('interview-end').value=localInput(r.ends_at);$('interview-mode').value=r.mode;$('interview-location').value=r.location||'';$('interview-form').scrollIntoView({block:'nearest'});}
 function interviewButton(parent,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=interviewBusy||disabled;b.addEventListener('click',fn);parent.append(b);}
 function interviewControls(disabled){for(const el of $('interview-panel').querySelectorAll('button,input,select'))if(el.id!=='interview-close')el.disabled=disabled;}
 function renderInterviews(data){const list=$('interview-list'),events=$('interview-events');list.replaceChildren();events.replaceChildren();$('interview-coverage').textContent='Mostrando '+data.interviews.length+' de '+data.total+' entrevistas y '+data.events.length+' de '+data.event_total+' eventos.';
 const terminal=['hired','closed'].includes(interviewApp.stage);
 for(const r of data.interviews){const a=document.createElement('article');a.className='interview-card';a.dataset.status=r.status;const head=document.createElement('header'),when=document.createElement('strong'),badge=document.createElement('span');when.textContent=interviewDate(r.starts_at)+' — '+interviewDate(r.ends_at);badge.className='badge';badge.textContent=interviewLabels[r.status]||'Estado no verificado';head.append(when,badge);const detail=document.createElement('p');detail.textContent=(interviewModes[r.mode]||'Modalidad no verificada')+(r.location?' · '+r.location:'');a.append(head,detail);if(['scheduled','confirmed'].includes(r.status)){const actions=document.createElement('div');actions.className='interview-actions';const now=Date.now(),start=Date.parse(r.starts_at),end=Date.parse(r.ends_at);
  if(r.status==='scheduled'&&!terminal&&start>now)interviewButton(actions,'Confirmar cita',()=>void interviewCommand('confirm',r));
- if(!terminal)interviewButton(actions,'Reprogramar',()=>editInterview(r));
+ if(!terminal){interviewButton(actions,'Reprogramar',()=>editInterview(r));interviewButton(actions,'Pedir cambio a Andy',()=>editInterview(r,true));}
  if(start<=now)interviewButton(actions,'Asistió',()=>{if(confirm('¿Confirmas que la persona asistió?'))void interviewCommand('attend',r);});
  if(end<=now)interviewButton(actions,'No asistió',()=>{if(confirm('¿Confirmas la inasistencia?'))void interviewCommand('no_show',r);});
  interviewButton(actions,'Cancelar cita',()=>{if(confirm('¿Cancelar esta entrevista? Se conservará el historial.'))void interviewCommand('cancel',r);});a.append(actions);}
@@ -48,19 +49,40 @@ async function readInterviews(app,n){const ws=workspace,uid=user;try{const {data
  if(error||!data||data.workspace_id!==ws||data.application_id!==app.id||!Array.isArray(data.interviews)||!Array.isArray(data.events)||!Number.isSafeInteger(data.total)||!Number.isSafeInteger(data.event_total))throw Error();
  renderInterviews(data);return true;}catch{if(n===interviewSeq){$('interview-list').replaceChildren();$('interview-events').replaceChildren();$('interview-form').hidden=true;interviewMessage('No se pudo consultar la agenda autorizada.',true);}return false;}}
 async function openInterviews(app){hideInterviews();interviewApp=app;const n=interviewSeq;$('interview-name').textContent=app.full_name;$('interview-panel').hidden=false;$('interview-timezone').textContent='Hora local de este dispositivo: '+Intl.DateTimeFormat().resolvedOptions().timeZone;interviewMessage('Consultando entrevistas…');if(await readInterviews(app,n))interviewMessage('Entrevistas autorizadas actualizadas.');}
-async function interviewCommand(action,r=null,dates=null){
+async function interviewCommand(action,r=null,dates=null,assisted=false){
  if(interviewBusy||!workspace||!user||!interviewApp)return;
  const app=interviewApp,n=interviewSeq,ws=workspace,uid=user;
  const payload={p_workspace:ws,p_application:app.id,p_action:action,p_interview:r?.id??null,p_version:r?.version??null,
  p_starts_at:dates?.start??null,p_ends_at:dates?.end??null,p_mode:dates?.mode??null,p_location:dates?.location??null};
  const key=JSON.stringify(payload);if(!interviewPending||interviewPending.key!==key)interviewPending={key,id:crypto.randomUUID()};
- interviewBusy=true;interviewControls(true);interviewMessage('Registrando cambio…');let ok=false;
- try{const {data,error}=await client.rpc('cl360_saas_interview_command',{...payload,p_request:interviewPending.id});ok=!error&&!!data?.id;}catch{}
+ interviewBusy=true;interviewControls(true);interviewMessage('Registrando cambio…');let ok=false,reason='';
+ try{const {data,error}=await client.rpc('cl360_saas_interview_command',{...payload,p_request:interviewPending.id});reason=error?.message||'';ok=!error&&!!data?.id&&(!assisted||(data.id===r.id&&data.version===r.version+1&&data.status==='scheduled'));}catch{}
  if(n!==interviewSeq||ws!==workspace||uid!==user||interviewApp?.id!==app.id)return;
- interviewBusy=false;if(ok){interviewPending=null;resetInterviewForm();}const refreshed=await readInterviews(app,n);
- if(n===interviewSeq&&refreshed){interviewControls(false);interviewMessage(ok?'Cambio registrado.':'El cambio no se confirmó. Revisa el historial antes de reintentar.',!ok);if(andyOpen)void loadAndyReminders();if(kpiVisible)void loadKpis();if(calendarVisible)void loadCalendar();if(followVisible&&followApp?.id===app.id)void loadFollowups();}
+ interviewBusy=false;if(ok){interviewPending=null;resetInterviewForm();}else if(assisted&&/interview_time_conflict|interview_version_conflict/.test(reason)){resetInterviewForm();}const refreshed=await readInterviews(app,n);
+ if(n===interviewSeq&&refreshed){interviewControls(false);interviewMessage(ok?(assisted?'Cita reprogramada. La fecha anterior quedó en el historial.':'Cambio registrado.'):assisted&&reason.includes('interview_time_conflict')?'Ese horario ya no está libre. No se cambió la cita.':assisted&&reason.includes('interview_version_conflict')?'La cita cambió desde que la revisaste. Consulta la nueva fecha antes de continuar.':'El cambio no se confirmó. Revisa el historial antes de reintentar.',!ok);if(andyOpen)void loadAndyReminders();if(kpiVisible)void loadKpis();if(calendarVisible)void loadCalendar();if(followVisible&&followApp?.id===app.id)void loadFollowups();}
 }
-$('interview-form').addEventListener('submit',e=>{e.preventDefault();const start=validLocal($('interview-start').value),end=validLocal($('interview-end').value);if(!start||!end||Date.parse(end)<=Date.parse(start)){interviewMessage('Revisa las fechas de inicio y fin.',true);return;}void interviewCommand(interviewEdit?'reschedule':'schedule',interviewEdit,{start,end,mode:$('interview-mode').value,location:$('interview-location').value.trim()||null});});
+$('interview-form').addEventListener('input',clearInterviewDraft);
+$('interview-form').addEventListener('change',clearInterviewDraft);
+$('interview-form').addEventListener('submit',e=>{
+ e.preventDefault();if(interviewBusy||!interviewApp)return;
+ const start=validLocal($('interview-start').value),end=validLocal($('interview-end').value);
+ if(!start||!end||Date.parse(end)<=Date.parse(start)){interviewMessage('Revisa las fechas de inicio y fin.',true);return;}
+ const dates={start,end,mode:$('interview-mode').value,location:$('interview-location').value.trim()||null};
+ if(!interviewAssisted){void interviewCommand(interviewEdit?'reschedule':'schedule',interviewEdit,dates);return;}
+ if(!interviewEdit||Date.parse(start)<=Date.now()){interviewMessage('Elige una fecha futura para la nueva cita.',true);return;}
+ if(Date.parse(start)===Date.parse(interviewEdit.starts_at)&&Date.parse(end)===Date.parse(interviewEdit.ends_at)){interviewMessage('Elige una fecha u hora diferente para reprogramar la cita.',true);return;}
+ interviewDraft={workspace,user,app:interviewApp.id,seq:interviewSeq,interview:interviewEdit,dates};
+ $('andy-interview-summary').textContent='Cita de '+interviewApp.full_name+'. Antes: '+interviewDate(interviewEdit.starts_at)+' a '+interviewDate(interviewEdit.ends_at)+'. Nueva: '+interviewDate(start)+' a '+interviewDate(end)+'.';
+ $('andy-interview-review').hidden=false;$('andy-interview-title').focus();interviewMessage('');
+});
+$('andy-interview-discard').addEventListener('click',()=>{if(!interviewBusy){resetInterviewForm();interviewMessage('Borrador descartado. No cambié la cita.');}});
+$('andy-interview-confirm').addEventListener('click',()=>{
+ const draft=interviewDraft;
+ if(!draft||interviewBusy||draft.workspace!==workspace||draft.user!==user||draft.app!==interviewApp?.id||draft.seq!==interviewSeq||draft.interview!==interviewEdit)return;
+ clearInterviewDraft();
+ if(Date.parse(draft.dates.start)<=Date.now()){interviewMessage('La hora propuesta ya pasó. Elige otra fecha.',true);return;}
+ void interviewCommand('reschedule',draft.interview,draft.dates,true);
+});
 $('interview-close').addEventListener('click',hideInterviews);$('interview-reset').addEventListener('click',resetInterviewForm);
 // Date math uses local civil days, not fixed 24-hour UTC increments (DST safe).
 let calendarSeq=0,calendarVisible=false,calendarView='week',calendarAnchor=null,calendarPage=1;
