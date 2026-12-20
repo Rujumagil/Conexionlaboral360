@@ -1,0 +1,22 @@
+name: CL360 commercial homepage
+on:
+  pull_request:
+    paths:
+      - index.html
+      - assets/cl360-commercial.*
+      - vacantes/index.html
+      - asistente/index.html
+      - tests/cl360-commercial-home.test.mjs
+      - .github/workflows/cl360-commercial-home.yml
+permissions:
+  contents: read
+jobs:
+  routing-and-copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/cl360-commercial-home.test.mjs
