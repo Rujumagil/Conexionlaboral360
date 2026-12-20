@@ -38,6 +38,20 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.getByLabel('Periodo de indicadores').selectOption('month');
   assert.equal(await page.locator('#pilot-month-kpis .month-card:last-child strong').textContent(),'50%');
   assert.match(await page.locator('.pilot-kpi-delta').first().textContent(),/vs. anterior/);
+  await page.locator('[data-metric="attendanceRate"]').click();
+  const evidence=page.locator('#pilot-kpi-evidence');
+  await evidence.getByRole('heading',{name:'Tasa de asistencia · 2 registros',exact:true}).waitFor();
+  assert.equal(await evidence.locator('.pilot-kpi-evidence-row').count(),2);
+  assert.match(await evidence.innerText(),/Asistió/);
+  assert.match(await evidence.innerText(),/No llegó/);
+  assert.doesNotMatch(await evidence.innerText(),/Persona de ejemplo B|3312345678/);
+  await evidence.getByRole('button',{name:'Abrir expediente',exact:true}).first().click();
+  await page.locator('#pilot-candidate-dossier').getByRole('heading',{name:'Persona de ejemplo A'}).waitFor();
+  await page.getByRole('button',{name:'Volver a indicadores',exact:true}).click();
+  await page.getByLabel('Periodo de indicadores').selectOption('week');
+  assert.equal(await evidence.isVisible(),false);
+  await page.getByLabel('Periodo de indicadores').selectOption('month');
+
   assert.match(await page.locator('.pilot-top-priority').textContent(),/resultado[s]? por confirmar/);
   assert.equal(await page.locator('#pilot-work-center .ats-home-card').count(),0);
   assert.ok(await page.locator('#pilot-work-center .ats-home-item').count()<=3);
@@ -150,10 +164,14 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   assert.deepEqual(await page.evaluate(()=>[window.weeklyTab,window.weeklyPersonal,window.weeklyNew]),['people',true,true]);
   await nav.getByRole('button',{name:'Inicio'}).click();
   await page.waitForFunction(()=>document.querySelectorAll('#pilot-performance-charts .pilot-trend-group').length>0);
+  await page.locator('[data-metric=scheduled]').click();
+  assert.equal(await page.locator('#pilot-kpi-evidence').isVisible(),true);
   await page.evaluate(()=>window.fixture.failRecords=true);
   await page.locator('#pilot-month-kpis').getByRole('button',{name:'Actualizar'}).click();
   await page.getByText('No se pudieron verificar los indicadores.',{exact:false}).waitFor();
   assert.equal(await page.locator('.pilot-trend-group').count(),0);
+  assert.equal(await page.locator('#pilot-kpi-evidence').isVisible(),false);
+  assert.equal(await page.locator('#pilot-kpi-evidence .pilot-kpi-evidence-row').count(),0);
   assert.equal(await page.locator('.month-card strong').first().textContent(),'—');
 
   console.log(JSON.stringify({size,checks:'passed',overflow:await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth}))}));

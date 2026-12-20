@@ -772,3 +772,13 @@ body{background:#edf2f8}
 #cl360-team-pilot .pilot-messenger-entry{display:grid;gap:4px;padding:9px 0;border-top:1px solid #e2e8f0;color:#122d49;text-decoration:none;min-width:0}
 #cl360-team-pilot .pilot-messenger-entry:hover strong,#cl360-team-pilot .pilot-messenger-entry:focus-visible strong{text-decoration:underline}
 #cl360-team-pilot .pilot-messenger-entry span,#cl360-team-pilot .pilot-messenger-entry small{color:#526078;font-size:12px}
+
+#cl360-team-pilot .pilot-kpi-button{font:inherit;text-align:left;color:#17334f;cursor:pointer}
+#cl360-team-pilot .pilot-kpi-button:disabled{cursor:default;opacity:1}
+#cl360-team-pilot .pilot-kpi-button:not(:disabled):hover,#cl360-team-pilot .pilot-kpi-button[aria-expanded=true]{background:#edf6ff;border-color:#6290bc}
+#cl360-team-pilot .pilot-kpi-button:focus-visible,#cl360-team-pilot .pilot-kpi-evidence button:focus-visible{outline:3px solid #286fb3;outline-offset:2px}
+#cl360-team-pilot .pilot-kpi-evidence{margin-top:12px;padding:12px;border:1px solid #dce7f0;border-radius:12px;background:#f8fbff}
+#cl360-team-pilot .pilot-kpi-evidence h3{margin:0 0 8px;color:#203d5a}
+#cl360-team-pilot .pilot-kpi-evidence-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e2ebf4}
+#cl360-team-pilot .pilot-kpi-evidence-row small{display:block;color:#4f6781}
+#cl360-team-pilot .pilot-kpi-evidence-nav{display:flex;flex-wrap:wrap;gap:8px}
