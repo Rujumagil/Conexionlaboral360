@@ -46,9 +46,24 @@ const source=fixture+cut("function andySmallTalk(","function andyIntakeStep(")+c
  try{for(const [width,mode] of [[390,"pilot"],[390,"staff"],[1440,"staff"]]){
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.clock.setFixedTime(new Date("2026-12-16T21:00:00Z"));await page.route(/^https?:\/\//,r=>r.abort());
+  await page.route("https://cl360.test/crm/",r=>r.fulfill({contentType:"text/html",body:"<!doctype html>"}));
+  let assetRequests=0;
+  await page.route("https://cl360.test/assets/agents/andy-v3.png",r=>{
+   assetRequests++;
+   return r.fulfill({contentType:"image/png",path:path.join(__dirname,"../assets/agents/andy-v3.png")});
+  });
+  await page.goto("https://cl360.test/crm/");
   await page.setContent('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="dashboard"></div><nav style="position:fixed;bottom:0;z-index:70">Menú del CRM</nav></html>');
   await page.addStyleTag({content:css});await page.addScriptTag({content:source+(mode==="pilot"?'mountPrivateAndy({root:$("dashboard"),actorId:user.id,valid:()=>true,openWeekly:(r,t,personal,day)=>{window.lastTarget=t||"resumen";window.lastPersonal=personal;window.lastDay=day;},openDirectory:()=>window.lastTarget="candidatos"});':'mountPrivateAndy();')});
-  await page.getByRole("button",{name:/Hablar con Andy/}).click();
+  const launcher=page.getByRole("button",{name:/Hablar con Andy/});
+  const avatar=await launcher.evaluate(el=>getComputedStyle(el,"::before").backgroundImage);
+  assert.equal(avatar,'url("https://cl360.test/assets/agents/andy-v3.png")');
+  await launcher.click();
+  assert.equal(await page.locator(".andy-identity").evaluate(el=>getComputedStyle(el,"::before").backgroundImage),avatar);
+  const dimensions=await page.evaluate(async()=>{
+   const img=new Image();img.src="/assets/agents/andy-v3.png";await img.decode();return [img.naturalWidth,img.naturalHeight];
+  });
+  assert.deepEqual(dimensions,[358,355]);assert.ok(assetRequests>0);
   const dialog=page.getByRole("dialog",{name:"Chat privado con Andy"}),input=dialog.getByRole("textbox",{name:"Pregunta privada"}),options=dialog.locator("summary").filter({hasText:"Opciones"});
   const last=dialog.locator(".andy-private-bubble:not(.mine)").last();
   assert.equal(await dialog.getByText("Leer respuestas en voz alta").isVisible(),false);
