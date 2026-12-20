@@ -146,6 +146,19 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   assert.equal(await page.locator('.ats-table tbody tr').count(),6);
   const directorio=page.locator('.ats-directory');
   assert.equal(await directorio.locator('.ats-phone').count(),0);
+  const priorities=directorio.locator('.ats-directory-quick');
+  const totals=()=>priorities.locator('.ats-directory-count').allTextContents();
+  assert.deepEqual(await totals(),['1','1','1','6']);
+  await directorio.getByLabel('Filtrar por responsable').selectOption('r1');
+  assert.deepEqual(await totals(),['1','0','1','5']);
+  await directorio.getByRole('searchbox').fill('Tlaquepaque');
+  assert.deepEqual(await totals(),['0','0','1','1']);
+  await directorio.getByRole('button',{name:'Limpiar filtros'}).click();
+  assert.equal(await directorio.getByLabel('Filtrar por responsable').inputValue(),'r1');
+  assert.equal(await directorio.getByRole('searchbox').evaluate(node=>node===document.activeElement),true);
+  await directorio.getByLabel('Filtrar por responsable').selectOption('');
+  assert.deepEqual(await totals(),['1','1','1','6']);
+
   await directorio.getByRole('button',{name:'Resultado pendiente',exact:true}).click();assert.equal(await directorio.locator('tbody tr').count(),1);
   await directorio.getByRole('button',{name:'Todos',exact:true}).click();assert.equal(await directorio.locator('tbody tr').count(),6);
   await directorio.getByLabel('Orden de candidatos').selectOption('attention');assert.equal(await directorio.locator('tbody tr').first().locator('[data-state=overdue]').count(),1);
@@ -162,6 +175,12 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await directorio.getByRole('searchbox').fill('');
 
   if(size.width<700){const fit=await page.evaluate(()=>[...document.querySelectorAll('.ats-directory-list,.ats-table tbody tr,.ats-open')].map(e=>({width:e.clientWidth,scroll:e.scrollWidth,right:e.getBoundingClientRect().right,container:document.querySelector('.ats-directory-list').getBoundingClientRect().right})));assert.ok(fit.every(x=>x.scroll<=x.width+1&&x.right<=x.container+1),JSON.stringify(fit));}
+  if(size.width===390){
+   await page.setViewportSize({width:320,height:844});
+   const mobile=await directorio.locator('.ats-dir-head .btn,.ats-directory-priority,.ats-directory-toolbar .field').evaluateAll(nodes=>nodes.every(e=>e.getBoundingClientRect().right<=innerWidth&&e.scrollWidth<=e.clientWidth+1));
+   assert.ok(mobile,'Directory controls fit at 320px');
+   await page.setViewportSize(size);
+  }
   await page.screenshot({path:path.join(output,'directory-'+size.width+'.png'),fullPage:true});
   await page.getByLabel('Vista de candidatos').selectOption('groups');
   assert.equal(await page.locator('.ats-group-card').count(),4);
@@ -186,9 +205,10 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   assert.equal(await page.evaluate(()=>JSON.stringify(window.fixture.records)===window.originals),true);
   await dialog.getByRole('button',{name:'Volver a candidatos'}).click();
   await page.evaluate(()=>{window.fixture.links.splice(window.fixture.links.findIndex(l=>l.id==="cross-qa"),1);window.fixture.records[3].phone="3398765432";window.fixture.records[1].full_name="Persona de ejemplo A";});
-  await directorio.locator('.ats-directory-advanced summary').click();
+  assert.equal(await priorities.isVisible(),false);
+  assert.equal(await page.getByLabel('Filtrar por responsable').isDisabled(),true);
+  await page.getByLabel('Vista de candidatos').selectOption('records');
   await page.getByLabel('Filtrar por responsable').selectOption('');
-  await directorio.locator('.ats-directory-advanced summary').click();
   await page.getByLabel('Vista de candidatos').selectOption('groups');
   await page.getByRole('button',{name:'Ver expediente y registros'}).first().click();
   await page.getByRole('dialog').getByText(/3 registro\(s\) en este grupo visible/).waitFor();
@@ -209,6 +229,15 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   assert.equal(await page.getByLabel('Filtrar por responsable').inputValue(),'r1');
   assert.equal(await directorio.locator('tbody tr').count(),5);
   assert.equal(await directorio.getByRole('button',{name:'Persona de ejemplo B',exact:true}).count(),0);
+  await page.evaluate(()=>{window.fixture.failRecords=true;});
+  await directorio.getByRole('button',{name:'Actualizar',exact:true}).click();
+  await directorio.getByText(/No se pudo verificar el acceso/).waitFor();
+  assert.equal(await priorities.isVisible(),false);
+  assert.equal(await directorio.locator('tbody tr').count(),0);
+  await page.evaluate(()=>{window.fixture.failRecords=false;});
+  await directorio.getByRole('button',{name:'Actualizar',exact:true}).click();
+  await priorities.waitFor();
+  assert.deepEqual(await totals(),['1','0','1','5']);
   await directorio.getByRole('button',{name:'＋ Nuevo candidato'}).click();
   assert.deepEqual(await page.evaluate(()=>[window.weeklyTab,window.weeklyPersonal,window.weeklyNew]),['people',true,true]);
   await nav.getByRole('button',{name:'Inicio'}).click();
