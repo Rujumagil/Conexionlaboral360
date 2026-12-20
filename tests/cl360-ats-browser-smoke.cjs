@@ -122,9 +122,11 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.getByRole('button',{name:'Abrir calendario'}).click();assert.deepEqual(await page.evaluate(()=>[window.weeklyTab,window.weeklyPersonal]),['agenda',true]);
   assert.equal(await page.locator('#pilot-month-kpis').isVisible(),false);
   await nav.getByRole('button',{name:'Inicio'}).click();
-  if(size.width<900){await page.locator('.pilot-mobile-more summary').click();await page.locator('.pilot-more-panel').getByRole('button',{name:'Reportes'}).click();}
+  assert.equal(await nav.getByRole('button',{name:/Trabajo semanal/}).count(),0);
+  if(size.width<900){await page.locator('.pilot-mobile-more summary').click();assert.equal(await page.locator('.pilot-more-panel').getByRole('button',{name:'Trabajo semanal'}).count(),0);await page.locator('.pilot-more-panel').getByRole('button',{name:'Reportes'}).click();}
   else await nav.getByRole('button',{name:'Reportes'}).click();
   assert.deepEqual(await page.evaluate(()=>[window.weeklyTab,window.weeklyPersonal]),['performance',true]);assert.equal(await page.locator('#pilot-month-kpis').isVisible(),true);
+  assert.equal(await page.locator('.pilot-report-tabs-host').isVisible(),true);
   await nav.getByRole('button',{name:'Inicio'}).click();
   await page.locator('.pilot-top-priority').waitFor();
   await page.locator('.pilot-top-priority').click();await page.waitForFunction(()=>document.querySelectorAll('#pilot-work-center .ats-home-card').length===5);assert.equal(await page.locator('[data-queue=overdue]').getAttribute('aria-pressed'),'true');

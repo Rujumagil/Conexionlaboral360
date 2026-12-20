@@ -171,6 +171,28 @@ const db={from(table){
    assert.equal(await page.locator(".ww-editor").getByLabel("Fecha de trabajo",{exact:true}).inputValue(),"2026-12-16");
    assert.equal(await page.evaluate(()=>window.fixture.events.length),1);
   }
+  await page.evaluate(()=>{
+   const host=document.createElement("div");host.id="test-report-tabs";document.body.prepend(host);
+   renderWeeklyWork({panel:document.querySelector("#pilot-weekly-work"),actorId:user.id,actorName:"Reclutadora de ejemplo",initialTab:"performance",personal:true,isValid:()=>true,reportTabsHost:host,onReportTab:name=>{window.fixture.reportTab=name;}});
+  });
+  const reports=page.getByRole("tablist",{name:"Pestañas de Reportes"});
+  assert.deepEqual(await reports.getByRole("tab").allTextContents(),["Rendimiento","Trabajo semanal"]);
+  assert.equal(await reports.getByRole("tab",{name:"Rendimiento"}).getAttribute("aria-selected"),"true");
+  await reports.getByRole("tab",{name:"Rendimiento"}).focus();
+  await page.keyboard.press("ArrowRight");
+  const weekly=reports.getByRole("tab",{name:"Trabajo semanal"});
+  assert.equal(await weekly.getAttribute("aria-selected"),"true");
+  assert.equal(await weekly.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.evaluate(()=>window.fixture.reportTab),"summary");
+  await page.getByRole("button",{name:/Registros de la semana/}).first().waitFor();
+  await page.getByRole("button",{name:/Registros de la semana/}).first().click();
+  await reports.getByRole("tab",{name:"Registros de la semana"}).waitFor();
+  assert.equal(await reports.getByRole("tab",{name:"Registros de la semana"}).getAttribute("aria-selected"),"true");
+  await weekly.click();
+  assert.equal(await reports.getByRole("tab",{name:"Registros de la semana"}).count(),0);
+  assert.equal(await page.getByRole("button",{name:"Exportar PDF"}).isVisible(),true);
+  assert.equal(await page.evaluate(()=>window.fixture.events.length),1);
+  console.log("PASS Reportes → Trabajo semanal, teclado, registros y exportación · "+width+"px");
   assert.deepEqual(errors,[]);await page.close();console.log("PASS agenda de entrevistas "+width+"px · "+(personal?"personal":"equipo"));
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
