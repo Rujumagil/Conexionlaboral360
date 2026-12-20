@@ -8,12 +8,19 @@ const statusNames={waiting:"Pendiente",bot:"Andy",human:"Atención humana",close
 let user=null,threads=[],candidates=[],jobs=[],previews=[],activeId=null,loading=false,installPrompt=null,refreshTimer=null,messengerReadError=false;
 let messageAlertsEnabled=false;
 const messageScope=new window.URL("./",document.baseURI).href;
-const personalMessenger=new URLSearchParams(location.search).get("vista")==="personal";
-if(personalMessenger){
- $("inbox-title").textContent="Mis conversaciones";$("inbox-subtitle").textContent="Messenger · conversaciones asignadas a tu cuenta";
- $("inbox-personal-channels").hidden=false;$("inbox-personal-channels").classList.remove("hidden");$("composer").hidden=true;$("composer").classList.add("hidden");$("info-toggle").hidden=true;$("info-toggle").classList.add("hidden");
- for(const item of document.querySelectorAll("[data-filter=waiting],[data-filter=bot],[data-tab=waiting],[data-tab=bot]")){item.hidden=true;item.classList.add("hidden");}
+const personalRequested=new URLSearchParams(location.search).get("vista")==="personal";
+const staffInboxRoles=new Set(["owner","admin","manager","sales","support"]);
+let personalMessenger=personalRequested,authVersion=0,authChanging=false;
+function setInboxMode(personal){
+ personalMessenger=personal;
+ $("inbox-title").textContent=personal?"Mis conversaciones":"Conversaciones";
+ $("inbox-subtitle").textContent=personal?"Messenger · conversaciones asignadas a tu cuenta":"Atención de candidatos";
+ $("inbox-personal-channels").hidden=!personal;$("inbox-personal-channels").classList.toggle("hidden",!personal);
+ for(const item of [$("composer"),$("info-toggle"),...document.querySelectorAll("[data-filter=waiting],[data-filter=bot],[data-tab=waiting],[data-tab=bot]")]){
+  item.hidden=personal;item.classList.toggle("hidden",personal);
+ }
 }
+setInboxMode(personalRequested);
 const pushClient=window.CL360Push?.setup({db,url:URL,key:KEY,scope:messageScope,getActor:()=>user?.id,onStatus:message=>{$("install-hint").textContent=message;}});
 for(const [id,action] of [["push-menu","enable"],["push-test-menu","test"],["push-disable-menu","disable"]]){
  $(id)?.addEventListener("click",()=>{$("app-menu").classList.add("hidden");pushClient?.perform(action);});
@@ -34,7 +41,6 @@ async function pollMessageAlerts(contacts,actor){
 const candidate=id=>candidates.find(c=>c.id===id);
 const job=slug=>jobs.find(j=>j.slug===slug)?.title||slug||"Postulación";
 const phone=p=>{const digits=String(p||"").replace(/\D/g,"");return digits.length===10?"52"+digits:digits;};
-function showApp(on){$("signin").classList.toggle("hidden",on);$("app").classList.toggle("hidden",!on);}
 function setActiveChat(open){
  $("conversation-section").classList.toggle("no-active-chat",!open);
  $("chat-welcome").setAttribute("aria-hidden",open?"true":"false");
@@ -44,30 +50,73 @@ function resizeReply(){
  field.style.height="auto";
  field.style.height=Math.min(field.scrollHeight,120)+"px";
 }
+function accessState(mode,message=""){
+ $("session-gate").classList.toggle("hidden",mode==="signedIn"||mode==="login");
+ $("signin").classList.toggle("hidden",mode!=="login");$("app").classList.toggle("hidden",mode!=="signedIn");
+ $("session-message").textContent=message;
+ $("session-retry").hidden=mode!=="retry";$("session-change").hidden=mode!=="denied";
+}
+function resetInboxSession(){
+ ++authVersion;
+ if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}
+ user=null;threads=[];candidates=[];jobs=[];previews=[];messageAlertsEnabled=false;
+ window.CL360Sound?.reset();
+ clearPersonalMessenger();$("thread-list").replaceChildren();$("context-details").replaceChildren();$("context-panel").classList.add("hidden");
+ $("app-menu").classList.add("hidden");$("reply").value="";$("search").value="";$("meta").textContent="";$("state").textContent="";
+ $("send-whatsapp").removeAttribute("href");$("filter").value="all";$("signin-error").textContent="";
+}
 async function authenticate(){
- if(!db){$("signin-error").textContent="No se pudo iniciar el servicio de acceso.";return;}
- const {data:{user:current},error}=await db.auth.getUser();
- if(error||!current){showApp(false);return;}
- if(personalMessenger){
-  // This RPC is the only admission check for a restricted personal inbox.
-  // Never fall back to a team role, shared inbox, or cached conversations.
-  const initial=await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
-  if(!validPersonalInbox(initial,current.id)){
-   user=null;threads=[];candidates=[];jobs=[];previews=[];clearPersonalMessenger();
-   showApp(false);$("signin-error").textContent="No se pudo verificar el acceso a Mis conversaciones.";return;
+ resetInboxSession();const version=authVersion,currentRun=()=>version===authVersion;
+ accessState("checking","Comprobando tu sesión de Conexión Laboral 360…");
+ if(!db){accessState("retry","No se pudo cargar el servicio de acceso.");return;}
+ try{
+  const {data,error}=await db.auth.getUser();
+  if(!currentRun())return;
+  if(error?.name==="AuthSessionMissingError"||error?.code==="session_not_found"||(!error&&!data?.user)){
+   accessState("login");return;
   }
-  user=current;showApp(true);await refreshPersonalMessenger(current.id,false,initial);
- }else{
-  const {data:member,error:membershipError}=await db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",current.id).eq("status","active").maybeSingle();
-  if(membershipError||!member||!["owner","admin","manager","sales","support"].includes(member.role)){
-   showApp(false);$("signin-error").textContent="Esta cuenta no tiene permiso para consultar estos mensajes.";return;
+  if(error||!data?.user){
+   if(error?.status===401||error?.code==="refresh_token_not_found"||error?.code==="refresh_token_already_used"){accessState("login");return;}
+   accessState("retry","No se pudo comprobar tu sesión. Reintenta; no hace falta volver a escribir la contraseña.");return;
   }
-  user=current;showApp(true);await refresh();
+  const current=data.user;let personal=personalRequested,initial;
+  if(!personal){
+   const {data:member,error:membershipError}=await db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",current.id).eq("status","active").maybeSingle();
+   if(!currentRun())return;
+   if(membershipError){accessState("retry","No se pudieron consultar los permisos de tu cuenta. Reintenta.");return;}
+   personal=!(member?.status==="active"&&staffInboxRoles.has(member.role));
+  }
+  if(personal){
+   // A personal URL never falls back to the team inbox. The server checks the personal grant.
+   initial=await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
+   if(!currentRun())return;
+   if(!validPersonalInbox(initial,current.id)){
+    if(initial.error&&(initial.error.code==="42501"||initial.error.message==="personal_inbox_unavailable")){
+     accessState("denied","Tu sesión está activa, pero esta cuenta no tiene acceso a esta bandeja.");return;
+    }
+    accessState("retry","No se pudo verificar el acceso a Mis conversaciones. Tu sesión no se cerró.");return;
+   }
+  }
+  setInboxMode(personal);user=current;accessState("signedIn");setFilter("all");
+  // A previous session's pending reads cannot stop the new session from loading.
+  loading=false;
+  if(personal)await refreshPersonalMessenger(current.id,false,initial);else await refresh();
+  if(!currentRun())return;
+  const requested=new URLSearchParams(location.search).get("conversation");
+  if(requested&&threads.some(t=>t.id==="messenger:"+requested))await openConversation("messenger:"+requested);
+  if(currentRun())refreshTimer=setInterval(()=>{if(document.visibilityState==="visible")refresh(true);},30000);
+ }catch{
+  if(currentRun()){resetInboxSession();accessState("retry","No se pudo verificar el acceso. Reintenta sin volver a iniciar sesión.");}
  }
- const requested=new URLSearchParams(location.search).get("conversation");
- if(requested&&threads.some(t=>t.id==="messenger:"+requested))await openConversation("messenger:"+requested);
- if(refreshTimer)clearInterval(refreshTimer);
- refreshTimer=setInterval(()=>{if(document.visibilityState==="visible")refresh(true);},30000);
+}
+async function signOutInbox(){
+ if(authChanging)return;
+ authChanging=true;resetInboxSession();accessState("checking","Cerrando sesión…");
+ try{
+  const {error}=await db.auth.signOut();if(error)throw error;
+  accessState("login");
+ }catch{accessState("denied","No se pudo cerrar la sesión. Usa Cambiar de cuenta para reintentar.");}
+ finally{authChanging=false;}
 }
 const personalAndyHandoffReasons=Object.freeze({
  human_requested:"La persona pidió hablar con reclutamiento.",
@@ -87,11 +136,11 @@ function validPersonalInbox({data,error},actor){
  return !error&&Array.isArray(data)&&data.every(x=>x&&x.assigned_user_id===actor&&typeof x.id==="string");
 }
 async function refreshPersonalMessenger(actor,silent,initial){
- loading=true;$("refresh").disabled=true;
+ const version=authVersion;loading=true;$("refresh").disabled=true;
  if(!silent)$("count").textContent="Consultando tus conversaciones…";
  try{
   const inbox=initial??await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
-  if(user?.id!==actor)return;
+  if(user?.id!==actor||version!==authVersion)return;
   if(!validPersonalInbox(inbox,actor))throw Error("scope");
   const {data}=inbox;
   messengerReadError=false;threads=[];candidates=[];jobs=[];previews=[];
@@ -105,8 +154,8 @@ async function refreshPersonalMessenger(actor,silent,initial){
   if(activeId&&threads.some(t=>t.id===activeId))await openConversation(activeId,false,true);
   else if(activeId)clearPersonalMessenger();
  }catch{
-  if(user?.id===actor){threads=[];candidates=[];previews=[];clearPersonalMessenger();$("thread-list").replaceChildren();$("count").textContent="No se pudo verificar tu bandeja personal. No mostramos conversaciones anteriores.";}
- }finally{loading=false;$("refresh").disabled=false;}
+  if(user?.id===actor&&version===authVersion){threads=[];candidates=[];previews=[];clearPersonalMessenger();$("thread-list").replaceChildren();$("count").textContent="No se pudo verificar tu bandeja personal. No mostramos conversaciones anteriores.";}
+ }finally{if(version===authVersion){loading=false;$("refresh").disabled=false;}}
 }
 function clearPersonalMessenger(){
  activeId=null;setActiveChat(false);$("timeline").replaceChildren();renderPersonalAndyHandoff(null);$("person").textContent="Selecciona una conversación";
@@ -115,7 +164,7 @@ function clearPersonalMessenger(){
 async function refresh(silent=false){
  if(!user||loading)return;
  if(personalMessenger){await refreshPersonalMessenger(user.id,silent===true);return;}
- const actor=user.id;
+ const actor=user.id,version=authVersion;
  loading=true;$("refresh").disabled=true;
  if(!silent)$("count").textContent="Actualizando conversaciones…";
  const [t,c,j,m,fb]=await Promise.all([
@@ -125,8 +174,8 @@ async function refresh(silent=false){
   db.from("cl360_chat_messages").select("conversation_id,source,visibility,body,created_at").eq("workspace_id",WS).order("created_at",{ascending:false}).limit(500),
   db.rpc("cl360_messenger_pipeline")
  ]);
+ if(user?.id!==actor||version!==authVersion)return;
  loading=false;$("refresh").disabled=false;
- if(user?.id!==actor)return;
  if(t.error||c.error||j.error){$("count").textContent="Error al cargar. Pulsa ↻ para reintentar.";return;}
  messengerReadError=!!fb.error||!Array.isArray(fb.data);
  const external=messengerReadError?[]:fb.data;
@@ -246,7 +295,7 @@ function updateComposer(){
 }
 async function openConversation(id,changeLayout=true,preserveDraft=false){
  const t=threads.find(x=>x.id===id);if(!t||(personalMessenger&&(t.channel!=="messenger"||t.handler_id!==user?.id)))return;
- const openedBy=user?.id;
+ const openedBy=user?.id,version=authVersion;
  const draft=preserveDraft?$("reply").value:"";
  const oldScroll=preserveDraft?$("timeline").scrollTop:0;
  const oldHeight=preserveDraft?$("timeline").scrollHeight:0;
@@ -267,7 +316,7 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  ]);
  const error=response.error||!Array.isArray(response.data);
  const data=t.channel==="messenger"?(Array.isArray(response.data)?response.data:[]).map(m=>({...m,source:m.direction==="incoming"?"candidate":"staff",visibility:"candidate",body:m.body||"["+ (m.message_type||"Mensaje") +"]"})):response.data;
- if(activeId!==id||user?.id!==openedBy)return;
+ if(activeId!==id||user?.id!==openedBy||version!==authVersion)return;
  const timeline=$("timeline");timeline.replaceChildren();
  if(error||!data?.length){const p=document.createElement("p");p.className="conversation-empty";p.textContent=error?"No se pudo consultar el historial.":"Todavía no hay mensajes guardados en este expediente.";timeline.append(p);}
  else if(!data.some(m=>m.source!=="system")){
@@ -657,11 +706,24 @@ function renderActions(t){
 $("signin-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!db)return;
  const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;$("signin-error").textContent="";
- const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
- button.disabled=false;$("password").value="";
- if(error){$("signin-error").textContent="Correo o contraseña incorrectos.";return;}await authenticate();
+ try{
+  const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  if(error){$("signin-error").textContent=error.status===400||error.status===401?"No se pudo iniciar sesión con esos datos.":"El servicio de acceso no respondió. Reintenta.";return;}
+  await authenticate();
+ }catch{$("signin-error").textContent="El servicio de acceso no respondió. Reintenta.";}
+ finally{button.disabled=false;$("password").value="";}
 });
-$("signout").addEventListener("click",async()=>{if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}messageAlertsEnabled=false;window.CL360Sound?.reset();await db?.auth.signOut();user=null;activeId=null;threads=[];setActiveChat(false);showApp(false);$("app-menu").classList.add("hidden");});
+$("signout").addEventListener("click",signOutInbox);
+$("session-change").addEventListener("click",signOutInbox);
+$("session-retry").addEventListener("click",()=>{void authenticate();});
+db?.auth.onAuthStateChange?.((event,session)=>{
+ if(event==="SIGNED_OUT"&&!authChanging){resetInboxSession();accessState("login");}
+ else if(event==="SIGNED_IN"&&user&&session?.user?.id!==user.id){
+  resetInboxSession();accessState("checking","Comprobando la cuenta activa…");
+  const version=authVersion;setTimeout(()=>{if(version===authVersion)void authenticate();},0);
+ }
+});
+window.addEventListener("pageshow",event=>{if(event.persisted&&!authChanging)void authenticate();});
 $("refresh").addEventListener("click",refresh);
 $("filter").addEventListener("change",()=>setFilter($("filter").value));
 document.querySelectorAll("[data-filter]").forEach(btn=>btn.addEventListener("click",()=>setFilter(btn.dataset.filter)));
@@ -724,5 +786,5 @@ $("install").addEventListener("click",async()=>{
  else $("install-hint").textContent=/iPhone|iPad/i.test(navigator.userAgent)?"En Safari: Compartir → Agregar a pantalla de inicio":"En Chrome: ⋮ → Instalar aplicación o Agregar a pantalla principal";
 });
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{});
-authenticate().catch(()=>{$("signin-error").textContent="No se pudo verificar el acceso.";});
+void authenticate();
 })();
