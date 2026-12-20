@@ -851,3 +851,25 @@ body{background:#edf2f8}
  #cl360-team-pilot #pilot-month-kpis .month-card{border-color:ButtonText;box-shadow:none;backdrop-filter:none}
  #cl360-team-pilot #pilot-month-kpis .month-card[aria-expanded=true]{outline:2px solid Highlight;outline-offset:-3px}
 }
+
+/* Chart drill-down: the visible button also offers a comfortable touch target. */
+#cl360-team-pilot .pilot-outcome-track button[data-series=pending]{
+ appearance:none;display:block;flex:none;padding:0;border:0;height:100%;background:var(--bar-color);cursor:pointer;
+}
+#cl360-team-pilot .pilot-outcome-track button[data-series=pending]:hover{background:#714700}
+#cl360-team-pilot .pilot-outcome-track button[data-series=pending]:focus-visible,
+#cl360-team-pilot .pilot-outcome-track button[aria-expanded=true]{outline:2px solid #fff;outline-offset:-2px}
+#cl360-team-pilot .pilot-outcome-open{grid-column:1/-1;justify-self:start;min-height:44px;padding:5px 9px;color:#744c08;background:#fff8e8;border-color:#dab775}
+#cl360-team-pilot .pilot-outcome-open[aria-expanded=true]{background:#f8e6bd;border-color:#986612}
+#cl360-team-pilot .pilot-chart-panel .pilot-chart-insight{color:#6b4711;background:#fffaeb;padding:8px 10px;border-radius:8px;margin:10px 0 0;font-size:12px}
+#cl360-team-pilot .pilot-outcome-future .pilot-outcome-bar{background:transparent;border:1px dashed #c4cfdd}
+#cl360-team-pilot .pilot-pending-detail h4{margin:0;color:#17334f;scroll-margin-top:18px}
+#cl360-team-pilot .pilot-pending-detail .pilot-kpi-evidence-row{overflow-wrap:anywhere}
+#cl360-team-pilot .pilot-pending-detail .pilot-kpi-evidence-row>div:first-child{min-width:0}
+#cl360-team-pilot .pilot-pending-detail .pilot-kpi-evidence-nav{align-items:center;margin:8px 0}
+#cl360-team-pilot .pilot-pending-detail>.btn{margin-top:8px;min-height:44px}
+@media(min-width:1536px){
+ #cl360-team-pilot[data-pilot-view=home] .pilot-home-columns{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr) minmax(0,.88fr)}
+ #cl360-team-pilot[data-pilot-view=home] .pilot-home-aside{display:contents}
+ #cl360-team-pilot[data-pilot-view=home] .pilot-compact-agenda>.btn{grid-row:auto;grid-column:1/-1;justify-self:start}
+}
