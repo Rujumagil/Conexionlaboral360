@@ -51,3 +51,16 @@ test("commercial anchors stay on the current page", () => {
   }
   for (const [, id] of home.matchAll(/href="#([^"]+)"/g)) assert.ok(home.includes('id="' + id + '"'), id);
 });
+
+test("human photography loads from the same site with alt text and an accessible section outline", () => {
+  assert.equal((home.match(/<h1\b/g) ?? []).length, 1);
+  assert.equal((home.match(/<h2[^>]*class="sr-only"/g) ?? []).length, 4);
+  for (const path of ["assets/cl360-rh-colaboracion.webp", "assets/cl360-rh-equipo.webp"]) {
+    const tag = [...home.matchAll(/<img\b[^>]*>/g)].find(([value]) => value.includes(path));
+    assert.ok(tag && /alt="[^"]+"/.test(tag[0]), path);
+    const bytes = readFileSync(new URL("../" + path, import.meta.url));
+    assert.equal(bytes.subarray(0, 4).toString(), "RIFF");
+    assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
+    assert.ok(bytes.length < 230000, "large photo: " + path);
+  }
+});

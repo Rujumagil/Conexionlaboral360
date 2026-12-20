@@ -69,3 +69,18 @@ footer{background:#f5f8fd}.footer{padding-block:25px;display:flex;justify-conten
 @media(max-width:560px){.wrap{width:calc(100% - 32px)}.topbar,.close-grid,.footer{flex-direction:column;align-items:flex-start}.topbar{padding-block:13px;gap:10px}.topbar nav{gap:9px 12px;font-size:.82rem}.access{padding:5px 8px}.actions{display:grid}.panel-head{padding-inline:12px}.stages{padding:8px;gap:4px}.stages div{padding:5px}.panel-body{padding-inline:8px}.row{gap:6px}.close-grid .button{width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .job-shortcut{margin-top:12px;font-size:.81rem;color:#d5e3f7}.job-shortcut a{font-weight:700;color:#fff}
+
+/* Non-visual headings preserve the section outline; editorial images lead the layout. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.editorial-photo{min-width:0}
+.editorial-photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:center;border-radius:20px}
+.hero-photo img{box-shadow:0 22px 58px #07152885;border:1px solid #bcd2ec66}
+.team-photo img{border:1px solid var(--line)}
+.team-photo figcaption,.example .preview figcaption{color:var(--muted)}
+.example .surface{box-shadow:0 12px 32px #1433541a;border-color:#dce6f1}
+.example-grid,.faq{align-items:center}
+.demo-steps>.muted{margin:0 0 12px}
+#flujo .cards{margin-top:0}
+.close-grid p{margin:0;font-size:1.13rem;max-width:37rem}
+@media(max-width:810px){.hero-photo,.team-photo{width:min(100%,560px)}}
+@media(max-width:560px){.editorial-photo img{border-radius:14px}}
