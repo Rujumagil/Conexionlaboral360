@@ -1,10 +1,16 @@
 name: CL360 · Mensajes PWA independiente
 on:
+  pull_request:
+    paths:
+      - mensajes/**
+      - tests/cl360-message-session-browser.cjs
+      - .github/workflows/cl360-mensajes-standalone.yml
   push:
     paths:
       - mensajes/**
       - docs/cl360-saas-messenger-personal-center.sql
       - tests/cl360-messenger-personal-center.cjs
+      - tests/cl360-message-session-browser.cjs
       - .github/workflows/cl360-mensajes-standalone.yml
   workflow_dispatch:
 jobs:
@@ -15,7 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Instalar navegador
-        run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 @electric-sql/pglite@0.6.1
+        run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 @electric-sql/pglite@0.6.1 @supabase/supabase-js@2.119.2
+      - run: node tests/cl360-message-session-browser.cjs
       - name: Validar la bandeja personal y su alcance en PostgreSQL aislado
         run: node tests/cl360-messenger-personal-center.cjs
       - name: Probar autenticación y toma humana móvil
