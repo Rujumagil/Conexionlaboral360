@@ -64,3 +64,15 @@ test("human photography loads from the same site with alt text and an accessible
     assert.ok(bytes.length < 230000, "large photo: " + path);
   }
 });
+
+test("ARM tools and executive dashboard are described without promising autonomous selection", () => {
+  assert.match(home, /ARM de reclutamiento/);
+  for (const tool of ["Gestión de candidatos", "Agentes de IA bajo supervisión", "Agenda y seguimiento", "Tablero ejecutivo"]) {
+    assert.ok(home.includes(tool), tool);
+  }
+  assert.match(home, /según el plan, los permisos y los canales conectados/);
+  assert.match(home, /no hay rechazos automáticos/);
+  assert.match(home, /Seguimientos vencidos/);
+  assert.match(home, /Vista ilustrativa/);
+  assert.match(home, /No se ofrece WhatsApp como conexión inmediata/);
+});
