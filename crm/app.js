@@ -587,7 +587,7 @@ async function mountTeamPilot(actor,profile){
   renderWeeklyWork({panel:weeklyPanel,actorId:actor.id,actorName:profile.display_name,personal:personal===true,initialDay,initialTab,initialNew,initialResult,initialRecord:record?.week_start?record:null,reportTabsHost:reportMode?reportTabsHost:null,onReportTab,onChange:refreshMonth,isValid:()=>valid()&&!weeklyPanel.hidden});
  }
  function showDossiers(review=false){closeDirectoryDrawer(false);homePanel.hidden=true;candidatePanel.hidden=true;candidatePanel.replaceChildren();weeklyPanel.hidden=true;weeklyPanel.replaceChildren();dossierArea.hidden=false;heading.lastElementChild.textContent="Gestión de candidatos";setPilotNav("directory");ownerFilter.value=(review===true||homeScope.value==="mine")?actor.id:"";if(review===true){search.value=weekFilter.value=situationFilter.value=appointmentFilter.value="";viewMode.value="review";}void loadPilot();}
- weeklyTab.onclick=sideWeek.onclick=showWeekly;dossierTab.onclick=sideDossier.onclick=showDossiers;
+ dossierTab.onclick=sideDossier.onclick=showDossiers;
  let rows=[],page=1,version=0,loadState="idle",identityGroups=[],identityLinks=[],groupState="idle";
  refreshMonth.onOpen=(record,scope)=>openPilotDossier(record,scope);
  refreshMonth.onResolve=record=>{
