@@ -4,6 +4,7 @@ on:
     paths:
       - index.html
       - assets/cl360-commercial.*
+      - assets/cl360-agentic-flow.js
       - vacantes/index.html
       - asistente/index.html
       - tests/cl360-commercial-home.test.mjs

@@ -13,6 +13,7 @@
   <link rel="icon" href="assets/logo-oficial.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/cl360-commercial.css">
   <script src="assets/cl360-commercial.js" defer></script>
+  <script src="assets/cl360-agentic-flow.js" defer></script>
   <title>Software de reclutamiento para empresas | Conexión Laboral 360</title>
 </head>
 <body>
@@ -78,12 +79,31 @@
         </div>
         <figcaption>Demostración visual con datos ficticios. No muestra métricas ni candidatos reales.</figcaption>
       </figure>
-      <div class="demo-steps"><p class="muted">Abre cada etapa del ejemplo. No pide datos ni envía mensajes.</p>
-      <div class="steps">
-        <details name="paso" open><summary><span>1</span> Entra una postulación</summary><p>Una persona se interesa por una vacante de almacén. El equipo ve la vacante y el origen de la solicitud.</p></details>
-        <details name="paso"><summary><span>2</span> Andy guía preguntas iniciales</summary><p>El asistente orienta y pregunta por experiencia y disponibilidad. Una reclutadora revisa las respuestas antes de avanzar.</p></details>
-        <details name="paso"><summary><span>3</span> El equipo agenda y da seguimiento</summary><p>La reclutadora registra la entrevista. Si se reprograma o no hay asistencia, conserva el historial y puede dar seguimiento.</p></details>
-      </div></div>
+      <figure class="agent-flow" data-agentic-flow>
+        <div class="flow-bar">
+          <p class="flow-label">Flujo agéntico <span>Simulación</span></p>
+          <button type="button" class="flow-play" data-flow-play hidden>Reproducir flujo</button>
+        </div>
+        <ol class="flow-list">
+          <li class="flow-step" data-flow-step>
+            <span class="flow-node" aria-hidden="true">01</span>
+            <div><h3>Entra la postulación</h3><p>El ARM reúne la vacante, el origen y el expediente.</p><span class="flow-benefit">Menos búsquedas entre chats</span></div>
+          </li>
+          <li class="flow-step" data-flow-step>
+            <span class="flow-node" aria-hidden="true">02</span>
+            <div><h3>Andy orienta y preentrevista</h3><p>Responde dudas y organiza las respuestas según los requisitos de la vacante.</p><span class="flow-benefit">Menos preguntas repetidas</span></div>
+          </li>
+          <li class="flow-step" data-flow-step>
+            <span class="flow-node" aria-hidden="true">03</span>
+            <div><h3>RH revisa y decide</h3><p>El equipo recibe el contexto, decide a quién entrevistar y agenda.</p><span class="flow-benefit">El criterio sigue siendo humano</span></div>
+          </li>
+          <li class="flow-step" data-flow-step>
+            <span class="flow-node" aria-hidden="true">04</span>
+            <div><h3>El tablero muestra qué sigue</h3><p>El equipo ve pendientes, entrevistas y seguimientos vencidos.</p><span class="flow-benefit">Prioridades claras</span></div>
+          </li>
+        </ol>
+        <figcaption>Ejemplo ilustrativo. No solicita datos ni envía mensajes.</figcaption>
+      </figure>
     </div>
   </section>
 
