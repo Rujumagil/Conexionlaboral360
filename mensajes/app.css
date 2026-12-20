@@ -172,3 +172,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 #session-gate .subtle,#signin .subtle{text-align:center}
 #session-gate .login-card .subtle,#signin .login-card .subtle{min-height:44px;display:grid;place-items:center}
 #session-gate .primary[hidden],#session-gate .subtle[hidden]{display:none!important}
+
+.state.review{background:#fff0ce;color:#734400}
+.personal-list-limit{font-size:.72rem;line-height:1.35;color:#466176;margin:0}
