@@ -535,13 +535,17 @@ body{background:#edf2f8}
 #cl360-team-pilot .pilot-chart-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#526078}
 #cl360-team-pilot .pilot-chart-legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--bar-color)}
 #cl360-team-pilot [data-series=scheduled]{--bar-color:#24568e}#cl360-team-pilot [data-series=attended]{--bar-color:#4c8292}#cl360-team-pilot [data-series=hired]{--bar-color:#17805e}
-#cl360-team-pilot .pilot-trend-plot{display:grid;grid-template-columns:repeat(var(--buckets),minmax(0,1fr));gap:5px;margin-top:10px}
-#cl360-team-pilot .pilot-trend-group{min-width:0;text-align:center}
-#cl360-team-pilot .pilot-trend-group-bars{height:110px;display:flex;align-items:end;justify-content:center;gap:3px;border-bottom:1px solid #dce4ef}
-#cl360-team-pilot .pilot-trend-column{height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;min-width:0;flex:1;max-width:30px}
-#cl360-team-pilot .pilot-trend-bar{width:90%;background:var(--bar-color);border-radius:3px 3px 0 0;max-height:88%;min-height:1px}
-#cl360-team-pilot .pilot-bar-number{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
-#cl360-team-pilot .pilot-trend-group small{font-size:10px;color:#526078}
+#cl360-team-pilot [data-series=attended]{--bar-color:#258064}
+#cl360-team-pilot [data-series=noShow]{--bar-color:#a52944}
+#cl360-team-pilot [data-series=pending]{--bar-color:#9b6707}
+#cl360-team-pilot [data-series=cancelled]{--bar-color:#65758c}
+#cl360-team-pilot .pilot-outcome-plot{display:grid;gap:12px;margin-top:12px}
+#cl360-team-pilot .pilot-outcome{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr) auto;align-items:center;gap:3px 10px;font-size:12px;min-width:0}
+#cl360-team-pilot .pilot-outcome-bar{background:#edf2f7;border-radius:5px;overflow:hidden}
+#cl360-team-pilot .pilot-outcome-track{height:10px;display:flex;min-width:0}
+#cl360-team-pilot .pilot-outcome-track span{background:var(--bar-color);flex-shrink:0}
+#cl360-team-pilot .pilot-outcome-total{font-weight:700;font-variant-numeric:tabular-nums}
+#cl360-team-pilot .pilot-outcome-counts{grid-column:1/-1;line-height:1.4;color:#526078;font-size:11px}
 #cl360-team-pilot .pilot-situation-bars{display:grid;gap:6px}
 #cl360-team-pilot .pilot-situation-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;font-size:12px}
 #cl360-team-pilot .pilot-situation-track{grid-column:1/-1;background:#e8eef4;height:7px;border-radius:5px;overflow:hidden}
@@ -681,9 +685,15 @@ body{background:#edf2f8}
 #cl360-team-pilot .ats-compare .ats-group-facts small{display:block;overflow-wrap:anywhere}
 @media(max-width:700px){#cl360-team-pilot .ats-review-actions{width:100%;justify-content:flex-start}}
 
-/* Daily work first: compact, actionable rows without full-width duplicate buttons. */
-#cl360-team-pilot[data-pilot-view=home] .app-content>#pilot-work-center{order:-3;margin:0 0 12px}
-#cl360-team-pilot[data-pilot-view=home] .app-content>#pilot-month-kpis{order:-2}
+/* Home reading and focus order: indicators, daily work, then trends. */
+#cl360-team-pilot[data-pilot-view=home] .app-content>#pilot-work-center{margin:0 0 12px}
+#cl360-team-pilot[data-pilot-view=home] .pilot-messenger-entry{gap:2px;padding:6px 0}
+#cl360-team-pilot[data-pilot-view=home] .pilot-messenger-entry span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#cl360-team-pilot[data-pilot-view=home] .pilot-compact-agenda{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px}
+#cl360-team-pilot[data-pilot-view=home] .pilot-compact-agenda h3{grid-column:1;margin:0}
+#cl360-team-pilot[data-pilot-view=home] .pilot-compact-agenda>p,#cl360-team-pilot[data-pilot-view=home] .pilot-compact-agenda .pilot-agenda-rows{grid-column:1;margin:0}
+#cl360-team-pilot[data-pilot-view=home] .pilot-compact-agenda>.btn{grid-column:2;grid-row:1/span 3;width:auto;margin:0;min-height:44px}
+@media(max-width:420px){#cl360-team-pilot[data-pilot-view=home] .pilot-compact-agenda>.btn{grid-column:1/-1;grid-row:auto;justify-self:start}}
 #cl360-team-pilot .pilot-action-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:8px}
 #cl360-team-pilot .pilot-action-head h3{margin:0!important}
 #cl360-team-pilot .pilot-action-head .pilot-top-priority{flex:0 1 auto;width:auto;min-height:44px;padding:7px 12px;font-size:12px;border-radius:9px}
@@ -782,3 +792,14 @@ body{background:#edf2f8}
 #cl360-team-pilot .pilot-kpi-evidence-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e2ebf4}
 #cl360-team-pilot .pilot-kpi-evidence-row small{display:block;color:#4f6781}
 #cl360-team-pilot .pilot-kpi-evidence-nav{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Independent surfaces keep a short queue from inheriting the height of its neighbors. */
+#cl360-team-pilot[data-pilot-view=home] #pilot-work-center{padding:0;border:0;background:transparent;box-shadow:none}
+#cl360-team-pilot[data-pilot-view=home] .pilot-home-primary{padding:14px;border:1px solid #dce4ef;border-radius:13px;background:#fff}
+#cl360-team-pilot[data-pilot-view=home] .pilot-home-aside .pilot-agenda-summary{background:#fff}
+@media(max-width:600px){
+ #cl360-team-pilot[data-pilot-view=home] #pilot-month-kpis{padding:12px}
+ #cl360-team-pilot[data-pilot-view=home] #pilot-month-kpis .month-grid{margin:10px 0 8px;gap:7px}
+ #cl360-team-pilot[data-pilot-view=home] #pilot-month-kpis .month-card{padding:8px}
+ #cl360-team-pilot[data-pilot-view=home] .pilot-home-primary{padding:12px}
+}

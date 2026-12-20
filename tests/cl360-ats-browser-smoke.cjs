@@ -33,6 +33,12 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   assert.equal(await page.locator('#pilot-month-kpis .month-card').count(),5);
   assert.equal(await page.locator('.pilot-trend-group').count(),5);
   assert.equal(await page.locator('.pilot-situation-row').count(),5);
+  assert.match(await page.locator("#pilot-performance-charts").innerText(),/Entrevistas por semana/);
+  const outcomes=await page.locator(".pilot-outcome-counts").allTextContents();
+  assert.ok(outcomes.some(line=>line==="Asistieron: 1 · No llegaron: 1 · Sin resultado: 2 · Canceladas: 1"),JSON.stringify(outcomes));
+  const boxes=await page.evaluate(()=>["pilot-month-kpis","pilot-work-center","pilot-performance-charts"].map(id=>document.getElementById(id).getBoundingClientRect().top));
+  assert.ok(boxes[0]<boxes[1]&&boxes[1]<boxes[2],JSON.stringify(boxes));
+
   await page.getByLabel('Periodo de indicadores').selectOption('week');assert.equal(await page.locator('.pilot-trend-group').count(),7);
   await page.getByLabel('Periodo de indicadores').selectOption('day');assert.equal(await page.locator('.pilot-trend-group').count(),1);
   await page.getByLabel('Periodo de indicadores').selectOption('month');
