@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="192x192" href="../crm/icon-192.png">
 <link rel="icon" href="../crm/icon-192.png" type="image/png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="./app.css?v=sesion-crm">
+<link rel="stylesheet" href="./app.css?v=bandeja-prioridades">
 </head>
 <body>
 <section id="session-gate" class="signin" aria-label="Acceso a Conversaciones">
@@ -54,17 +54,23 @@
     <label class="search-wrap" for="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar candidato o vacante" autocomplete="off"></label>
     <div id="filter-chips" class="filter-chips" role="group" aria-label="Filtrar conversaciones">
       <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true">Todos</button>
+      <button type="button" class="filter-chip hidden" data-filter="review" aria-pressed="false" hidden>Por revisar</button>
+      <button type="button" class="filter-chip hidden" data-filter="active" aria-pressed="false" hidden>Abiertas</button>
       <button type="button" class="filter-chip" data-filter="waiting" aria-pressed="false">Pendientes</button>
       <button type="button" class="filter-chip" data-filter="human" aria-pressed="false">Mis chats</button>
       <button type="button" class="filter-chip" data-filter="bot" aria-pressed="false">Andy</button>
       <button type="button" class="filter-chip" data-filter="closed" aria-pressed="false">Cerrados</button>
     </div>
-    <select id="filter" class="visually-hidden" aria-label="Filtrar conversaciones"><option value="all">Todos los mensajes</option><option value="waiting">Pendientes</option><option value="bot">Atiende Andy</option><option value="human">Mis chats</option><option value="closed">Cerrados</option></select>
+    <p id="personal-list-limit" class="personal-list-limit hidden" hidden>Los filtros abarcan hasta las 300 conversaciones más recientes.</p>
+    <select id="filter" class="visually-hidden" aria-label="Filtrar conversaciones"><option value="all">Todos los mensajes</option><option value="review">Por revisar</option><option value="active">Abiertas</option><option value="waiting">Pendientes</option><option value="bot">Atiende Andy</option><option value="human">Mis chats</option><option value="closed">Cerrados</option></select>
    </div>
    <div id="count" class="list-caption" aria-live="polite">Cargando conversaciones…</div>
    <div id="thread-list" class="thread-list"></div>
    <nav class="mobile-tabs" aria-label="Secciones de Mensajes">
      <button type="button" class="mobile-tab active" data-tab="all"><span aria-hidden="true">☏</span><small>Chats</small></button>
+     <button type="button" class="mobile-tab hidden" data-tab="review" hidden><span aria-hidden="true">!</span><small>Por revisar</small></button>
+     <button type="button" class="mobile-tab hidden" data-tab="active" hidden><span aria-hidden="true">◷</span><small>Abiertas</small></button>
+     <button type="button" class="mobile-tab hidden" data-tab="closed" hidden><span aria-hidden="true">✓</span><small>Cerradas</small></button>
      <button type="button" class="mobile-tab" data-tab="waiting"><span aria-hidden="true">◷</span><small>Pendientes</small></button>
      <button type="button" class="mobile-tab" data-tab="human"><span aria-hidden="true">♧</span><small>Mis chats</small></button>
      <button type="button" class="mobile-tab" data-tab="bot"><span aria-hidden="true">✦</span><small>Andy</small></button>
@@ -107,5 +113,5 @@
 
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="../assets/cl360-alerts.js" defer></script><script src="../assets/cl360-sound.js" defer></script><script src="../assets/cl360-push-client.js" defer></script><script src="./app.js?v=sesion-crm" defer></script>
+<script src="../assets/cl360-alerts.js" defer></script><script src="../assets/cl360-sound.js" defer></script><script src="../assets/cl360-push-client.js" defer></script><script src="./app.js?v=bandeja-prioridades" defer></script>
 </body></html>

@@ -10,14 +10,18 @@ let messageAlertsEnabled=false;
 const messageScope=new window.URL("./",document.baseURI).href;
 const personalRequested=new URLSearchParams(location.search).get("vista")==="personal";
 const staffInboxRoles=new Set(["owner","admin","manager","sales","support"]);
-let personalMessenger=personalRequested,authVersion=0,authChanging=false;
+let personalMessenger=personalRequested,authVersion=0,authChanging=false,personalInboxFailed=false;
 function setInboxMode(personal){
- personalMessenger=personal;
+ personalMessenger=personal;personalInboxFailed=false;
  $("inbox-title").textContent=personal?"Mis conversaciones":"Conversaciones";
  $("inbox-subtitle").textContent=personal?"Messenger · conversaciones asignadas a tu cuenta":"Atención de candidatos";
  $("inbox-personal-channels").hidden=!personal;$("inbox-personal-channels").classList.toggle("hidden",!personal);
- for(const item of [$("composer"),$("info-toggle"),...document.querySelectorAll("[data-filter=waiting],[data-filter=bot],[data-tab=waiting],[data-tab=bot]")]){
+ $("search").placeholder=personal?"Buscar por nombre":"Buscar candidato o vacante";
+ for(const item of [$("composer"),$("info-toggle"),...document.querySelectorAll("[data-filter=waiting],[data-filter=bot],[data-filter=human],[data-tab=waiting],[data-tab=bot],[data-tab=human]")]){
   item.hidden=personal;item.classList.toggle("hidden",personal);
+ }
+ for(const item of document.querySelectorAll("[data-filter=review],[data-filter=active],[data-tab=review],[data-tab=active],[data-tab=closed]")){
+  item.hidden=!personal;item.classList.toggle("hidden",!personal);
  }
 }
 setInboxMode(personalRequested);
@@ -143,7 +147,7 @@ async function refreshPersonalMessenger(actor,silent,initial){
   if(user?.id!==actor||version!==authVersion)return;
   if(!validPersonalInbox(inbox,actor))throw Error("scope");
   const {data}=inbox;
-  messengerReadError=false;threads=[];candidates=[];jobs=[];previews=[];
+  personalInboxFailed=false;messengerReadError=false;threads=[];candidates=[];jobs=[];previews=[];
   for(const x of data){
    const id="messenger:"+x.id;threads.push({id,externalId:x.id,channel:"messenger",candidate_id:id,status:["closed","archived"].includes(x.status)?"closed":"human",handler_id:actor,last_message_at:x.last_message_at,
     andyHandoffReason:["open","pending"].includes(x.status)&&typeof x.andy_handoff_reason==="string"&&Object.hasOwn(personalAndyHandoffReasons,x.andy_handoff_reason)?x.andy_handoff_reason:null});
@@ -154,7 +158,7 @@ async function refreshPersonalMessenger(actor,silent,initial){
   if(activeId&&threads.some(t=>t.id===activeId))await openConversation(activeId,false,true);
   else if(activeId)clearPersonalMessenger();
  }catch{
-  if(user?.id===actor&&version===authVersion){threads=[];candidates=[];previews=[];clearPersonalMessenger();$("thread-list").replaceChildren();$("count").textContent="No se pudo verificar tu bandeja personal. No mostramos conversaciones anteriores.";}
+  if(user?.id===actor&&version===authVersion){threads=[];candidates=[];previews=[];personalInboxFailed=true;clearPersonalMessenger();renderThreads();}
  }finally{if(version===authVersion){loading=false;$("refresh").disabled=false;}}
 }
 function clearPersonalMessenger(){
@@ -195,31 +199,37 @@ async function refresh(silent=false){
  else if(activeId){activeId=null;setActiveChat(false);$("conversation-section").classList.add("hidden-mobile");$("inbox-section").classList.remove("hidden-mobile");}
 }
 function setFilter(value){
- if(!["all","waiting","human","bot","closed"].includes(value))return;
+ if(!(personalMessenger?["all","review","active","closed"]:["all","waiting","human","bot","closed"]).includes(value))return;
  $("filter").value=value;
  document.querySelectorAll("[data-filter]").forEach(b=>{
   const active=b.dataset.filter===value;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));
  });
- document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===value));
+ document.querySelectorAll("[data-tab]").forEach(b=>{const active=b.dataset.tab===value;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
  renderThreads();
 }
 function renderThreads(){
- const q=$("search").value.trim().toLocaleLowerCase("es-MX"),digits=q.replace(/\D/g,""),filter=$("filter").value;
+ const normalized=s=>s.toLocaleLowerCase("es-MX").normalize("NFD").replace(/\p{Diacritic}/gu,"");
+ const q=$("search").value.trim(),personalQuery=personalMessenger?normalized(q):"",teamQuery=q.toLocaleLowerCase("es-MX"),digits=q.replace(/\D/g,""),filter=$("filter").value;
+ const matches=(t,type)=>type==="all"||(type==="review"?Boolean(t.andyHandoffReason):type==="active"?t.status!=="closed":type==="human"?t.status==="human"&&t.handler_id===user?.id:t.status===type);
+ const priority=t=>personalMessenger?(t.andyHandoffReason?0:t.status==="closed"?2:1):(t.status==="waiting"?0:t.status==="human"&&t.handler_id===user?.id?1:t.status==="bot"?2:t.status==="human"?3:4);
  const filtered=threads.filter(t=>{
   const c=candidate(t.candidate_id);
-  const allowed=filter==="all"||filter==="human"?(filter==="all"||(t.status==="human"&&t.handler_id===user?.id)):t.status===filter;
-  return allowed&&(!q||String(c?.full_name||"").toLocaleLowerCase("es-MX").includes(q)||job(c?.job_slug).toLocaleLowerCase("es-MX").includes(q)||(digits.length>=3&&String(c?.phone||"").replace(/\D/g,"").includes(digits)));
- }).sort((a,b)=>{const priority=t=>t.status==="waiting"?0:t.status==="human"&&t.handler_id===user?.id?1:t.status==="bot"?2:t.status==="human"?3:4;return priority(a)-priority(b)||new Date(b.last_message_at||0)-new Date(a.last_message_at||0);});
- $("count").textContent=filtered.length+" "+(filtered.length===1?"conversación":"conversaciones")+(messengerReadError?" · Messenger no disponible":"");
- const waiting=threads.filter(t=>t.status==="waiting").length;
- const counts={all:threads.length,waiting,human:threads.filter(t=>t.status==="human"&&t.handler_id===user?.id).length,bot:threads.filter(t=>t.status==="bot").length,closed:threads.filter(t=>t.status==="closed").length};
- document.querySelectorAll("[data-filter]").forEach(button=>{const type=button.dataset.filter;const name={all:"Todos",waiting:"Pendientes",human:"Mis chats",bot:"Andy",closed:"Cerrados"}[type];if(name)button.textContent=name+" ("+counts[type]+")";});
+  const name=String(c?.full_name||"");
+  return matches(t,filter)&&(!q||(personalMessenger?normalized(name).includes(personalQuery):name.toLocaleLowerCase("es-MX").includes(teamQuery)||job(c?.job_slug).toLocaleLowerCase("es-MX").includes(teamQuery)||(digits.length>=3&&String(c?.phone||"").replace(/\D/g,"").includes(digits))));
+ }).sort((a,b)=>priority(a)-priority(b)||new Date(b.last_message_at||0)-new Date(a.last_message_at||0));
+ const failed=personalMessenger&&personalInboxFailed;
+ $("count").textContent=failed?"No se pudo verificar tu bandeja personal. No mostramos conversaciones anteriores.":filtered.length+" "+(filtered.length===1?"conversación":"conversaciones")+(messengerReadError?" · Messenger no disponible":"");
+ const waiting=threads.filter(t=>matches(t,personalMessenger?"review":"waiting")).length;
+ const labels={all:"Todos",review:"Por revisar",active:"Abiertas",waiting:"Pendientes",human:"Mis chats",bot:"Andy",closed:personalMessenger?"Cerradas":"Cerrados"};
+ document.querySelectorAll("[data-filter]").forEach(button=>{const type=button.dataset.filter;button.textContent=labels[type]+(failed?"":" ("+threads.filter(t=>matches(t,type)).length+")");});
  $("inbox-badge").hidden=!waiting;$("inbox-badge").textContent=String(waiting);
- $("inbox-subtitle").textContent=waiting?waiting+" pendiente"+(waiting===1?"":"s")+" de atención":"Atención a candidatos";
+ const limit=personalMessenger&&threads.length>=300;$("personal-list-limit").hidden=!limit;$("personal-list-limit").classList.toggle("hidden",!limit);
+ $("inbox-subtitle").textContent=personalMessenger?(waiting?waiting+(waiting===1?" conversación derivada por Andy":" conversaciones derivadas por Andy"):"Messenger · solo tus conversaciones asignadas"):(waiting?waiting+" pendiente"+(waiting===1?"":"s")+" de atención":"Atención a candidatos");
  const list=$("thread-list");list.replaceChildren();
+ if(failed)return;
  if(!filtered.length){
   const p=document.createElement("p");p.className="empty";
-  p.textContent=q?"No hay candidatos con esa búsqueda.":filter==="all"?(personalMessenger?"No tienes conversaciones de Messenger asignadas.":"Aún no hay conversaciones vinculadas a postulaciones."):"No hay conversaciones en esta sección.";list.append(p);
+  p.textContent=q?"No hay conversaciones con esa búsqueda.":filter==="review"?"No hay conversaciones derivadas por Andy en esta lista.":filter==="all"?(personalMessenger?"No tienes conversaciones de Messenger asignadas.":"Aún no hay conversaciones vinculadas a postulaciones."):"No hay conversaciones en esta sección.";list.append(p);
  }
  filtered.forEach(t=>{
   const c=candidate(t.candidate_id),button=document.createElement("button");button.type="button";
@@ -239,7 +249,7 @@ function renderThreads(){
    const who=document.createElement("span");who.className="preview-author";who.textContent=t.channel==="messenger"?"Messenger: ":last.source==="candidate"?"Candidato: ":last.source==="fly"?"Andy: ":"Astrid: ";
    preview.append(who,document.createTextNode(last.body||""));info.append(preview);
   }
-  const state=document.createElement("span");state.className="state "+t.status;state.textContent=statusNames[t.status]||t.status;info.append(state);
+  const state=document.createElement("span");state.className="state "+(t.andyHandoffReason?"review":t.status);state.textContent=personalMessenger?(t.andyHandoffReason?"Revisar derivación de Andy":t.status==="closed"?"Cerrada":"Abierta"):statusNames[t.status]||t.status;info.append(state);
   button.append(avatar,info);button.addEventListener("click",()=>openConversation(t.id));list.append(button);
  });
 }

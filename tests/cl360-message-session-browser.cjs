@@ -20,7 +20,13 @@ const mock=`(()=>{
     if(sessionStorage.getItem("fixture:role")==="deny")return {error:{code:"42501",message:"personal_inbox_unavailable"}};
     if(args.p_conversation===thread)return {data:[{id:"fixture-msg",direction:"incoming",body:"Historial propio de prueba",created_at:"2026-12-18T18:00:00Z"}]};
     const assigned=sessionStorage.getItem("fixture:role")==="invalid"?"other":actor;
-    return {data:[{id:thread,assigned_user_id:assigned,display_name:"Chat de prueba",status:"open"}]};
+    if(window.qaListError)return {error:{code:"503"}};
+    return {data:[
+     {id:thread,assigned_user_id:assigned,display_name:"Chat de prueba",status:"open",last_message_at:"2026-12-20T12:00:00Z"},
+     {id:"review",assigned_user_id:assigned,display_name:"José Demo",status:"pending",andy_handoff_reason:"callback_requested",last_message_at:"2026-12-19T12:00:00Z"},
+     {id:"closed",assigned_user_id:assigned,display_name:"Histórico",status:"closed",andy_handoff_reason:"callback_requested",last_message_at:"2026-12-20T13:00:00Z"},
+     {id:"unknown",assigned_user_id:assigned,display_name:"Caso sin señal",status:"open",andy_handoff_reason:"unknown",last_message_at:"2026-12-20T14:00:00Z"}
+    ]};
    }
   };
  }};
@@ -74,7 +80,7 @@ async function realSdk(browser){
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||"/usr/bin/google-chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
  try{
-  for(const width of [390,1440]){
+  for(const width of [320,390,1440]){
    const context=await browser.newContext({viewport:{width,height:860},serviceWorkers:"block"});
    await context.route("**/*",route=>{
     const u=new URL(route.request().url());
@@ -103,6 +109,36 @@ async function realSdk(browser){
    await page.getByRole("heading",{name:"Mis conversaciones",exact:true}).waitFor();
    assert.deepEqual(await page.evaluate(()=>window.qa.calls),["workspace_members","cl360_messenger_my_inbox"]);
    assert.equal(await page.evaluate(()=>window.qa.signOuts+window.qa.signIns),0);
+   const review=page.locator('[data-filter="review"]');
+   await review.waitFor();
+   assert.equal(await review.textContent(),"Por revisar (1)");
+   assert.match(await page.locator(".thread").first().getAttribute("aria-label"),/José Demo/);
+   assert.equal(await page.locator(".state.review").count(),1);
+   await review.click();
+   assert.equal(await page.locator(".thread").count(),1);
+   await page.locator("#search").fill("jose");
+   assert.equal(await page.locator(".thread").count(),1);
+   await page.locator("#search").fill("");
+   await page.locator('[data-filter="active"]').click();
+   assert.equal(await page.locator(".thread").count(),3);
+   await page.locator('[data-filter="closed"]').click();
+   assert.equal(await page.locator(".thread").count(),1);
+   assert.match(await page.locator(".thread").getAttribute("aria-label"),/Histórico/);
+   const box=await page.locator('[data-filter="closed"]').boundingBox();
+   assert.ok(box.x>=0&&box.x+box.width<=width);
+   await page.evaluate(()=>{window.qaListError=true;});
+   await page.locator("#refresh").click();
+   await page.getByText("No se pudo verificar tu bandeja personal.",{exact:false}).waitFor();
+   assert.equal(await page.locator(".thread").count(),0);
+   assert.equal(await review.textContent(),"Por revisar");
+   await review.click();
+   assert.match(await page.locator("#count").textContent(),/No se pudo verificar/);
+   await page.evaluate(()=>{window.qaListError=false;});
+   await page.locator("#refresh").click();
+   await page.locator(".state.review").waitFor();
+   assert.ok((await page.evaluate(()=>window.qa.calls)).slice(1).every(name=>name==="cl360_messenger_my_inbox"));
+   console.log("PASS: derivados, abiertas, cerradas, búsqueda y reintento en "+width+" px");
+
 
    await page.evaluate(()=>sessionStorage.setItem("fixture:offline","yes"));
    await page.reload();await page.evaluate(()=>window.qaRelease());
@@ -130,6 +166,7 @@ async function realSdk(browser){
    await page.getByRole("heading",{name:"Conversaciones",exact:true}).waitFor();
    assert.ok((await page.evaluate(()=>window.qa.calls)).includes("cl360_messenger_pipeline"));
    assert.ok(!(await page.evaluate(()=>window.qa.calls)).includes("cl360_messenger_my_inbox"));
+   assert.equal(await page.locator('[data-filter="review"]').isVisible(),false);
 
    const sibling=await context.newPage();await sibling.goto(origin+"/crm/");
    await sibling.evaluate(()=>localStorage.removeItem("fixture:same-origin-session"));
