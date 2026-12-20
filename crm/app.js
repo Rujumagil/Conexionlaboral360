@@ -445,16 +445,25 @@ async function mountTeamPilot(actor,profile){
  options(ownerFilter,[["","Equipo autorizado"],[actor.id,"Mis registros"]]);
  options(situationFilter,[["","Todas las situaciones"],["hired","Contratación registrada"],["departure","Baja registrada"],["viable","Viable · valoración humana"],["notviable","No viable · valoración humana"],["unreviewed","Sin valoración registrada"]]);
  options(appointmentFilter,[["","Todas las citas"],["scheduled","Programadas"],["overdue","Resultado pendiente"],["attended","Asistencias confirmadas"],["no_show","Inasistencias confirmadas"],["cancelled","Canceladas"],["none","Sin cita registrada"]]);
- const filters=el("div",null,"ats-filters");const labeled=(label,control)=>{const field=el("label",label);field.append(control);return field;};filters.append(labeled("Responsable",ownerFilter),labeled("Semana de origen",weekFilter),labeled("Situación",situationFilter),labeled("Cita",appointmentFilter));
- const dirHead=el("div",null,"ats-dir-head"),dirCopy=el("div"),dirActions=el("div",null,"ats-home-controls ats-review-actions"),dirCreate=el("button","＋ Nuevo candidato","btn"),dirReview=el("button","Revisar fichas vinculadas","btn ghost");dirReview.type="button";dirReview.onclick=()=>showDossiers(true);dirCreate.type="button";dirCreate.onclick=()=>showWeekly(null,"people",true,null,true);dirCopy.append(el("h2","Directorio de candidatos"),el("p","Registros autorizados de todas las semanas · conserva el expediente de origen.","small"));dirActions.append(dirCreate,dirReview,refresh);dirHead.append(dirCopy,dirActions);
+ const filters=el("div",null,"ats-filters");const labeled=(label,control)=>{const field=el("label",label);field.append(control);return field;};filters.append(labeled("Semana de origen",weekFilter),labeled("Situación",situationFilter),labeled("Cita",appointmentFilter));
+ const dirHead=el("div",null,"ats-dir-head"),dirCopy=el("div"),dirActions=el("div",null,"ats-home-controls ats-review-actions"),dirCreate=el("button","＋ Nuevo candidato","btn"),dirReview=el("button","Revisar fichas vinculadas","btn ghost");dirReview.type="button";dirReview.onclick=()=>showDossiers(true);dirCreate.type="button";dirCreate.onclick=()=>showWeekly(null,"people",true,null,true);dirCopy.append(el("p","GESTIÓN DE RECLUTAMIENTO","ats-directory-kicker"),el("h2","Directorio de candidatos"),el("p","Encuentra un expediente o elige qué atender primero.","small"));dirActions.append(dirCreate,dirReview,refresh);dirHead.append(dirCopy,dirActions);
  status.setAttribute("role","status");status.className="ats-result";list.className="ats-directory-list";nav.classList.add("ats-directory-pages");
  const viewMode=el("select",null,"field"),viewMessage=el("p","Consultando disponibilidad de agrupaciones…","small"),sortMode=el("select",null,"field");viewMode.setAttribute("aria-label","Vista de candidatos");options(viewMode,[["records","Registros de origen"],["groups","Expedientes agrupados"],["review","Mis grupos vinculados · revisar"]]);sortMode.setAttribute("aria-label","Orden de candidatos");options(sortMode,[["alpha","Alfabético"],["attention","Por atender"]]);
  viewMode.disabled=true;viewMessage.setAttribute("role","status");const viewBar=el("div",null,"ats-viewbar"),toolbar=el("div",null,"ats-directory-toolbar"),advanced=el("details",null,"ats-directory-advanced"),filterSummary=el("summary","Filtros");advanced.append(filterSummary,filters);
- toolbar.append(labeled("Buscar",search),labeled("Vista",viewMode),labeled("Orden",sortMode),advanced);
- const quick=el("div",null,"ats-directory-quick");quick.setAttribute("role","group");quick.setAttribute("aria-label","Filtros rápidos");
- const quickFilters=[["Todos","",""],["Resultado pendiente","overdue",""],["Sin valoración","","unreviewed"],["Citas programadas","scheduled",""]];
- for(const [label,appt,state] of quickFilters){const button=el("button",label,"btn ghost");button.type="button";button.dataset.appt=appt;button.dataset.state=state;button.onclick=()=>{appointmentFilter.value=appt;situationFilter.value=state;page=1;draw();};quick.append(button);}
- viewBar.append(toolbar,quick,viewMessage);dossierArea.append(dirHead,viewBar,status,list,nav);dossierArea.classList.add("ats-directory");
+ toolbar.append(labeled("Buscar",search),labeled("Responsable",ownerFilter),labeled("Vista",viewMode),labeled("Orden",sortMode),advanced);
+ const quick=el("div",null,"ats-directory-quick");quick.setAttribute("role","group");quick.setAttribute("aria-label","Filtros rápidos");quick.hidden=true;
+ const quickFilters=[["Resultado pendiente","overdue","","Citas vencidas"],["Sin valoración","","unreviewed","Revisión pendiente"],["Citas programadas","scheduled","","Agenda activa"],["Todos","","","Registros en este alcance"]];
+ for(const [label,appt,state,hint] of quickFilters){
+  const button=el("button",null,"ats-directory-priority"),count=el("strong","—","ats-directory-count"),description=el("small",hint);
+  count.id="pilot-directory-count-"+(appt||state||"all");description.id="pilot-directory-filter-"+(appt||state||"all");
+  button.type="button";button.setAttribute("aria-label",label);button.setAttribute("aria-describedby",count.id+" "+description.id);
+  button.dataset.appt=appt;button.dataset.state=state;button.dataset.priority=appt||state||"all";
+  button.append(el("span",label),count,description);button.onclick=()=>{appointmentFilter.value=appt;situationFilter.value=state;page=1;draw();};quick.append(button);
+ }
+ const resultsBar=el("div",null,"ats-directory-results"),clearFilters=el("button","Limpiar filtros","btn ghost");
+ clearFilters.type="button";clearFilters.hidden=true;clearFilters.onclick=()=>{search.value=weekFilter.value=situationFilter.value=appointmentFilter.value="";page=1;draw();search.focus();};
+ resultsBar.append(status,clearFilters);
+ viewBar.append(toolbar,viewMessage);dossierArea.append(dirHead,quick,viewBar,resultsBar,list,nav);dossierArea.classList.add("ats-directory");
  const candidatePanel=el("section",null,"panel ats-dossier"),drawer=el("dialog",null,"ats-dossier-drawer");drawer.setAttribute("aria-labelledby","pilot-dossier-title");candidatePanel.id="pilot-candidate-dossier";candidatePanel.hidden=true;content.append(candidatePanel,drawer);
  let drawerFocus=null,linksChanged=false;
  function closeDirectoryDrawer(restore=true){if(!drawer.open)return;candidatePanel.hidden=true;candidatePanel.replaceChildren();drawer.close();content.append(candidatePanel);if(restore){if(drawerFocus?.isConnected)drawerFocus.focus({preventScroll:true});else search.focus({preventScroll:true});if(linksChanged)void readDirectoryGroups(version,viewMode.value);}drawerFocus=null;linksChanged=false;}
@@ -604,16 +613,29 @@ async function mountTeamPilot(actor,profile){
  }
  const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  function draw(){
- if(!valid()||dossierArea.hidden||loadState!=="ready")return;const now=Date.now(),q=norm(search.value.trim()),review=viewMode.value==="review",found=rows.filter(r=>(review?r.recruiter_user_id===actor.id:!ownerFilter.value||r.recruiter_user_id===ownerFilter.value)&&(!weekFilter.value||r.week_start===weekFilter.value)&&(!situationFilter.value||pilotDirectoryStatus(r).key===situationFilter.value)&&(!appointmentFilter.value||pilotDirectoryAppointment(r,now).key===appointmentFilter.value)&&(!q||[r.full_name,r.phone,r.zone,r.recruiter,r.information].some(v=>norm(v).includes(q))));
- for(const b of quick.children)b.setAttribute("aria-pressed",String(b.dataset.appt===appointmentFilter.value&&b.dataset.state===situationFilter.value));
- const activeFilters=[ownerFilter,weekFilter,situationFilter,appointmentFilter].filter(field=>field.value).length;filterSummary.textContent=activeFilters?"Filtros ("+activeFilters+")":"Filtros";
+ if(!valid()||dossierArea.hidden||loadState!=="ready")return;
+ const now=Date.now(),q=norm(search.value.trim()),review=viewMode.value==="review";
+ const authorized=rows.filter(r=>review?r.recruiter_user_id===actor.id:!ownerFilter.value||r.recruiter_user_id===ownerFilter.value);
+ const base=authorized.filter(r=>(!weekFilter.value||r.week_start===weekFilter.value)&&(!q||[r.full_name,r.phone,r.zone,r.recruiter,r.information].some(v=>norm(v).includes(q))));
+ const matches=(r,appt,state)=>(!state||pilotDirectoryStatus(r).key===state)&&(!appt||pilotDirectoryAppointment(r,now).key===appt);
+ const found=base.filter(r=>matches(r,appointmentFilter.value,situationFilter.value));
+ quick.hidden=review;ownerFilter.disabled=review;
+ for(const b of quick.children){
+  const count=base.filter(r=>matches(r,b.dataset.appt,b.dataset.state)).length;
+  b.querySelector(".ats-directory-count").textContent=String(count);
+  b.setAttribute("aria-pressed",String(b.dataset.appt===appointmentFilter.value&&b.dataset.state===situationFilter.value));
+ }
+ const activeFilters=[weekFilter,situationFilter,appointmentFilter].filter(field=>field.value).length;
+ filterSummary.textContent=activeFilters?"Filtros ("+activeFilters+")":"Filtros";
+ clearFilters.hidden=!(q||activeFilters);
+ viewMessage.hidden=groupState==="ready"&&viewMode.value==="records";
  if(sortMode.value==="attention"){const rank=r=>{const key=pilotDirectoryAppointment(r,now).key;return key==="overdue"?0:key==="scheduled"?1:pilotDirectoryStatus(r).key==="unreviewed"?2:key==="no_show"?3:4;};found.sort((a,b)=>rank(a)-rank(b)||((rank(a)<2)?Date.parse(a.appointment_at)-Date.parse(b.appointment_at):0));}
- if((viewMode.value==="groups"||review)&&groupState==="ready"){drawGroups(found,review);return;}const max=Math.max(1,Math.ceil(found.length/12));page=Math.min(max,Math.max(1,page));status.textContent=found.length+" de "+rows.length+" registros autorizados · no equivale a personas únicas";pageLabel.textContent="Página "+page+" de "+max;prev.disabled=page===1;next.disabled=page===max;nav.hidden=!found.length;list.replaceChildren();
+ if((viewMode.value==="groups"||review)&&groupState==="ready"){drawGroups(found,review);return;}const max=Math.max(1,Math.ceil(found.length/12));page=Math.min(max,Math.max(1,page));status.textContent=found.length+" de "+authorized.length+" registros en este alcance · no equivale a personas únicas";pageLabel.textContent="Página "+page+" de "+max;prev.disabled=page===1;next.disabled=page===max;nav.hidden=!found.length;list.replaceChildren();
  if(!found.length){list.append(el("p","No hay registros que coincidan con los filtros.","ats-empty"));return;}
  const table=el("table",null,"ats-table"),head=el("thead"),headRow=el("tr"),body=el("tbody");
  for(const label of ["Candidato","Responsable / semana","Situación registrada","Cita / asistencia"]){const th=el("th",label);th.scope="col";headRow.append(th);}head.append(headRow);table.append(head,body);
  for(const r of found.slice((page-1)*12,page*12)){
-  const tr=el("tr"),situation=pilotDirectoryStatus(r),appointment=pilotDirectoryAppointment(r,now);
+  const tr=el("tr"),situation=pilotDirectoryStatus(r),appointment=pilotDirectoryAppointment(r,now);if(appointment.key==="overdue")tr.dataset.attention="overdue";
   const cell=(label,...children)=>{const td=el("td");td.dataset.label=label;td.append(...children);return td;};
   const name=el("button",r.full_name||"Sin nombre","ats-name-open");name.type="button";name.onclick=()=>{if(valid())openPilotDossier(r);};
   const contact=el("div",null,"ats-contact");contact.append(name,el("small",r.zone||"Sin zona"));if(pilotDossierMatches(r,rows).length)contact.append(el("small","Coincidencia por revisar","ats-match-hint"));
@@ -650,7 +672,7 @@ async function mountTeamPilot(actor,profile){
   }catch{if(valid()&&current===version){identityGroups=[];identityLinks=[];groupState="unavailable";viewMode.value="records";viewMode.disabled=true;viewMessage.textContent="Agrupación no disponible. Se muestran únicamente registros de origen.";draw();}}
  }
  function fillFilter(select,entries,title){const previous=select.value;select.replaceChildren();const all=el("option",title);all.value="";select.append(all);for(const [value,label] of entries){const option=el("option",label);option.value=value;select.append(option);}if(entries.some(([v])=>v===previous))select.value=previous;}
- async function loadPilot(){const current=++version,preferredMode=viewMode.value;viewMode.value="records";refresh.disabled=true;loadState="loading";identityGroups=[];identityLinks=[];groupState="loading";viewMode.disabled=true;viewMessage.textContent="Consultando disponibilidad de agrupaciones…";nav.hidden=true;status.textContent="Consultando todos los registros autorizados…";list.replaceChildren();rows=[];refreshMonth.setRecords(rows,"loading");homeReload.disabled=true;drawHome();try{
+ async function loadPilot(){const current=++version,preferredMode=viewMode.value;viewMode.value="records";refresh.disabled=true;quick.hidden=true;clearFilters.hidden=true;ownerFilter.disabled=false;viewMessage.hidden=false;loadState="loading";identityGroups=[];identityLinks=[];groupState="loading";viewMode.disabled=true;viewMessage.textContent="Consultando disponibilidad de agrupaciones…";nav.hidden=true;status.textContent="Consultando todos los registros autorizados…";list.replaceChildren();rows=[];refreshMonth.setRecords(rows,"loading");homeReload.disabled=true;drawHome();try{
  for(let offset=0;offset<10000;offset+=200){const res=await db.from("cl360_weekly_work_records").select("week_start,source_sheet,source_row,recruiter,recruiter_user_id,full_name,phone,zone,information,appointment_at,appointment_status,viable,hired,departure,experience,work_date,hired_on,updated_at,imported_at").eq("workspace_id",WS).order("week_start",{ascending:false}).order("source_sheet").order("source_row").range(offset,offset+199);if(!valid()||current!==version)return;if(res.error||!Array.isArray(res.data))throw Error("read");rows.push(...res.data);if(res.data.length<200)break;if(offset===9800)throw Error("limit");}
  rows.sort((a,b)=>(a.full_name||"zzz").localeCompare(b.full_name||"zzz","es")||b.week_start.localeCompare(a.week_start)||a.source_sheet.localeCompare(b.source_sheet)||a.source_row-b.source_row);
  fillFilter(ownerFilter,[[actor.id,"Mis registros"],...Array.from(new Map(rows.filter(r=>r.recruiter_user_id&&r.recruiter_user_id!==actor.id).map(r=>[r.recruiter_user_id,r.recruiter||"Sin responsable"]))).sort((a,b)=>a[1].localeCompare(b[1],"es"))],"Equipo autorizado");
