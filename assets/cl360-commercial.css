@@ -73,7 +73,7 @@ footer{background:#f5f8fd}.footer{padding-block:25px;display:flex;justify-conten
 /* Non-visual headings preserve the section outline; editorial images lead the layout. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .editorial-photo{min-width:0}
-.editorial-photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:center;border-radius:20px}
+.editorial-photo img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;object-position:center;border-radius:20px}
 .hero-photo img{box-shadow:0 22px 58px #07152885;border:1px solid #bcd2ec66}
 .team-photo img{border:1px solid var(--line)}
 .team-photo figcaption,.example .preview figcaption{color:var(--muted)}
