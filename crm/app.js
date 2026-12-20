@@ -513,18 +513,43 @@ async function mountTeamPilot(actor,profile){
   heading.id=id;section.setAttribute("aria-labelledby",id);section.append(heading,el("p",description,"small"),grid);connectionsPanel.append(section);return grid;
  };
  const mine=connectionGroup("Mi cuenta","Solo tu identidad. Iniciar sesión con Google no da acceso al calendario ni al correo.","pilot-connection-mine");
- const channels=connectionGroup("Canales de la empresa","Tu bandeja solo muestra conversaciones asignadas. Autorizar una página o número no da acceso a otros equipos.","pilot-connection-channels");
+ const channels=connectionGroup("Herramientas disponibles","Usa tu agenda interna y la bandeja de Messenger con la misma sesión de CL360.","pilot-connection-channels");
+ const upcoming=connectionGroup("Por habilitar","Son conexiones independientes. No se han autorizado desde este panel.","pilot-connection-upcoming");
  const connectionCard=(parent,title,description,state,tone)=>{
   const card=el("article",null,"panel pilot-connection-card"),header=el("div",null,"pilot-connection-card-head"),badge=el("span",state,"pilot-connection-state"),details=el("p",description,"small");
   badge.dataset.tone=tone;header.append(el("h4",title),badge);card.append(header,details);parent.append(card);return {card,badge,details};
  };
  const googleAccess=connectionCard(mine,"Google · inicio de sesión","Consulta si Google ya está asociado a tu cuenta de Conexión 360.","Por verificar","neutral");
  googleAccess.details.setAttribute("role","status");
- connectionCard(mine,"Google Calendar","Para llevar entrevistas a tu calendario. No se solicitará acceso a Gmail.","Pendiente de habilitar","neutral");
+ const ownAgenda=connectionCard(channels,"Agenda de CL360","Consulta tus entrevistas y resultados sin sincronizar un calendario externo.","Agenda interna","available");
+ const agendaAction=el("button","Abrir mi agenda","btn ghost");agendaAction.type="button";agendaAction.onclick=()=>showWeekly(null,"agenda",true);ownAgenda.card.append(agendaAction);
+ connectionCard(upcoming,"Google Calendar","La agenda interna sigue disponible mientras se prepara la sincronización.","En pausa","neutral");
  const messengerConnection=connectionCard(channels,"Meta · Messenger","Puedes abrir tu bandeja personal. Para sumar otra página de Facebook Business se requiere autorización de su administrador.","Bandeja personal","available");
- const messengerAction=el("a","Abrir mis conversaciones","btn ghost");messengerAction.href=inboxURL();messengerConnection.card.append(messengerAction);
- connectionCard(channels,"WhatsApp Business","Esta pantalla no mueve ni sustituye ningún número existente.","Pendiente de habilitar","neutral");
- connectionCard(channels,"Instagram profesional","La cuenta profesional del negocio requiere una autorización independiente.","Pendiente de habilitar","neutral");
+ const messengerActions=el("div",null,"pilot-connection-actions"),messengerAction=el("a","Abrir mis conversaciones","btn ghost"),messengerCheck=el("button","Verificar bandeja","btn ghost");
+ messengerAction.href=inboxURL();messengerCheck.type="button";messengerConnection.details.setAttribute("role","status");
+ messengerActions.append(messengerAction,messengerCheck);messengerConnection.card.append(messengerActions);
+ let messengerCheckVersion=0;
+ const paintMessenger=(state,tone,body)=>{messengerConnection.badge.textContent=state;messengerConnection.badge.dataset.tone=tone;messengerConnection.details.textContent=body;};
+ messengerCheck.onclick=async()=>{
+  if(!valid()||connectionsPanel.hidden||messengerCheck.disabled)return;
+  const check=++messengerCheckVersion;messengerCheck.disabled=true;
+  const current=()=>check===messengerCheckVersion&&valid()&&!connectionsPanel.hidden;
+  paintMessenger("Verificando…","neutral","Consultando el acceso a tu bandeja personal.");
+  try{
+   const identity=await db.auth.getUser();
+   if(!current())return;
+   if(identity.error||identity.data?.user?.id!==actor.id)throw Error("identity unavailable");
+   const {data,error}=await db.rpc("cl360_messenger_my_inbox",{p_conversation:null});
+   if(!current())return;
+   const rows=error?null:pilotMessengerRecent(data,actor.id);
+   if(rows===null)throw Error("inbox unavailable");
+   if(rows.length)paintMessenger("Bandeja consultada","available","Hay conversaciones asignadas a tu cuenta. Abre tu bandeja para revisarlas.");
+   else paintMessenger("Sin conversaciones asignadas","neutral","La consulta respondió correctamente. Por ahora no tienes conversaciones de Messenger asignadas.");
+  }catch{if(current())paintMessenger("Bandeja no verificada","warning","No se pudo verificar el acceso. Reintenta. No se cambió la conexión de Meta.");}
+  finally{if(current())messengerCheck.disabled=false;}
+ };
+ connectionCard(upcoming,"WhatsApp Business","Esta pantalla no mueve ni sustituye ningún número existente.","Pendiente de habilitar","neutral");
+ connectionCard(upcoming,"Instagram profesional","La cuenta profesional del negocio requiere una autorización independiente.","Pendiente de habilitar","neutral");
  let connectionCheck=0;
  async function verifyConnectionIdentity(){
   if(!valid()||connectionsPanel.hidden)return;
@@ -643,7 +668,10 @@ async function mountTeamPilot(actor,profile){
  function showConnections(){
   closeDirectoryDrawer(false);homePanel.hidden=true;candidatePanel.hidden=true;candidatePanel.replaceChildren();
   dossierArea.hidden=true;weeklyPanel.hidden=true;weeklyPanel.replaceChildren();
-  heading.lastElementChild.textContent="Conexiones";setPilotNav("connections");void verifyConnectionIdentity();
+  heading.lastElementChild.textContent="Conexiones";setPilotNav("connections");
+  ++messengerCheckVersion;messengerCheck.disabled=false;
+  paintMessenger("Bandeja personal","available","Abre tus conversaciones asignadas. Esta verificación no diagnostica tu página de Facebook ni su webhook.");
+  void verifyConnectionIdentity();
  }
  function showReports(tab="performance",day=null){showWeekly(null,tab,homeScope.value==="mine",day,false,null,true);if(loadState==="idle")void loadPilot();}
  function showWeekly(record=null,initialTab=null,personal=false,initialDay=null,initialNew=false,initialResult=null,reportMode=false){

@@ -12,3 +12,9 @@ La ruta del piloto es `/crm/?vista=conexiones`. El acceso sigue dependiendo de l
 3. **WhatsApp:** verificar onboarding de Meta, probar con número de prueba y destinatario consentido, y confirmar elegibilidad de coexistencia si la empresa ya usa WhatsApp Business. Nunca retirar o migrar un número existente como requisito de prueba.
 
 El backend debe rechazar un mismo activo reclamado por otra empresa sin una transferencia explícita. Ningún estado aparecerá como activo solo por pulsar un botón. Las pruebas de esta entrega no autorizan proveedores ni envían mensajes.
+
+### Herramientas operativas
+
+- Agenda de CL360 abre «Mi agenda» con el alcance personal, sin Google Calendar.
+- «Verificar bandeja» reutiliza solo la lectura personal autenticada de Messenger. No consulta en segundo plano, no muestra nombres, textos ni conteos de conversaciones y distingue acceso no verificable, bandeja vacía y conversaciones asignadas. No comprueba el estado de la página, los permisos de Meta ni el webhook.
+- No se habilitaron páginas ni canales adicionales. Google Calendar queda en pausa.
