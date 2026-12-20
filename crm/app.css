@@ -912,3 +912,34 @@ body{background:#edf2f8}
  #cl360-team-pilot .ats-directory .ats-review-actions .btn{min-width:0;min-height:44px;padding:8px 10px;font-size:.8rem;white-space:normal}
  #cl360-team-pilot .ats-directory .ats-review-actions .btn:first-child{grid-column:1/-1;font-size:.9rem}
 }
+
+/* Agenda: distinguish future commitments from overdue results. */
+.ww-appointment-calendar .ac-priorities{display:grid;grid-template-columns:1.16fr 1fr .95fr;gap:9px;padding:0;border:0;background:none}
+.ww-appointment-calendar .ac-priority{--ac-tint:#e9eef7;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;min-width:0;min-height:74px;padding:9px 12px;text-align:left;border:1px solid #c7d4e4;border-radius:12px;background:linear-gradient(145deg,#fff,var(--ac-tint));color:#162c49;box-shadow:0 3px 10px #243d6013;font:inherit;cursor:pointer}
+.ww-appointment-calendar .ac-priority[data-queue=overdue]{--ac-tint:#ffe8be;border-color:#d6ad6f}
+.ww-appointment-calendar .ac-priority[data-queue=upcoming]{--ac-tint:#dbf0e9;border-color:#a3c9bb}
+.ww-appointment-calendar .ac-priority span{font-weight:800;font-size:13px;overflow-wrap:anywhere}
+.ww-appointment-calendar .ac-priority strong{font-size:25px;line-height:1;font-variant-numeric:tabular-nums}
+.ww-appointment-calendar .ac-priority small{grid-column:1/-1;color:#435470;font-size:11px;line-height:1.25}
+.ww-appointment-calendar .ac-priority[aria-expanded=true]{border-color:#315a8c;box-shadow:inset 0 0 0 1px #315a8c}
+.ww-appointment-calendar .ac-focus-panel{padding:12px;margin:0 0 12px;border:1px solid #c9d7e6;border-radius:12px;background:#f9fbff}
+.ww-appointment-calendar .ac-focus-header,.ww-appointment-calendar .ac-load-state{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ww-appointment-calendar .ac-focus-header h3{font-size:16px}
+.ww-appointment-calendar .ac-focus-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 0;align-items:center;border-top:1px solid #dfe8f1;color:#182d48;overflow-wrap:anywhere}
+.ww-appointment-calendar .ac-focus-item small{display:block;font-size:11px;color:#435470;margin-top:3px}
+.ww-appointment-calendar .ac-focus-pages{justify-content:space-between}
+.ww-appointment-calendar .ac-focus-pages:empty,.ww-appointment-calendar .ac-load-state:has(.ac-message:empty):has(button[hidden]){display:none}
+.ww-appointment-calendar .ac-day[data-overdue=true]{box-shadow:inset 0 -3px #be7310}
+.ww-appointment-calendar .ac-counts .ac-pending-count{background:#fff0d7;color:#783d05}
+@media(max-width:620px){
+ .ww-appointment-calendar .ac-priorities{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ww-appointment-calendar .ac-priority[data-queue=unscheduled]{grid-column:1/-1;min-height:52px}
+ .ww-appointment-calendar .ac-priority{padding:8px;min-height:65px}
+ .ww-appointment-calendar .ac-priority strong{font-size:21px}
+ .ww-appointment-calendar .ac-focus-item button,.ww-appointment-calendar .ac-toolbar button,.ww-appointment-calendar .ac-toolbar summary{min-height:44px}
+}
+@media(min-width:1001px){
+ .ww-appointment-calendar[data-mode=week] .ac-body{grid-template-columns:minmax(0,1fr)}
+}
+.ww-appointment-calendar .ac-status[data-state=overdue]{background:#fff0d7;color:#783d05}
+.ww-appointment-calendar .ac-status[data-state=scheduled]{background:#e4f2ff;color:#224c7e}

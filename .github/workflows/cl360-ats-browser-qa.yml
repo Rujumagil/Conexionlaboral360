@@ -27,6 +27,8 @@ jobs:
       - run: node --test tests/cl360-pilot-executive.test.cjs tests/cl360-andy-intake-summary.test.cjs
       - run: node tests/cl360-ats-browser-smoke.cjs
       - run: node tests/cl360-agenda-workbench-browser.cjs
+        env:
+          CL360_WEEK_SCREENSHOTS: qa-ats-screenshots
       - run: node tests/cl360-andy-conversation-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
