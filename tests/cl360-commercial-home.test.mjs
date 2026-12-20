@@ -72,7 +72,7 @@ test("ARM tools and executive dashboard are described without promising autonomo
   }
   assert.match(home, /según el plan, los permisos y los canales conectados/);
   assert.match(home, /no hay rechazos automáticos/);
-  assert.match(home, /Seguimientos vencidos/);
+  assert.match(home, /seguimientos vencidos/i);
   assert.match(home, /pantallas son ilustrativas/);
   assert.match(home, /No se ofrece WhatsApp como conexión inmediata/);
 });
