@@ -678,7 +678,7 @@ async function mountTeamPilot(actor,profile){
  fillFilter(ownerFilter,[[actor.id,"Mis registros"],...Array.from(new Map(rows.filter(r=>r.recruiter_user_id&&r.recruiter_user_id!==actor.id).map(r=>[r.recruiter_user_id,r.recruiter||"Sin responsable"]))).sort((a,b)=>a[1].localeCompare(b[1],"es"))],"Equipo autorizado");
  fillFilter(weekFilter,Array.from(new Set(rows.map(r=>r.week_start))).sort().reverse().map(d=>[d,"Semana del "+d]),"Todas las semanas");loadState="ready";refreshMonth.setRecords(rows,"ready");page=1;drawHome();draw();if(!dossierArea.hidden)await readDirectoryGroups(current,preferredMode);
  }catch{if(valid()&&current===version){rows=[];identityGroups=[];identityLinks=[];groupState="unavailable";viewMode.value="records";viewMode.disabled=true;viewMessage.textContent="Agrupación no disponible.";loadState="error";refreshMonth.setRecords([],"error");nav.hidden=true;list.replaceChildren();status.textContent="No se pudo verificar el acceso a los registros. Actualiza para reintentar.";drawHome();}}finally{if(valid()&&current===version){refresh.disabled=false;homeReload.disabled=false;}}}
- search.oninput=sortMode.onchange=ownerFilter.onchange=weekFilter.onchange=situationFilter.onchange=appointmentFilter.onchange=viewMode.onchange=()=>{page=1;draw();};prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};refresh.onclick=()=>{void loadPilot();};dossierArea.hidden=true;const requested=new URLSearchParams(location.search);if(requested.get("vista")==="resumen"||requested.get("tab")==="agenda")showWeekly(null,requested.get("tab")==="agenda"?"agenda":null);else if(requested.get("vista")==="revision")showDossiers(true);else if(requested.get("vista")==="candidatos"||/\/candidatos\/?$/.test(location.pathname))showDossiers();else showHome();mountPrivateAndy({root,actorId:actor.id,valid,openWeekly:showWeekly,openDirectory:showDossiers});
+ search.oninput=sortMode.onchange=ownerFilter.onchange=weekFilter.onchange=situationFilter.onchange=appointmentFilter.onchange=viewMode.onchange=()=>{page=1;draw();};prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};refresh.onclick=()=>{void loadPilot();};dossierArea.hidden=true;const requested=new URLSearchParams(location.search);if(requested.get("tab")==="agenda")showScopedWeekly("agenda");else if(requested.get("vista")==="resumen")showWeekly();else if(requested.get("vista")==="revision")showDossiers(true);else if(requested.get("vista")==="candidatos"||/\/candidatos\/?$/.test(location.pathname))showDossiers();else showHome();mountPrivateAndy({root,actorId:actor.id,valid,openWeekly:showWeekly,openDirectory:showDossiers});
 }
 async function checkAuth(){
   if(!db){$("login-error").textContent="No se pudo cargar la biblioteca de autenticación. Revisa tu conexión.";return;}
@@ -2695,14 +2695,20 @@ function renderWeeklyWork(pilot=null){
   const b=acButton(label,()=>{if(calendarView!==mode){calendarView=mode;void loadCalendar();}});viewButtons[mode]=b;views.append(b);
  }
  const notices=el("details",undefined,"ac-notices"),noticeTitle=el("summary","Avisos de Andy");notices.append(noticeTitle);
- const heading=el("div",undefined,"ac-heading");heading.append(el("p",personal?"MIS CITAS · HORA CDMX":"RECLUTAMIENTO · HORA CDMX","small"),periodTitle);
+ const heading=el("div",undefined,"ac-heading");heading.append(el("p",personal?"MIS CITAS · HORA CDMX":"AGENDA AUTORIZADA · HORA CDMX","small"),periodTitle);
  pager.append(prior,datePick,later,today);calToolbar.append(heading,views,pager,add,notices);
  const addPanel=el("section",undefined,"ac-row");addPanel.hidden=true;
- const priorities=el("div",undefined,"ac-priorities");const actionQueue=el("details",undefined,"ac-triage"),actionTitle=el("summary","Posibles citas sin fecha"),actionList=el("div",undefined,"ac-controls");
+ const priorities=el("div",undefined,"ac-priorities"),focusPanel=el("section",undefined,"ac-focus-panel"),focusTitle=el("h3"),focusRows=el("div",undefined,"ac-focus-rows"),focusNav=el("div",undefined,"ac-controls ac-focus-pages");
+ focusPanel.id="ac-period-list";focusTitle.id="ac-period-list-title";focusTitle.tabIndex=-1;focusPanel.hidden=true;focusPanel.setAttribute("aria-labelledby",focusTitle.id);
+ let focusedQueue=null,focusPage=1,jumpToRow=null;
+ const closeFocus=acButton("Cerrar lista",()=>dismissFocus(true)),focusHeader=el("header",undefined,"ac-focus-header");focusHeader.append(focusTitle,closeFocus);focusPanel.append(focusHeader,focusRows,focusNav);
+ focusPanel.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();dismissFocus(true);}});
+ const actionQueue=el("details",undefined,"ac-triage"),actionTitle=el("summary","Posibles citas sin fecha"),actionList=el("div",undefined,"ac-controls");
  actionQueue.append(actionTitle,actionList);
  const calendarBody=el("div",undefined,"ac-body"),calGrid=el("div",undefined,"ac-grid"),dayPanel=el("section",undefined,"ac-daypanel"),dayTitle=el("h3"),counts=el("div",undefined,"ac-counts"),list=el("div",undefined,"ac-list"),calMessage=el("p",undefined,"small ac-message");
  calMessage.setAttribute("role","status");dayPanel.append(dayTitle,counts,list);calendarBody.append(calGrid,dayPanel);
- agenda.append(calToolbar,addPanel,priorities,calMessage,calendarBody,actionQueue);
+ const loader=el("div",undefined,"ac-load-state"),retryCalendar=acButton("Reintentar calendario",()=>void loadCalendar());retryCalendar.hidden=true;loader.append(calMessage,retryCalendar);
+ agenda.append(calToolbar,addPanel,priorities,focusPanel,loader,calendarBody,actionQueue);
  const reminderBox=el("section",undefined,"ac-row");reminderBox.append(el("h3","Recordatorios de Andy"),el("p","8:00 a. m. · Citas de hoy | 5:00 p. m. · Citas de mañana (hora de Ciudad de México). Se envían a los dispositivos autorizados, únicamente con la cantidad de citas propias y un acceso al calendario privado.","small"));
  const reminderControls=el("div",undefined,"ac-actions"),reminderStatus=el("p","Activa los avisos en este dispositivo.","small");reminderStatus.setAttribute("role","status");const calendarPush=window.CL360Push?.setup({db,url:URL,key:KEY,scope:routeBase.href,getActor:()=>valid()?actor:null,onStatus:message=>{if(valid())reminderStatus.textContent=message;}});for(const [action,label] of [["enable","Activar avisos de Andy"],["test","Enviar prueba"],["disable","Desactivar avisos"]]){const b=el("button",label,"btn ghost");b.type="button";b.disabled=!calendarPush;b.onclick=()=>calendarPush?.perform(action);reminderControls.append(b);}reminderBox.append(reminderControls,reminderStatus);notices.append(reminderBox);output.append(agenda);
  let monthRows=[],loadedRange=null,calendarRun=0,calendarBusy=false;const calendarValid=()=>valid()&&run===request&&agenda.isConnected;
@@ -2718,6 +2724,10 @@ function renderWeeklyWork(pilot=null){
   if(!loadedRange||day<loadedRange.first||day>=loadedRange.end)void loadCalendar();
   else{calMessage.textContent="";drawCalendar();}
  }
+ function dismissFocus(restore){
+  const key=focusedQueue;focusedQueue=null;focusPage=1;focusPanel.hidden=true;focusRows.replaceChildren();focusNav.replaceChildren();
+  if(key){const button=priorities.querySelector('[data-queue="'+key+'"]');button?.setAttribute("aria-expanded","false");if(restore)button?.focus();}
+ }
  function drawCalendar(){
   if(!calendarValid())return;
   const {first,end}=appointmentViewRange(calendarDay,calendarView),todayKey=appointmentLocalDay(new Date());
@@ -2730,11 +2740,39 @@ function renderWeeklyWork(pilot=null){
   if(calendarBusy)return;
   const groups=groupedDays(),now=Date.now(),pastPending=r=>appointmentStatus(r)==="pending"&&Date.parse(r.appointment_at)<=now;
   const unscheduled=records.filter(r=>!r.appointment_at&&summary.possible(r));
-  const toConfirm=acButton("Posibles citas sin fecha: "+unscheduled.length,()=>{actionQueue.open=true;actionTitle.focus();actionTitle.scrollIntoView({block:"nearest"});});
-  const overdue=monthRows.filter(pastPending).sort((a,b)=>Date.parse(a.appointment_at)-Date.parse(b.appointment_at));
-  const showOverdue=acButton("Citas vencidas sin resultado: "+overdue.length,()=>{const d=appointmentLocalDay(overdue[0]?.appointment_at);if(d){goDay(d);dayTitle.tabIndex=-1;dayTitle.focus();}});showOverdue.disabled=!overdue.length;
-  priorities.append(toConfirm,showOverdue,el("span","Vencidas del periodo visible · Sin fecha de la semana de trabajo","small"));
-  actionTitle.textContent="Posibles citas sin fecha · "+unscheduled.length;
+  const ordered=[...monthRows].sort((a,b)=>Date.parse(a.appointment_at)-Date.parse(b.appointment_at));
+  const queues={overdue:ordered.filter(pastPending),upcoming:ordered.filter(r=>appointmentStatus(r)==="pending"&&!pastPending(r))};
+  const queueLabels={overdue:"Resultados pendientes",upcoming:"Próximas entrevistas"};
+  const makeTile=(key,label,note,n,clicked)=>{const b=acButton("",clicked,"ac-priority");b.dataset.queue=key;b.setAttribute("aria-label",label+": "+n);b.append(el("span",label),el("strong",String(n)),el("small",note));return b;};
+  const toConfirm=makeTile("unscheduled","Posibles citas sin fecha","Semana de trabajo",unscheduled.length,()=>{dismissFocus(false);actionQueue.open=true;actionTitle.focus();actionTitle.scrollIntoView({block:"nearest"});});
+  for(const [key,note] of [["overdue","Citas vencidas en esta vista"],["upcoming","Citas futuras en esta vista"]]){
+   const b=makeTile(key,queueLabels[key],note,queues[key].length,()=>{if(focusedQueue===key){dismissFocus(true);return;}focusedQueue=key;focusPage=1;drawFocus(true);});
+   b.setAttribute("aria-controls",focusPanel.id);b.setAttribute("aria-expanded",String(focusedQueue===key));priorities.append(b);
+  }
+  priorities.append(toConfirm);
+  function drawFocus(moveFocus=false){
+   if(!focusedQueue)return;
+   const entries=queues[focusedQueue],pageCount=Math.max(1,Math.ceil(entries.length/6));focusPage=Math.min(focusPage,pageCount);
+   focusTitle.textContent=queueLabels[focusedQueue]+" · "+entries.length;
+   focusRows.replaceChildren();focusNav.replaceChildren();
+   if(!entries.length)focusRows.append(el("p","No hay citas de este tipo en el periodo visible.","small"));
+   for(const r of entries.slice((focusPage-1)*6,focusPage*6)){
+    const day=appointmentLocalDay(r.appointment_at),row=el("div",undefined,"ac-focus-item"),meta=el("div");
+    meta.append(el("strong",r.full_name||"Sin nombre"),el("small",dateLabel(day,{weekday:"short",day:"numeric",month:"short"})+" · "+timeLabel(r.appointment_at)+" · "+(r.recruiter||"Sin responsable")));
+    const go=acButton("Ir a la cita",()=>{if(!calendarValid()||!monthRows.includes(r))return;dismissFocus(false);jumpToRow=r;goDay(day);});
+    go.setAttribute("aria-label","Ir a la cita de "+(r.full_name||"candidato sin nombre")+" · "+dateLabel(day,{day:"numeric",month:"short"})+" "+timeLabel(r.appointment_at));
+    row.append(meta,go);focusRows.append(row);
+   }
+   if(pageCount>1){
+    const prev=acButton("Anterior",()=>{focusPage--;drawFocus(true);}),next=acButton("Siguiente",()=>{focusPage++;drawFocus(true);});
+    prev.disabled=focusPage===1;next.disabled=focusPage===pageCount;focusNav.append(prev,el("span","Página "+focusPage+" de "+pageCount,"small"),next);
+   }
+   focusPanel.hidden=false;
+   for(const key of Object.keys(queues))priorities.querySelector('[data-queue="'+key+'"]').setAttribute("aria-expanded",String(focusedQueue===key));
+   if(moveFocus)focusTitle.focus();
+  }
+  drawFocus();
+  actionTitle.textContent="Registros para revisar y agendar · "+unscheduled.length;
   for(const r of unscheduled)actionList.append(acButton((r.full_name||"Sin nombre")+" · Agendar",()=>openEditor(p,r,calendarDay)));
   if(!unscheduled.length)actionList.append(el("p","Sin registros pendientes de agendar en la semana de trabajo.","small"));
   if(calendarView!=="day"){
@@ -2747,17 +2785,19 @@ function renderWeeklyWork(pilot=null){
     b.setAttribute("aria-label",day+", "+tally.active+" no canceladas, "+tally.cancelled+" canceladas");
     if(tally.active)b.append(el("small",tally.active+" "+(tally.active===1?"cita":"citas")));
     if(tally.cancelled)b.append(el("small",tally.cancelled+" canc.","ac-cancelled"));
+    const pending=(groups.get(day)||[]).filter(pastPending).length;if(pending){b.dataset.overdue="true";b.setAttribute("aria-description",pending+" resultados pendientes");}
     calGrid.append(b);
    }
   }
   const rows=(groups.get(calendarDay)||[]).sort((a,b)=>Date.parse(a.appointment_at)-Date.parse(b.appointment_at)),tally=appointmentDayCounts(rows);
   counts.append(el("strong",tally.active+" "+(tally.active===1?"cita no cancelada":"citas no canceladas")));
-  for(const [key,label] of Object.entries(labels))counts.append(el("span",label+": "+tally[key]));
+  const pendingToday=rows.filter(pastPending).length;counts.append(el("span","Agendadas: "+(tally.pending-pendingToday)),el("span","Sin resultado: "+pendingToday,"ac-pending-count"));
+  for(const [key,label] of Object.entries(labels))if(key!=="pending")counts.append(el("span",label+": "+tally[key]));
   if(!rows.length){list.append(el("p","No hay citas registradas en este día.","small"));return;}
   const phonesCount=new Map();for(const r of rows){const key=weeklyPhoneKey(r.phone);if(key)phonesCount.set(key,(phonesCount.get(key)||0)+1);}
   for(const r of rows){
    const status=appointmentStatus(r),item=el("article",undefined,"ac-row"),person=el("div",undefined,"ac-person"),state=el("span",status==="pending"&&!pastPending(r)?"Agendada":labels[status],"ac-status");
-   state.dataset.state=status;
+   state.dataset.state=status==="pending"?(pastPending(r)?"overdue":"scheduled"):status;
    const open=()=>{if(calendarValid()){openEditor(weeklyWorkPeriod(r.week_start),r);const target=editor.querySelector("h3");target.tabIndex=-1;target.focus();}};
    const name=acButton(r.full_name||"Sin nombre",open,"ac-name");
    person.append(name,el("small",(r.recruiter||"Sin responsable")+(r.vacancy_title?" · "+r.vacancy_title:"")));
@@ -2778,13 +2818,16 @@ function renderWeeklyWork(pilot=null){
    }
    menu.append(weeklyDeleteButton(r.week_start,r,calendarValid));
    item.append(when,person,state,controls);list.append(item);
+   if(jumpToRow===r){jumpToRow=null;const target=pastPending(r)&&r.recruiter_user_id===actor?detail:name;
+    if(target===detail)options.open=true;target.focus({preventScroll:true});target.scrollIntoView({block:"center"});}
+
    if(openResult&&pastPending(r)&&r.week_start===openResult.week_start&&r.source_sheet===openResult.source_sheet&&r.source_row===openResult.source_row&&r.recruiter_user_id===openResult.recruiter_user_id&&r.appointment_at===openResult.appointment_at&&r.updated_at===openResult.updated_at){options.open=true;detail.focus();detail.scrollIntoView({block:"center"});openResult=null;}
 
   }
  }
  async function loadCalendar(){
   const v=++calendarRun,range=appointmentViewRange(calendarDay,calendarView);
-  calendarBusy=true;loadedRange=null;monthRows=[];calMessage.textContent="Consultando calendario…";drawCalendar();
+  calendarBusy=true;loadedRange=null;monthRows=[];jumpToRow=null;dismissFocus(false);retryCalendar.hidden=true;calMessage.textContent="Consultando calendario…";drawCalendar();
   try{
    const rows=[];
    for(let offset=0;offset<10000;offset+=200){
@@ -2795,7 +2838,7 @@ function renderWeeklyWork(pilot=null){
     if(!readableRows(res))throw Error("read");rows.push(...res.data);if(res.data.length<200)break;if(offset===9800)throw Error("limit");
    }
    monthRows=rows;loadedRange=range;calendarBusy=false;calMessage.textContent="";drawCalendar();if(openResult){openResult=null;calMessage.textContent="La cita cambió o ya tiene resultado. Revisa el estado actual en la agenda.";}
-  }catch{if(calendarValid()&&v===calendarRun)calMessage.textContent="No fue posible consultar el calendario. Verifica la conexión o cambia de periodo para reintentar.";}
+  }catch{if(calendarValid()&&v===calendarRun){calendarBusy=false;retryCalendar.hidden=false;calMessage.textContent="No fue posible consultar el calendario. Reintenta sin cambiar de fecha.";}}
  }
  add.onclick=()=>{
   if(!calendarValid()||!loadedRange)return;addPanel.hidden=!addPanel.hidden;addPanel.replaceChildren();
