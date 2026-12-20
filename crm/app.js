@@ -171,14 +171,27 @@ function pilotExecutiveRange(mode,anchor){
 }
 function pilotExecutiveMetrics(records,actor,scope,mode,anchor){
  const range=pilotExecutiveRange(mode,anchor);if(!range||!['mine','team'].includes(scope))throw Error('invalid executive range');
+ return {range,...pilotExecutiveSelection(records,actor,scope,range,mode)};
+}
+function pilotExecutiveSelection(records,actor,scope,range,mode){
  const visible=records.filter(r=>scope==='team'||r.recruiter_user_id===actor);
  const formatter=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Mexico_City",year:"numeric",month:"2-digit",day:"2-digit"});
  const dated=visible.map(r=>{const stamp=Date.parse(r.appointment_at);let day="";if(Number.isFinite(stamp)){const parts=formatter.formatToParts(new Date(stamp));day=["year","month","day"].map(k=>parts.find(p=>p.type===k).value).join("-");}return {record:r,day,hire:appointmentRequestedDay(r.hired_on)||""};});
- const selected=(from,end)=>{const appointments=dated.filter(x=>x.day>=from&&x.day<end).map(x=>x.record);const hires=dated.filter(x=>x.hire>=from&&x.hire<end).map(x=>x.record);return recruiterMonthSummary(appointments,hires);};
- const current=selected(range.start,range.end),prior=selected(range.previous,range.start),trend=[];
- for(let cursor=range.start;cursor<range.end;){const step=mode==='month'?7-((new Date(cursor+'T12:00:00Z').getUTCDay()+6)%7):1;const until=appointmentShiftDay(cursor,step);const end=until<range.end?until:range.end;trend.push({start:cursor,end,...selected(cursor,end)});cursor=end;}
+ const evidence=(from,end)=>{
+  const appts=dated.filter(x=>x.day>=from&&x.day<end);
+  const hires=dated.filter(x=>x.hire>=from&&x.hire<end&&String(x.record.hired??"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase()==="SI");
+  const appointmentRows=list=>list.map(x=>({record:x.record,date:x.day}));
+  const attended=appts.filter(x=>appointmentStatus(x.record)==="attended"),noShow=appts.filter(x=>appointmentStatus(x.record)==="no_show");
+  return {hired:hires.map(x=>({record:x.record,date:x.hire})),scheduled:appointmentRows(appts),attended:appointmentRows(attended),
+   noShow:appointmentRows(noShow),attendanceRate:appointmentRows([...attended,...noShow]),
+   pending:appointmentRows(appts.filter(x=>appointmentStatus(x.record)==="pending")),
+   cancelled:appointmentRows(appts.filter(x=>appointmentStatus(x.record)==="cancelled"))};
+ };
+ const asTotals=detail=>Object.fromEntries(Object.entries(detail).filter(([key])=>key!=="attendanceRate").map(([key,list])=>[key,list.length]));
+ const detail=evidence(range.start,range.end),current=asTotals(detail),prior=asTotals(evidence(range.previous,range.start)),trend=[];
+ for(let cursor=range.start;cursor<range.end;){const step=mode==='month'?7-((new Date(cursor+'T12:00:00Z').getUTCDay()+6)%7):1;const until=appointmentShiftDay(cursor,step);const end=until<range.end?until:range.end;trend.push({start:cursor,end,...asTotals(evidence(cursor,end))});cursor=end;}
  const situations={unreviewed:0,viable:0,notviable:0,hired:0,departure:0};for(const r of visible)situations[pilotDirectoryStatus(r).key]++;
- return {range,current,prior,trend,situations,total:visible.length};
+ return {current,prior,trend,situations,total:visible.length,evidence:detail};
 }
 
 function mountRecruiterMonth(root,content,actor,valid){
@@ -194,7 +207,35 @@ function mountRecruiterMonth(root,content,actor,valid){
  trendPanel.append(trendTitle,el("p","Citas por fecha de entrevista; contrataciones por fecha registrada.","small"),trendBody);
  statusPanel.append(el("h3","Situación de expedientes"),el("p","Estado actual de registros autorizados; no es una conversión entre etapas.","small"),situationBody);charts.append(trendPanel,statusPanel);charts.id="pilot-performance-charts";section.after(charts);
  const cards=[["hired","Contrataciones","#18724b","Por fecha registrada"],["scheduled","Citas registradas","#24568e","Incluye canceladas"],["attended","Asistieron","#18724b","Asistencia confirmada"],["noShow","No llegaron","#a52944","Inasistencia confirmada"],["attendanceRate","Tasa de asistencia","#18724b","Asistieron ÷ resultados confirmados"]];
- const values=new Map();for(const [key,label,color,desc] of cards){const card=el("div",null,"month-card"),value=el("strong","—"),delta=el("small","—","pilot-kpi-delta"),detail=el("small",desc);card.style.setProperty("--month-accent",color);card.append(value,el("span",label),detail,delta);grid.append(card);values.set(key,{value,delta,detail});}
+ const values=new Map();for(const [key,label,color,desc] of cards){const card=el("button",null,"month-card pilot-kpi-button"),value=el("strong","—"),delta=el("small","—","pilot-kpi-delta"),detail=el("small",desc);card.type="button";card.disabled=true;card.setAttribute("aria-expanded","false");card.setAttribute("aria-controls","pilot-kpi-evidence");card.dataset.metric=key;card.style.setProperty("--month-accent",color);card.append(value,el("span",label),detail,delta);grid.append(card);values.set(key,{card,value,delta,detail,label});}
+ const evidence=el("section",null,"pilot-kpi-evidence"),evidenceTitle=el("h3"),evidenceContent=el("div"),evidencePage=el("p",null,"small"),evidenceNav=el("div",null,"pilot-kpi-evidence-nav");
+ evidence.id="pilot-kpi-evidence";evidence.hidden=true;evidenceTitle.id="pilot-kpi-evidence-title";evidenceTitle.tabIndex=-1;evidence.setAttribute("aria-labelledby",evidenceTitle.id);
+ evidence.append(evidenceTitle,evidenceContent,evidencePage,evidenceNav);section.append(evidence);
+ let selection=null,detailPage=1,lastResult=null;
+ function drawEvidence(focus=false){
+  const authorized=valid()&&state==="ready"&&lastResult&&selection;
+  evidence.hidden=!authorized;for(const [key,{card}] of values)card.setAttribute("aria-expanded",String(Boolean(authorized&&key===selection)));
+  evidenceContent.replaceChildren();evidenceNav.replaceChildren();evidencePage.textContent="";evidenceTitle.textContent="";
+  if(!authorized)return;
+  const selected=selection,scopeAtOpen=scope.value,response=lastResult;
+  const entries=[...response.evidence[selected]].sort((a,b)=>b.date.localeCompare(a.date)||pilotDossierRecordKey(a.record).localeCompare(pilotDossierRecordKey(b.record)));
+  evidenceTitle.textContent=values.get(selected).label+" · "+entries.length+" registros";
+  if(!entries.length){evidenceContent.append(el("p","Sin registros en este periodo.","small"));if(focus)evidenceTitle.focus();return;}
+  const size=8,pages=Math.ceil(entries.length/size);detailPage=Math.min(detailPage,pages);
+  for(const {record,date} of entries.slice((detailPage-1)*size,detailPage*size)){
+   const row=el("div",null,"pilot-kpi-evidence-row"),text=el("div"),open=el("button","Abrir expediente","btn ghost");
+   text.append(el("strong",record.full_name||"Sin nombre registrado"),el("small",dateLabel(date)+(selected==="attendanceRate"?" · "+(appointmentStatus(record)==="attended"?"Asistió":"No llegó"):"")));
+   open.type="button";
+   open.onclick=()=>{if(valid()&&state==="ready"&&lastResult===response&&selection===selected&&scope.value===scopeAtOpen&&(scopeAtOpen==="team"||record.recruiter_user_id===actor.id))refresh.onOpen?.(record,scopeAtOpen);};
+   row.append(text,open);evidenceContent.append(row);
+  }
+  if(pages>1){
+   evidencePage.textContent="Página "+detailPage+" de "+pages;
+   for(const [label,offset] of [["Anterior",-1],["Siguiente",1]]){const b=el("button",label,"btn ghost");b.type="button";b.disabled=detailPage+offset<1||detailPage+offset>pages;b.onclick=()=>{detailPage+=offset;drawEvidence(true);};evidenceNav.append(b);}
+  }
+  if(focus)evidenceTitle.focus({preventScroll:true});
+ }
+ for(const [key,{card}] of values)card.onclick=()=>{selection=selection===key?null:key;detailPage=1;drawEvidence(Boolean(selection));};
  const dateLabel=d=>new Date(d+"T12:00:00Z").toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
  const rate=t=>t.attended+t.noShow?100*t.attended/(t.attended+t.noShow):null;
  const formatRate=n=>n===null?"Sin datos":new Intl.NumberFormat("es-MX",{maximumFractionDigits:1}).format(n)+"%";
@@ -202,9 +243,11 @@ function mountRecruiterMonth(root,content,actor,valid){
  let records=[],state="loading";
  function drawExecutive(){
   if(!valid())return;
-  for(const {value,delta} of values.values()){value.textContent="—";delta.textContent="—";}values.get("attendanceRate").detail.textContent="Asistieron ÷ resultados confirmados";meta.textContent="";period.textContent="";trendBody.replaceChildren();situationBody.replaceChildren();
+  lastResult=null;drawEvidence();
+  for(const {card,value,delta} of values.values()){card.disabled=true;value.textContent="—";delta.textContent="—";}values.get("attendanceRate").detail.textContent="Asistieron ÷ resultados confirmados";meta.textContent="";period.textContent="";trendBody.replaceChildren();situationBody.replaceChildren();
   if(state!=="ready"){message.textContent=state==="error"?"No se pudieron verificar los indicadores. Actualiza para reintentar.":"Consultando indicadores…";return;}
   let data;try{data=pilotExecutiveMetrics(records,actor.id,scope.value,mode.value,monthInput.value);}catch{message.textContent="Selecciona una fecha válida.";return;}
+  lastResult=data;for(const {card} of values.values())card.disabled=false;drawEvidence();
   const {range,current:totals,prior,trend,situations,total}=data;
   period.textContent=dateLabel(range.start)+" – "+dateLabel(appointmentShiftDay(range.end,-1))+" · "+(scope.value==="mine"?"Mis registros":"Equipo autorizado");
   for(const [key,{value,delta,detail}] of values){if(key==="attendanceRate"){const a=rate(totals),b=rate(prior);value.textContent=formatRate(a);detail.textContent=a===null?"Sin resultados confirmados":totals.attended+" de "+(totals.attended+totals.noShow)+" con resultado";delta.textContent=a===null||b===null?"Sin comparación":signed(a-b)+" pp vs. anterior";}else{value.textContent=String(totals[key]);delta.textContent=signed(totals[key]-prior[key])+" vs. anterior";}}
@@ -217,9 +260,9 @@ function mountRecruiterMonth(root,content,actor,valid){
  }
  function refresh(){if(valid())refresh.onRefresh?.();}
  refresh.setRecords=(next,nextState)=>{records=next;state=nextState;reload.disabled=state==="loading";drawExecutive();};
- refresh.setScope=value=>{scope.value=value;drawExecutive();};
+ refresh.setScope=value=>{if(scope.value!==value){selection=null;detailPage=1;}scope.value=value;drawExecutive();};
  refresh.scope=()=>scope.value;
- monthInput.onchange=mode.onchange=drawExecutive;scope.onchange=()=>{drawExecutive();refresh.onScope?.(scope.value);};reload.onclick=refresh;drawExecutive();return refresh;
+ monthInput.onchange=mode.onchange=()=>{selection=null;detailPage=1;drawExecutive();};scope.onchange=()=>{selection=null;detailPage=1;drawExecutive();refresh.onScope?.(scope.value);};reload.onclick=refresh;drawExecutive();return refresh;
 }
 // ATS: show only explicit recorded facts, without inferring CRM stages.
 function pilotDirectoryStatus(r){
@@ -411,16 +454,17 @@ async function mountTeamPilot(actor,profile){
  function showDossiers(review=false){closeDirectoryDrawer(false);homePanel.hidden=true;candidatePanel.hidden=true;candidatePanel.replaceChildren();weeklyPanel.hidden=true;weeklyPanel.replaceChildren();dossierArea.hidden=false;heading.lastElementChild.textContent="Gestión de candidatos";setPilotNav("directory");ownerFilter.value=(review===true||homeScope.value==="mine")?actor.id:"";if(review===true){search.value=weekFilter.value=situationFilter.value=appointmentFilter.value="";viewMode.value="review";}void loadPilot();}
  weeklyTab.onclick=sideWeek.onclick=showWeekly;dossierTab.onclick=sideDossier.onclick=showDossiers;
  let rows=[],page=1,version=0,loadState="idle",identityGroups=[],identityLinks=[],groupState="idle";
- function openPilotDossier(record){
+ refreshMonth.onOpen=(record,scope)=>openPilotDossier(record,scope);
+ function openPilotDossier(record,indicatorScope=null){
   if(!valid()||loadState!=="ready")return;
-  const personalReview=viewMode.value==="review"&&!dossierArea.hidden;const dossierRows=personalReview?rows.filter(item=>item.recruiter_user_id===actor.id):rows;
+  const personalReview=indicatorScope==="mine"||(viewMode.value==="review"&&!dossierArea.hidden);const dossierRows=personalReview?rows.filter(item=>item.recruiter_user_id===actor.id):rows;
   const r=dossierRows.find(item=>pilotDossierRecordKey(item)===pilotDossierRecordKey(record));if(!r)return;
   const now=Date.now(),state=pilotDirectoryStatus(r),appointment=pilotDirectoryAppointment(r,now),matches=pilotDossierMatches(r,dossierRows);
   const inDirectory=!dossierArea.hidden||drawer.open;homePanel.hidden=true;weeklyPanel.hidden=true;weeklyPanel.replaceChildren();candidatePanel.hidden=false;setPilotNav("directory");candidatePanel.replaceChildren();if(inDirectory){if(!drawer.open){drawerFocus=document.activeElement;drawer.append(candidatePanel);drawer.showModal();}}else{dossierArea.hidden=true;heading.lastElementChild.textContent="Expediente del candidato";}
   const btn=(label,fn)=>{const b=el("button",label,"btn ghost");b.type="button";b.onclick=()=>{if(valid()&&!candidatePanel.hidden)fn();};return b;};
   const head=el("div",null,"ats-dossier-head"),name=el("div"),buttons=el("div",null,"ats-dossier-actions");
   const dossierTitle=el("h2",r.full_name||"Sin nombre");dossierTitle.id="pilot-dossier-title";name.append(el("p","EXPEDIENTE DE ORIGEN","small"),dossierTitle,el("p",r.phone||"Sin teléfono registrado","ats-phone"));
-  buttons.append(btn("Volver a candidatos",()=>inDirectory?closeDirectoryDrawer():showDossiers()),btn("Editar registro original",()=>showWeekly(r,null,r.recruiter_user_id===actor.id)));head.append(name,buttons);candidatePanel.append(head);
+  buttons.append(btn(indicatorScope?"Volver a indicadores":"Volver a candidatos",()=>indicatorScope?showHome():inDirectory?closeDirectoryDrawer():showDossiers()),btn("Editar registro original",()=>showWeekly(r,null,r.recruiter_user_id===actor.id)));head.append(name,buttons);candidatePanel.append(head);
   const facts=el("section",null,"ats-dossier-facts");
   const fact=(label,value)=>{const item=el("div",null,"ats-fact");item.append(el("small",label),el("strong",value??"Sin dato registrado"));return item;};
   const dateTime=value=>{const timestamp=Date.parse(value);return Number.isFinite(timestamp)?new Date(timestamp).toLocaleString("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}):"Sin fecha registrada";};
