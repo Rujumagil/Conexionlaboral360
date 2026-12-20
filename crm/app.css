@@ -963,3 +963,10 @@ body{background:#edf2f8}
  #cl360-team-pilot[data-pilot-view=follow] .pilot-home-item-actions{justify-content:flex-start}
  #cl360-team-pilot[data-pilot-view=follow] .pilot-home-item-actions .btn{flex:1;min-height:44px}
 }
+
+/* Reportes y Trabajo semanal comparten el mismo espacio de consulta. */
+#cl360-team-pilot .pilot-report-tabs-host{min-width:0;margin:0 0 14px}
+#cl360-team-pilot .pilot-report-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:5px;background:#eaf1f8;border:1px solid #d9e4f1;border-radius:13px;width:fit-content;max-width:100%}
+#cl360-team-pilot .pilot-report-tabs button{min-height:44px;padding:8px 14px;border:1px solid transparent;background:none;border-radius:9px;color:#355470;font-weight:750;font-size:.86rem}
+#cl360-team-pilot .pilot-report-tabs button[aria-selected=true]{background:#fff;color:#153b62;border-color:#d4e0ee;box-shadow:0 2px 6px #12345a13}
+#cl360-team-pilot .pilot-report-tabs button:focus-visible{outline:2px solid #24568e;outline-offset:2px}
