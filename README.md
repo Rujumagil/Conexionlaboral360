@@ -1,10 +1,12 @@
 # Conexión Laboral 360
 
-Sitio web de oportunidades laborales y CRM privado de reclutamiento. Hoy se publican cinco vacantes de seguridad, pero el catálogo admite **otras áreas** sin reconstruir la página.
+Portada comercial para empresas, bolsa de trabajo separada y CRM privado de reclutamiento. Hoy se publican cinco vacantes de seguridad, pero el catálogo admite **otras áreas** sin reconstruir la página.
 
 ## Páginas
 
-- Landing: https://rujumagil.github.io/Conexionlaboral360/
+- Portada comercial: https://conexionlaboral360.app/
+- Bolsa de trabajo: https://conexionlaboral360.app/vacantes/
+- Los enlaces históricos como `/#vacantes` conservan su destino de postulación. La portada no consulta candidatos ni vacantes, no conecta canales y dirige las solicitudes empresariales al diagnóstico de Compás con atribución de campaña.
 - Asistente de reclutamiento: https://rujumagil.github.io/Conexionlaboral360/asistente/
 - CRM del equipo: https://rujumagil.github.io/Conexionlaboral360/crm/
 - Información sobre tratamiento de datos: https://rujumagil.github.io/Conexionlaboral360/aviso-candidatos.html
@@ -31,3 +33,6 @@ Sitio web de oportunidades laborales y CRM privado de reclutamiento. Hoy se publ
 ## Desarrollo
 
 La web se sirve desde `main` mediante GitHub Pages. El código de las funciones está en `supabase/functions/cl360-apply/index.ts` y `supabase/functions/cl360-fly-chat/index.ts`. Para límites y contrato, consulta `docs/CRM-FLY-RECLUTAMIENTO.md`. Nunca subir claves privadas al repositorio.
+
+
+Para verificar la portada y la continuidad de enlaces: `node --test tests/cl360-commercial-home.test.mjs`.
