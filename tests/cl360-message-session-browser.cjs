@@ -11,6 +11,7 @@ const mock=`(()=>{
   addEventListener("storage",e=>{if(e.key==="fixture:same-origin-session"&&!e.newValue)listener?.("SIGNED_OUT",null);});
   return {auth:{
     getUser:async()=>{if(window.qaGate)await window.qaGate;return sessionStorage.getItem("fixture:offline")==="yes"?{data:{user:null},error:{status:503}}:current()?{data:{user:{id:actor}}}:{data:{user:null},error:{name:"AuthSessionMissingError"}};},
+    getSession:async()=>current()?{data:{session:{user:{id:actor},access_token:"qa-fake-token"}}}:{data:{session:null}},
     signInWithPassword:async()=>{window.qa.signIns++;localStorage.setItem("fixture:same-origin-session","active");return {error:null};},
     signOut:async()=>{window.qa.signOuts++;localStorage.removeItem("fixture:same-origin-session");listener?.("SIGNED_OUT",null);return {error:null};},
     onAuthStateChange(fn){listener=fn;}
@@ -18,7 +19,7 @@ const mock=`(()=>{
    from(name){window.qa.calls.push(name);const q={select:()=>q,eq:()=>q,order:()=>q,limit:async()=>({data:[]}),maybeSingle:async()=>sessionStorage.getItem("fixture:role")==="staff"?{data:{status:"active",role:"manager"}}:{data:null}};return q;},
    rpc:async(name,args)=>{window.qa.calls.push(name);if(name!=="cl360_messenger_my_inbox")return {data:[]};
     if(sessionStorage.getItem("fixture:role")==="deny")return {error:{code:"42501",message:"personal_inbox_unavailable"}};
-    if(args.p_conversation===thread)return {data:[{id:"fixture-msg",direction:"incoming",body:"Historial propio de prueba",created_at:"2026-12-18T18:00:00Z"}]};
+    if(args.p_conversation===thread)return {data:[{id:"fixture-msg",direction:"incoming",body:sessionStorage.getItem("fixture:pilot")==="yes"?"Prueba CL360 envío manual":"Historial propio de prueba",created_at:"2026-12-18T18:00:00Z"}]};
     const assigned=sessionStorage.getItem("fixture:role")==="invalid"?"other":actor;
     if(window.qaListError)return {error:{code:"503"}};
     return {data:[
@@ -82,8 +83,15 @@ async function realSdk(browser){
  try{
   for(const width of [320,390,1440]){
    const context=await browser.newContext({viewport:{width,height:860},serviceWorkers:"block"});
+   const outbound=[];
    await context.route("**/*",route=>{
     const u=new URL(route.request().url());
+    if(u.origin==="https://app.proyectocompas.app"&&u.pathname==="/api/integrations/meta/messenger/cl360-send"){
+     const request=route.request(), headers={"access-control-allow-origin":origin,"access-control-allow-methods":"POST,OPTIONS","access-control-allow-headers":"authorization,content-type"};
+     if(request.method()==="OPTIONS")return route.fulfill({status:204,headers});
+     outbound.push({method:request.method(),auth:request.headers().authorization,body:request.postDataJSON()});
+     return route.fulfill({status:200,headers,json:{ok:true,code:"SENT"}});
+    }
     if(u.origin===domain)return route.fulfill({contentType:"application/javascript",body:mock});
     if(u.origin!==origin)return route.abort();
     if(u.pathname==="/crm/")return route.fulfill({contentType:"text/html",body:`<!doctype html><meta charset="utf-8"><a href="/mensajes/?vista=personal&conversation=${thread}">Mis conversaciones</a><a href="/mensajes/">Bandeja</a>`});
@@ -104,6 +112,23 @@ async function realSdk(browser){
    assert.equal(await page.locator("#composer").isVisible(),false);
    assert.deepEqual(await page.evaluate(()=>window.qa.calls),["cl360_messenger_my_inbox","cl360_messenger_my_inbox"]);
    assert.equal(await page.evaluate(()=>window.qa.signIns),0);
+   const qaLink=origin+"/mensajes/?vista=personal&prueba=envio-manual&conversation="+thread;
+   await page.goto(qaLink);await page.evaluate(()=>window.qaRelease());
+   await page.getByText("Historial propio de prueba").waitFor();
+   assert.equal(await page.locator("#composer").isVisible(),false);
+   await page.evaluate(()=>sessionStorage.setItem("fixture:pilot","yes"));
+   await page.reload();await page.evaluate(()=>window.qaRelease());
+   await page.getByText("Prueba CL360 envío manual",{exact:true}).waitFor();
+   await page.locator("#reply").fill("Respuesta ficticia");
+   await page.locator("#send-inapp").click();
+   await page.waitForFunction(()=>document.querySelector("#send-inapp").disabled&&
+      /Mensaje enviado|La prueba ya se envió/.test(document.querySelector("#reply-hint").textContent));
+   assert.equal(outbound.length,1);
+   assert.equal(outbound[0].method,"POST");
+   assert.equal(outbound[0].auth,"Bearer qa-fake-token");
+   assert.equal(outbound[0].body.conversationId,thread);
+   assert.equal(outbound[0].body.body,"Respuesta ficticia");
+   await page.evaluate(()=>sessionStorage.removeItem("fixture:pilot"));
    await page.goto(origin+"/crm/");
    await page.getByRole("link",{name:"Bandeja"}).click();await page.evaluate(()=>window.qaRelease());
    await page.getByRole("heading",{name:"Mis conversaciones",exact:true}).waitFor();

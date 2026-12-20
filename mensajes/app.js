@@ -8,7 +8,16 @@ const statusNames={waiting:"Pendiente",bot:"Andy",human:"Atención humana",close
 let user=null,threads=[],candidates=[],jobs=[],previews=[],activeId=null,loading=false,installPrompt=null,refreshTimer=null,messengerReadError=false;
 let messageAlertsEnabled=false;
 const messageScope=new window.URL("./",document.baseURI).href;
-const personalRequested=new URLSearchParams(location.search).get("vista")==="personal";
+const inboxParams=new URLSearchParams(location.search);
+const personalRequested=inboxParams.get("vista")==="personal";
+const qaRequestedId=inboxParams.get("prueba")==="envio-manual"?inboxParams.get("conversation"):null;
+const qaMarker="Prueba CL360 envío manual";
+let qaReadyThread=null;
+const qaCompleted=new Set();
+function canUsePilotComposer(t){
+ return personalMessenger&&!!t&&t.channel==="messenger"&&t.externalId===qaRequestedId&&
+  t.id===qaReadyThread&&!!user?.id&&t.handler_id===user.id&&t.status!=="closed";
+}
 const staffInboxRoles=new Set(["owner","admin","manager","sales","support"]);
 let personalMessenger=personalRequested,authVersion=0,authChanging=false,personalInboxFailed=false;
 function setInboxMode(personal){
@@ -162,7 +171,7 @@ async function refreshPersonalMessenger(actor,silent,initial){
  }finally{if(version===authVersion){loading=false;$("refresh").disabled=false;}}
 }
 function clearPersonalMessenger(){
- activeId=null;setActiveChat(false);$("timeline").replaceChildren();renderPersonalAndyHandoff(null);$("person").textContent="Selecciona una conversación";
+ activeId=null;qaReadyThread=null;updateComposer();setActiveChat(false);$("timeline").replaceChildren();renderPersonalAndyHandoff(null);$("person").textContent="Selecciona una conversación";
  $("conversation-section").classList.add("hidden-mobile");$("inbox-section").classList.remove("hidden-mobile");
 }
 async function refresh(silent=false){
@@ -257,18 +266,19 @@ let messengerSending=false;
 function messengerKey(t){return "cl360-send-pending:"+user?.id+":"+t.externalId;}
 function messengerPending(t){try{return sessionStorage.getItem(messengerKey(t));}catch{return "unavailable";}}
 async function sendFacebook(t,body){
- if(messengerSending||messengerPending(t)||t.status==="closed"||(t.handler_id&&t.handler_id!==user?.id)||body.length>2000)return;
+ if((personalMessenger&&(!canUsePilotComposer(t)||qaCompleted.has(t.id)))||messengerSending||messengerPending(t)||t.status==="closed"||(t.handler_id&&t.handler_id!==user?.id)||body.length>2000)return;
  const key=messengerKey(t),requestId=crypto.randomUUID(),sender=user?.id;
  messengerSending=true;
  try{
   const {data:{session},error}=await db.auth.getSession();
-  if(error||!session||session.user.id!==sender){if(activeId===t.id)$("reply-hint").textContent="Inicia sesión nuevamente.";return;}
+  if(error||!session||session.user.id!==sender||user?.id!==sender||activeId!==t.id||(personalMessenger&&!canUsePilotComposer(t))){if(activeId===t.id)$("reply-hint").textContent="Inicia sesión nuevamente.";return;}
   sessionStorage.setItem(key,requestId);
   updateComposer();
   const response=await fetch("https://app.proyectocompas.app/api/integrations/meta/messenger/cl360-send",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({conversationId:t.externalId,requestId,body}),redirect:"error"});
   const result=await response.json().catch(()=>null);
   if(response.ok&&result?.ok===true){
    sessionStorage.removeItem(key);
+   if(personalMessenger)qaCompleted.add(t.id);
    if(activeId===t.id&&user?.id===sender&&$("reply").value.trim()===body){$("reply").value="";resizeReply();}
    await refresh(true);
    if(activeId===t.id&&user?.id===sender)$("reply-hint").textContent=result.code==="SENT_HISTORY_PENDING"?"Meta confirmó el envío; historial pendiente de sincronizar.":"Mensaje enviado a Facebook.";
@@ -281,13 +291,18 @@ async function sendFacebook(t,body){
 }
 function updateComposer(){
  const t=threads.find(x=>x.id===activeId),c=t&&candidate(t.candidate_id);
+ const permitted=canUsePilotComposer(t);
+ if(personalMessenger){
+  $("composer").hidden=!permitted;$("composer").classList.toggle("hidden",!permitted);
+  if(!permitted){$("reply").disabled=true;$("send-inapp").disabled=true;return;}
+ }
  if(t?.channel==="messenger"){
-  const blocked=t.status==="closed"||(t.handler_id&&t.handler_id!==user?.id);
+  const blocked=t.status==="closed"||(t.handler_id&&t.handler_id!==user?.id)||(permitted&&qaCompleted.has(t.id));
   const pending=messengerPending(t);
   $("reply").disabled=!!blocked||!!pending||messengerSending;
   $("copy").disabled=true;$("send-inapp").disabled=!!blocked||!!pending||messengerSending||!$("reply").value.trim();
   const wa=$("send-whatsapp");wa.hidden=true;$("copy").hidden=true;wa.removeAttribute("href");wa.classList.add("disabled-link");wa.setAttribute("aria-disabled","true");
-  $("channel-state").textContent="· Facebook Messenger";$("reply-hint").textContent=blocked?"Conversación cerrada o asignada a otra persona.":pending?"Envío sin confirmar. Verifica en Meta antes de repetirlo.":messengerSending?"Enviando a Messenger…":"La respuesta se enviará a Facebook Messenger.";return;
+  $("channel-state").textContent=permitted?"· Prueba de Messenger":"· Facebook Messenger";$("reply-hint").textContent=permitted&&qaCompleted.has(t.id)?"La prueba ya se envió. No envíes otra respuesta.":blocked?"Conversación cerrada o asignada a otra persona.":pending?"Envío sin confirmar. Verifica en Meta antes de repetirlo.":messengerSending?"Enviando a Messenger…":"La respuesta se enviará a Facebook Messenger.";return;
  }
  const owner=t?.status==="human"&&t.handler_id===user?.id;
  const direct=!!owner&&!!t.fly_session_hash&&t.live_chat_enabled===true;
@@ -309,6 +324,7 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  const draft=preserveDraft?$("reply").value:"";
  const oldScroll=preserveDraft?$("timeline").scrollTop:0;
  const oldHeight=preserveDraft?$("timeline").scrollHeight:0;
+ if(!preserveDraft||activeId!==id)qaReadyThread=null;
  activeId=id;setActiveChat(true);renderThreads();
  if(changeLayout){$("context-panel").classList.add("hidden");$("info-toggle").setAttribute("aria-expanded","false");}
  const c=candidate(t.candidate_id);
@@ -346,7 +362,12 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  });
  if(preserveDraft&&oldHeight>0&&oldHeight-oldScroll>timeline.clientHeight+75)timeline.scrollTop=oldScroll;
  else timeline.scrollTop=timeline.scrollHeight;
- if(personalMessenger){renderPersonalAndyHandoff(error?null:t.andyHandoffReason);return;}
+ if(personalMessenger){
+  const latestIncoming=error?null:[...response.data].reverse().find(m=>m?.direction==="incoming");
+  qaReadyThread=t.externalId===qaRequestedId&&typeof latestIncoming?.body==="string"&&latestIncoming.body.trim()===qaMarker?t.id:null;
+  updateComposer();
+  renderPersonalAndyHandoff(error?null:t.andyHandoffReason);return;
+ }
  renderActions(t);
  renderContext(t,data||[],live.error?null:live.data);
 }
@@ -776,8 +797,8 @@ $("reply").addEventListener("keydown",event=>{
  }
 });
 $("send-inapp").addEventListener("click",async()=>{
- if(personalMessenger)return;
  const t=threads.find(x=>x.id===activeId),body=$("reply").value.trim();
+ if(personalMessenger&&!canUsePilotComposer(t))return;
  if(t?.channel==="messenger"){if(body)await sendFacebook(t,body);return;}
  if(!t||t.status!=="human"||t.handler_id!==user?.id||!t.fly_session_hash||t.live_chat_enabled!==true||!body)return;
  const button=$("send-inapp");button.disabled=true;
