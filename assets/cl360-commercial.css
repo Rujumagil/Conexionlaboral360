@@ -127,3 +127,17 @@ footer{background:#f5f8fd}.footer{padding-block:25px;display:flex;justify-conten
 .scenario .label{color:#235273}
 .scenario p+p{margin-top:14px}
 .scenario .scenario-lead{font-size:clamp(1.3rem,3vw,2rem);font-weight:780;line-height:1.2;letter-spacing:-.035em}
+
+/* Capturas de la demo; el recorte visual quita márgenes sin alterar los archivos. */
+.tool-dashboard{grid-column:1/-1}
+.dashboard-detail{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.preview-link{background:#173653;color:#fff;flex:none}.preview-link:hover{background:#245277}
+.dashboard-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding-inline:clamp(12px,3vw,24px)}
+.dashboard-shot{margin:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#f7faff;min-width:0}
+.dashboard-shot img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:center top}
+.dashboard-shot figcaption{display:grid;gap:3px;padding:12px 14px;background:white;color:var(--muted);font-size:.86rem}
+.dashboard-shot figcaption strong{color:var(--ink);font-size:1rem}
+.cards .dashboard-note{margin:10px clamp(12px,3vw,24px) 18px;font-size:.8rem}
+@media(min-width:960px){.tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:641px) and (max-width:959px){.tool-grid>.tool-card:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}}
+@media(max-width:680px){.dashboard-gallery{grid-template-columns:1fr}.preview-link{width:100%}}

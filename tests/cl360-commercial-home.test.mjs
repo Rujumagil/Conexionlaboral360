@@ -73,7 +73,7 @@ test("ARM tools and executive dashboard are described without promising autonomo
   assert.match(home, /según el plan, los permisos y los canales conectados/);
   assert.match(home, /no hay rechazos automáticos/);
   assert.match(home, /seguimientos vencidos/i);
-  assert.match(home, /pantallas son ilustrativas/);
+  assert.match(home, /pantallas de abajo muestran ejemplos/);
   assert.match(home, /No se ofrece WhatsApp como conexión inmediata/);
 });
 
@@ -130,10 +130,10 @@ test("prefers reduced motion never autoplays the illustration", () => {
   assert.match(read("assets/cl360-commercial.css"), /prefers-reduced-motion:reduce.*animation:none/);
 });
 
-test("the four tools each have an independent replaceable local illustration", () => {
-  const images = [...home.matchAll(/<img src="(assets\/cl360-tools\/(?:candidatos|andy|agenda|tablero)\.svg)" width="960" height="540" loading="lazy" decoding="async" alt="([^"]+)">/g)];
-  assert.equal(images.length, 4);
-  assert.equal(new Set(images.map(match => match[1])).size, 4);
+test("the three remaining illustrated tools retain replaceable local artwork", () => {
+  const images = [...home.matchAll(/<img src="(assets\/cl360-tools\/(?:candidatos|andy|agenda)\.svg)" width="960" height="540" loading="lazy" decoding="async" alt="([^"]+)">/g)];
+  assert.equal(images.length, 3);
+  assert.equal(new Set(images.map(match => match[1])).size, 3);
   for (const [, path, alt] of images) {
     const mockup = read(path);
     assert.match(alt, /^Vista ilustrativa/);
@@ -143,4 +143,18 @@ test("the four tools each have an independent replaceable local illustration", (
     assert.ok(Buffer.byteLength(mockup) < 14000, path);
   }
   assert.match(read("assets/cl360-commercial.css"), /\.tool-visual\{aspect-ratio:16\/9/);
+});
+
+test("the dashboard gallery uses the two fictional-data demo captures and links to the live simulator", () => {
+  assert.match(home, /Capturas de la demo interactiva/);
+  assert.match(home, /Las empresas, las cifras y los expedientes son ficticios/);
+  assert.match(home, /href="demo-tableros\/"/);
+  for (const role of ["reclutador", "lider"]) {
+    const path = "assets/cl360-tools/tablero-" + role + ".webp";
+    const tag = [...home.matchAll(/<img\b[^>]*>/g)].find(([value]) => value.includes(path));
+    assert.ok(tag && /alt="Captura de la demo/.test(tag[0]), path);
+    const bytes = readFileSync(new URL("../" + path, import.meta.url));
+    assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
+    assert.ok(bytes.length < 100000, path);
+  }
 });
