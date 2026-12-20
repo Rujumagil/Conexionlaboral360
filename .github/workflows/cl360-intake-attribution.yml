@@ -1,0 +1,24 @@
+name: CL360 Captación sin datos reales
+on:
+  pull_request:
+    paths:
+      - 'vacantes/index.html'
+      - 'asistente/index.html'
+      - 'assets/cl360-vacancy-attribution.js'
+      - 'supabase/functions/cl360-apply/**'
+      - 'tests/cl360-intake-attribution*'
+      - '.github/workflows/cl360-intake-attribution.yml'
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/cl360-intake-attribution.test.cjs tests/campaign-economics.test.cjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - run: node tests/cl360-intake-attribution-browser.cjs
