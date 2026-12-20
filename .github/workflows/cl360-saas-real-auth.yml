@@ -4,6 +4,7 @@ on:
     paths:
       - 'docs/cl360-saas-*.sql'
       - 'tests/cl360-real-auth-*'
+      - 'saas/recruiter/**'
       - '.github/workflows/cl360-saas-real-auth.yml'
 permissions:
   contents: read

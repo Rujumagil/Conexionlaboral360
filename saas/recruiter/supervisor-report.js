@@ -35,8 +35,35 @@ function workbook(d){return zip({
 });}
 function mount(getScope,rpc){
  const $=id=>document.getElementById(id),nav=$('supervisor-nav'),personal=$('content'),panel=$('supervisor-panel'),button=$('supervisor-export'),body=$('supervisor-rows'),date=$('supervisor-date'),status=$('supervisor-status');
- let active=false,seq=0;
- const clear=()=>{seq++;body.replaceChildren();$('supervisor-range').textContent='';status.textContent='';button.disabled=true;$('supervisor-refresh').disabled=false;};
+ let active=false,seq=0,previous=null;
+ const overview=$('supervisor-executive'),cards=$('supervisor-cards'),list=$('supervisor-list'),detail=$('supervisor-detail'),metrics=$('supervisor-detail-metrics');
+ const clearOverview=()=>{overview.hidden=true;cards.replaceChildren();list.replaceChildren();detail.hidden=true;$('supervisor-detail-title').textContent='';metrics.replaceChildren();};
+ const displayRow=(row,label)=>{
+  $('supervisor-detail-title').textContent=label;metrics.replaceChildren();
+  for(const key of known){
+   const dt=document.createElement('dt'),dd=document.createElement('dd');
+   dt.textContent=heading[fields.indexOf(key)];dd.textContent=String(row[key]);metrics.append(dt,dd);
+  }
+  detail.hidden=false;
+ };
+ function showOverview(data,scope){
+  const total=summary('Equipo de reclutamiento',data.team);
+  const prior=previous?.scope===scope?previous.total:null;
+  for(const key of ['captured','scheduled','attended','hired_stage']){
+   const a=document.createElement('article'),label=document.createElement('span'),value=document.createElement('strong');
+   label.textContent=heading[fields.indexOf(key)];value.textContent=String(total[key]);a.append(label,value);
+   if(prior&&prior[key]!==total[key])a.className='executive-changed';
+   cards.append(a);
+  }
+  function add(row,label){
+   const b=document.createElement('button'),title=document.createElement('strong'),line=document.createElement('span');b.type='button';b.setAttribute('aria-pressed','false');
+   title.textContent=label;line.textContent=row.scheduled+' programadas · '+row.attended+' realizadas · '+row.hired_stage+' en etapa Contratado';b.append(title,line);
+   b.onclick=()=>{for(const other of list.children)other.setAttribute('aria-pressed',String(b===other));displayRow(row,label);};list.append(b);
+  }
+  for(const row of data.team)add(row,row.label);add(data.self,'Mi gestión como líder');
+  previous={scope,total};overview.hidden=false;
+ }
+ const clear=()=>{seq++;previous=null;clearOverview();$('supervisor-full').open=false;body.replaceChildren();$('supervisor-range').textContent='';status.textContent='';button.disabled=true;$('supervisor-refresh').disabled=false;};
  const select=(team)=>{active=team;panel.hidden=!team;personal.hidden=team;$('supervisor-personal').setAttribute('aria-pressed',String(!team));$('supervisor-team').setAttribute('aria-pressed',String(team));if(team){$('supervisor-title').focus();void refresh();}else clear();};
  const reset=()=>{clear();active=false;nav.hidden=true;panel.hidden=true;$('supervisor-personal').setAttribute('aria-pressed','true');$('supervisor-team').setAttribute('aria-pressed','false');};
  const enable=()=>{nav.hidden=false;const d=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const p=k=>d.find(x=>x.type===k)?.value;date.value=p('year')+'-'+p('month')+'-'+p('day');};
@@ -51,7 +78,7 @@ function mount(getScope,rpc){
   status.textContent=data.team.length+' reclutadores activos. Los campos por confirmar no se cuentan como cero.';
  }
  async function refresh(download=false){
-  const s=getScope(),ticket=++seq,anchor=date.value;body.replaceChildren();button.disabled=true;$('supervisor-refresh').disabled=true;$('supervisor-range').textContent='';
+  const s=getScope(),ticket=++seq,anchor=date.value;clearOverview();body.replaceChildren();button.disabled=true;$('supervisor-refresh').disabled=true;$('supervisor-range').textContent='';
   status.textContent='Consultando métricas autorizadas…';
   try{
    if(!s.workspace||s.role!=='supervisor'||!/^\d{4}-\d\d-\d\d$/.test(anchor))throw Error();
@@ -59,12 +86,12 @@ function mount(getScope,rpc){
    const now=getScope();if(!active||ticket!==seq||now.user!==s.user||now.workspace!==s.workspace||now.role!==s.role||date.value!==anchor)return;
    const a=new Date(anchor+'T12:00:00Z');a.setUTCDate(a.getUTCDate()-((a.getUTCDay()+6)%7));const start=a.toISOString().slice(0,10);a.setUTCDate(a.getUTCDate()+6);
    if(error||!exact(data,['source','workspace_id','start_date','end_date_exclusive','team','self'])||data.workspace_id!==s.workspace||data.source!=='saas_supervisor_aggregate_v1'||data.start_date!==start||data.end_date_exclusive!==a.toISOString().slice(0,10)||!rowOk(data.self)||!Array.isArray(data.team)||!data.team.every(rowOk))throw Error();
-   render(data);button.disabled=false;
+   render(data);showOverview(data,JSON.stringify([s.workspace,s.user,anchor]));button.disabled=false;
    if(download){
     const href=URL.createObjectURL(new Blob([workbook(data)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     const a=document.createElement('a');a.href=href;a.download='CL360_corte_'+data.start_date+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
    }
-  }catch{if(ticket===seq&&active)status.textContent='No se pudo verificar tu acceso o consultar la semana. No mostramos resultados anteriores.';}
+  }catch{if(ticket===seq&&active){previous=null;status.textContent='No se pudo verificar tu acceso o consultar la semana. No mostramos resultados anteriores.';}}
   finally{if(ticket===seq)$('supervisor-refresh').disabled=false;}
  }
  $('supervisor-personal').onclick=()=>select(false);$('supervisor-team').onclick=()=>select(true);
