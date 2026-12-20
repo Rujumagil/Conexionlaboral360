@@ -22,6 +22,7 @@
 </main>
 <footer><div class="wrap footer-inner"><a class="brand" href="#inicio"><img src="../assets/logo-oficial.svg" alt="" loading="lazy"><span>CONEXIÓN LABORAL 360</span></a><a href="https://www.facebook.com/ConexionLaboral360" target="_blank" rel="noopener noreferrer">Síguenos en Facebook</a></div></footer>
 <div class="floating"><a class="btn btn-primary" href="../asistente/">Asistente</a><a class="btn btn-navy" href="tel:+523319708528">Llamar</a></div>
+<script src="../assets/cl360-vacancy-attribution.js"></script>
 <script>
 let jobs=[];
 const grid=document.getElementById("job-grid");
@@ -37,6 +38,7 @@ function renderJobs(){
  const details=(Array.isArray(job.details)?job.details:[]).map(t=>"<li>"+safe(t)+"</li>").join("");
  const common=job.area==="Seguridad"?'<li><strong>Actividades generales:</strong> ingresos y egresos, rondines, bitácoras y evidencia fotográfica</li>':"";
  card.innerHTML='<div class="job-body"><div class="job-top"><h3>'+safe(job.name)+'</h3></div><p class="location">'+safe(job.area)+' · 📍 '+safe(job.zone)+'</p><ul class="meta"><li><strong>Turno:</strong> '+safe(job.shift)+'</li>'+details+common+'</ul></div><a class="btn btn-navy apply" href="../asistente/?vacante='+encodeURIComponent(job.slug)+'">Hablar con el asistente</a>';
+ window.cl360CarryVacancyAttribution?.(card.querySelector("a.apply"));
  grid.appendChild(card);
  });
 }

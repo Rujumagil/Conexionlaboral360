@@ -86,7 +86,13 @@ Deno.serve(async (request: Request) => {
   let attributionSaved=false;
   if(Object.keys(attribution).length && typeof candidateId==="string" && /^[a-f0-9-]{36}$/i.test(candidateId)){
     try{
-      const saved=await fetch(url+"/rest/v1/cl360_candidates?workspace_id=eq.c7ab2a78-08e0-4a29-8a3b-fadaf244002f&id=eq."+candidateId+"&select=id",{
+      // Guard the original attribution with a conditional UPDATE, not a read-then-write.
+      // A retry or later tagged landing can never replace already stored tags.
+      const filters=new URLSearchParams({
+        workspace_id:"eq.c7ab2a78-08e0-4a29-8a3b-fadaf244002f",id:"eq."+candidateId,
+        campaign_attribution:"eq.{}",select:"id"
+      });
+      const saved=await fetch(url+"/rest/v1/cl360_candidates?"+filters,{
         method:"PATCH",headers:{apikey:serviceKey,authorization:"Bearer "+serviceKey,"content-type":"application/json",prefer:"return=representation"},
         body:JSON.stringify({campaign_attribution:attribution}),signal:AbortSignal.timeout(5000)
       });
