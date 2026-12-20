@@ -9,11 +9,44 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   const page=await browser.newPage({viewport:size});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   // Synthetic browser fixture: no production auth, calls or candidate data.
   await page.clock.setFixedTime(new Date("2026-12-16T22:00:00Z"));
-  await page.route('**/*',route=>route.request().url().endsWith('logo-oficial.svg')?route.fulfill({contentType:'image/svg+xml',body:fs.readFileSync(path.join(__dirname,'../assets/logo-oficial.svg'),'utf8')}):route.abort());
-  await page.setContent('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://fixture.invalid/crm/"><title>QA CL360</title></head><body><div id="auth-screen" class="hide"></div><button id="signout" class="hide" style="display:none">Salir</button><span id="signed" style="display:none"></span><div id="dashboard" class="hide"></div></body></html>');
+  const syntheticOrigin="https://fixture.invalid";
+  await page.route("**/*",route=>{
+   const url=new URL(route.request().url());
+   if(url.origin!==syntheticOrigin)return route.abort();
+   if(url.pathname==="/crm/")return route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/crm/"><div id="auth-screen" class="hide"></div><button id="signout" class="hide" style="display:none">Salir</button><span id="signed" style="display:none"></span><div id="dashboard" class="hide"></div></html>'});
+   if(url.pathname.endsWith("/logo-oficial.svg")||url.pathname.endsWith("/icons/reclutamiento.svg")){
+    return route.fulfill({contentType:"image/svg+xml",body:fs.readFileSync(path.join(__dirname,".."+url.pathname),"utf8")});
+   }
+   return route.abort();
+  });
+  await page.goto(syntheticOrigin+"/crm/");
   await page.addStyleTag({content:css});await page.addScriptTag({content:source});
   await page.locator('.pilot-top-priority').waitFor();
   await page.waitForFunction(()=>document.querySelector('#pilot-month-kpis .month-card:last-child strong')?.textContent==='50%');
+  const sidebar=page.locator("#cl360-team-pilot .pilot-sidebar-nav"),mobileNav=page.locator(".pilot-mobile-nav");
+  if(size.width>=900){
+   const operation=sidebar.getByRole("group",{name:"Operación"}),analysis=sidebar.getByRole("group",{name:"Análisis"});
+   assert.deepEqual(await operation.locator(".nav-item").allTextContents(),["Inicio","Candidatos","Agenda","Conversaciones","Seguimientos"]);
+   assert.deepEqual(await analysis.locator(".nav-item").allTextContents(),["Reportes"]);
+   assert.match(await operation.getByRole("link",{name:"Conversaciones"}).getAttribute("href"),/\/mensajes\/\?vista=personal$/);
+   assert.equal(await operation.getByRole("button",{name:"Inicio"}).getAttribute("aria-current"),"page");
+   const active=operation.getByRole("button",{name:"Inicio"});
+   await page.keyboard.press("Tab");await active.focus();
+   assert.equal(await active.evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
+   assert.notEqual(await active.evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(247, 210, 83)");
+   assert.equal(await page.locator(".pilot-nav-identity").innerText(),"Reclutadora 1\nEquipo de reclutamiento");
+  }
+  const navIcons=size.width>=900?sidebar.locator("svg use"):mobileNav.locator(":scope > button svg use, summary svg use");
+  await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector)).every(el=>el.getBBox().width>5)&&document.querySelectorAll(selector).length>=5,size.width>=900?".pilot-sidebar-nav svg use":".pilot-mobile-nav > button svg use, .pilot-mobile-more > summary svg use");
+  const iconData=await navIcons.evaluateAll(nodes=>nodes.map(el=>({hidden:el.parentNode.getAttribute("aria-hidden"),width:el.parentNode.getBoundingClientRect().width,box:el.getBBox().width,ref:el.getAttribute("href")})));
+  assert.equal(iconData.length,size.width>=900?6:5);
+  assert.ok(iconData.every(x=>x.hidden==="true"&&x.width===20&&x.box>5&&x.ref.includes("/assets/icons/reclutamiento.svg?v=1#")));
+  assert.equal(new Set(iconData.map(x=>x.ref)).size,iconData.length);
+  if(size.width<900){
+   await mobileNav.locator("summary").click();
+   assert.match(await mobileNav.getByRole("link",{name:"Conversaciones"}).getAttribute("href"),/\/mensajes\/\?vista=personal$/);
+   await mobileNav.locator("summary").click();
+  }
   const inbox=page.locator('#pilot-messenger-home');
   await inbox.getByText('Consulta de ejemplo',{exact:true}).waitFor();
   assert.match(await inbox.getByRole('link',{name:/Contacto ficticio/}).getAttribute('href'),/\/mensajes\/\?vista=personal&conversation=00000000-0000-4000-8000-000000000001$/);
@@ -175,7 +208,7 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.getByRole('heading',{name:'Persona de ejemplo B'}).waitFor();
   await page.getByRole('button',{name:'Volver a Seguimientos'}).click();
   await follow.getByRole('heading',{name:/Sin valoración/}).waitFor();
-  await nav.getByRole('button',{name:size.width<900?/Candidatos$/i:/Todos los candidatos/i}).click();
+  await nav.getByRole('button',{name:'Candidatos'}).click();
   await page.waitForFunction(()=>!document.querySelector('select[aria-label="Vista de candidatos"]')?.disabled&&document.querySelector('.ats-table tbody tr'));
   assert.equal(await page.locator('.ats-table tbody tr').count(),6);
   const directorio=page.locator('.ats-directory');
@@ -258,7 +291,7 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   assert.equal(await page.locator('.ats-table tbody tr').count(),6);assert.equal(errors.length,0,errors.join('; '));
   await nav.getByRole('button',{name:'Inicio'}).click();
   await page.getByLabel('Responsable de indicadores').selectOption('mine');
-  await nav.getByRole('button',{name:size.width<900?/Candidatos$/i:/Todos los candidatos/i}).click();
+  await nav.getByRole('button',{name:'Candidatos'}).click();
   await page.waitForFunction(()=>document.querySelectorAll(".ats-table tbody tr").length===5);
   assert.equal(await page.getByLabel('Filtrar por responsable').inputValue(),'r1');
   assert.equal(await directorio.locator('tbody tr').count(),5);

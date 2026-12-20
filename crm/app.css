@@ -970,3 +970,23 @@ body{background:#edf2f8}
 #cl360-team-pilot .pilot-report-tabs button{min-height:44px;padding:8px 14px;border:1px solid transparent;background:none;border-radius:9px;color:#355470;font-weight:750;font-size:.86rem}
 #cl360-team-pilot .pilot-report-tabs button[aria-selected=true]{background:#fff;color:#153b62;border-color:#d4e0ee;box-shadow:0 2px 6px #12345a13}
 #cl360-team-pilot .pilot-report-tabs button:focus-visible{outline:2px solid #24568e;outline-offset:2px}
+
+/* Vectores compartidos en el menú del espacio privado de reclutamiento. */
+#cl360-team-pilot .pilot-nav-icon{display:block;inline-size:20px;block-size:20px;flex:0 0 20px;color:inherit}
+#cl360-team-pilot .pilot-sidebar-nav{display:grid;gap:20px;margin-top:16px}
+#cl360-team-pilot .pilot-sidebar-group .nav-subtitle{padding:0 11px;margin:0 0 7px;font-size:.68rem;letter-spacing:.115em;color:#a7bbcf;text-transform:uppercase}
+#cl360-team-pilot .pilot-sidebar-nav .nav-item{position:relative;min-height:44px;gap:11px;padding:9px 12px;border:1px solid transparent;border-radius:9px;font-weight:650;color:#c2d1df;text-decoration:none}
+#cl360-team-pilot .pilot-sidebar-nav .nav-item:hover{background:#142f48;color:#fff}
+#cl360-team-pilot .pilot-sidebar-nav .nav-item[aria-current=page]{background:#1a3853;border-color:#294b66;color:#fff}
+#cl360-team-pilot .pilot-sidebar-nav .nav-item[aria-current=page]::before{content:"";position:absolute;inset-block:8px;inset-inline-start:0;width:3px;border-radius:4px;background:#f7d253}
+#cl360-team-pilot .pilot-sidebar-nav .nav-item[aria-current=page] .pilot-nav-icon{color:#ffe188}
+#cl360-team-pilot .pilot-sidebar-nav .nav-item:focus-visible{outline:2px solid #ffdf72;outline-offset:2px}
+#cl360-team-pilot .sidebar-foot .user-dot{flex:0 0 37px}
+#cl360-team-pilot .pilot-nav-identity{min-width:0;overflow-wrap:anywhere}
+#cl360-team-pilot .pilot-nav-identity b{font-size:.82rem;line-height:1.25}
+#cl360-team-pilot .pilot-nav-identity small{display:block;margin-top:3px;line-height:1.25}
+@media(max-width:900px){
+ #cl360-team-pilot .pilot-mobile-nav>button:focus-visible,#cl360-team-pilot .pilot-mobile-more>summary:focus-visible,#cl360-team-pilot .pilot-more-panel .nav-item:focus-visible{outline:2px solid #24568e;outline-offset:2px}
+ #cl360-team-pilot .pilot-more-panel .nav-item{display:flex;align-items:center;gap:10px;min-height:44px;border:1px solid #dce4ef;background:#fff;border-radius:8px;text-align:left;color:#122d49;padding:8px 12px;text-decoration:none}
+ #cl360-team-pilot .pilot-more-panel .nav-item span{font-size:.85rem;line-height:1.2}
+}
