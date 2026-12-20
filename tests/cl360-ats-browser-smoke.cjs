@@ -31,6 +31,14 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await inbox.getByText('Consulta de ejemplo',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>window.fixture.messengerCalls.every(([n,a])=>n==='cl360_messenger_my_inbox'&&a.p_conversation===null)));
   assert.equal(await page.locator('#pilot-month-kpis .month-card').count(),5);
+  const cards=await page.locator('#pilot-month-kpis .month-card').evaluateAll(nodes=>nodes.map(node=>{
+   const css=getComputedStyle(node),rect=node.getBoundingClientRect();
+   return {width:rect.width,top:rect.top,right:rect.right,background:css.backgroundImage,filter:css.backdropFilter};
+  }));
+  assert.ok(cards.every(card=>card.right<=size.width&&card.background.includes("gradient")&&card.filter.includes("blur")),JSON.stringify(cards));
+  assert.notEqual(cards[0].background,cards[3].background);
+  if(size.width>=1060)assert.ok(cards[0].width>cards[1].width*1.4&&cards[4].width>cards[1].width*1.3&&cards.every(card=>card.top===cards[0].top),JSON.stringify(cards));
+  else assert.ok(cards[4].width>cards[0].width*1.8&&cards[4].top>cards[2].top,JSON.stringify(cards));
   assert.equal(await page.locator('.pilot-trend-group').count(),5);
   assert.equal(await page.locator('.pilot-situation-row').count(),5);
   assert.match(await page.locator("#pilot-performance-charts").innerText(),/Entrevistas por semana/);
