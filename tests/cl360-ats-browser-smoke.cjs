@@ -130,6 +130,36 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.locator('.pilot-top-priority').click();await page.waitForFunction(()=>document.querySelectorAll('#pilot-work-center .ats-home-card').length===5);assert.equal(await page.locator('[data-queue=overdue]').getAttribute('aria-pressed'),'true');
   if(size.width<900){assert.equal(await page.locator('.pilot-mobile-nav').isVisible(),true);assert.equal(await page.locator('.pilot-legacy-tabs').isVisible(),false);assert.equal(await page.locator('#team-pilot-signout').isVisible(),false);await page.locator('.pilot-mobile-more summary').click();assert.equal(await page.locator('.pilot-more-panel').getByRole('button',{name:'Cerrar sesión'}).isVisible(),true);await page.locator('.pilot-mobile-more summary').click();}
 
+  const follow=page.locator('#pilot-work-center');
+  assert.equal(await follow.getByRole('heading',{name:'Qué requiere seguimiento'}).isVisible(),true);
+  assert.equal(await follow.locator('.ats-phone').count(),0);
+  assert.match(await follow.getByRole('link',{name:'Abrir mis conversaciones'}).getAttribute('href'),/\/mensajes\/\?vista=personal$/);
+  assert.equal(await follow.getByRole('button',{name:'Registrar resultado',exact:true}).count(),1);
+  // An authorized teammate row can be read, but is not routed to the own-result editor.
+  await page.evaluate(()=>window.fixture.records.push({...base,source_row:95,full_name:"Cita de otro reclutador",recruiter:"Otra reclutadora",recruiter_user_id:"r2"}));
+  await follow.getByRole('button',{name:'Actualizar',exact:true}).click();
+  await follow.locator('.ats-home-item').waitFor();
+  assert.equal(await follow.getByText('Cita de otro reclutador',{exact:true}).count(),0);
+  await page.getByLabel('Responsable del centro de trabajo').selectOption('team');
+  const other=follow.locator('article').filter({hasText:'Cita de otro reclutador'});
+  assert.equal(await other.getByRole('button',{name:'Registrar resultado'}).count(),0);
+  assert.equal(await other.getByRole('button',{name:'Abrir expediente'}).isVisible(),true);
+  assert.equal(await follow.locator('.ats-phone').count(),0);
+  await follow.getByRole('button',{name:'Registrar resultado',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>[window.weeklyTab,window.weeklyPersonal,window.weeklyDay,window.weeklyResult]),['agenda',true,'2026-12-15',4]);
+  assert.equal(await page.evaluate(()=>window.fixture.records.find(r=>r.source_row===4).appointment_status),'pending');
+  await page.getByRole('button',{name:/Volver a Seguimientos/}).click();
+  await follow.getByRole('heading',{name:/Resultado pendiente/}).waitFor();
+  assert.equal(await page.getByLabel('Responsable del centro de trabajo').inputValue(),'team');
+  assert.equal(await follow.locator('[data-queue=overdue]').getAttribute('aria-pressed'),'true');
+  if(size.width===390){
+   await page.setViewportSize({width:320,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=320));
+   await page.setViewportSize(size);
+  }
+  await page.evaluate(()=>{const rs=window.fixture.records;rs.splice(rs.findIndex(r=>r.source_row===95),1);});
+  await follow.getByRole('button',{name:'Actualizar',exact:true}).click();
+  await follow.locator('.ats-home-item').waitFor();
   await page.getByLabel('Responsable del centro de trabajo').selectOption('team');
   await page.locator('#pilot-work-center [data-queue="unreviewed"]').click();
   assert.equal(await page.locator('#pilot-work-center .ats-home-item').count(),1);
@@ -141,7 +171,9 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   await page.screenshot({path:path.join(output,'home-'+size.width+'.png'),fullPage:true});
   await page.locator('#pilot-work-center').getByRole('button',{name:'Abrir expediente'}).click();
   await page.getByRole('heading',{name:'Persona de ejemplo B'}).waitFor();
-  await page.getByRole('button',{name:'Volver a candidatos'}).click();
+  await page.getByRole('button',{name:'Volver a Seguimientos'}).click();
+  await follow.getByRole('heading',{name:/Sin valoración/}).waitFor();
+  await nav.getByRole('button',{name:size.width<900?/Candidatos$/i:/Todos los candidatos/i}).click();
   await page.waitForFunction(()=>!document.querySelector('select[aria-label="Vista de candidatos"]')?.disabled&&document.querySelector('.ats-table tbody tr'));
   assert.equal(await page.locator('.ats-table tbody tr').count(),6);
   const directorio=page.locator('.ats-directory');
@@ -256,6 +288,14 @@ const output=path.resolve('qa-ats-screenshots');fs.mkdirSync(output,{recursive:t
   assert.equal(await pendingDetail.locator('.pilot-kpi-evidence-row').count(),0);
   assert.equal(await page.locator('.month-card strong').first().textContent(),'—');
 
+  if(size.width===1440){
+   await page.route("https://fixture.invalid/crm/seguimientos/",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/crm/"><div id="auth-screen" class="hide"></div><button id="signout" class="hide"></button><span id="signed"></span><div id="dashboard" class="hide"></div></html>'}));
+   await page.goto("https://fixture.invalid/crm/seguimientos/");
+   await page.addStyleTag({content:css});await page.addScriptTag({content:source});
+   await page.locator('#pilot-work-center .ats-home-item').waitFor();
+   assert.equal(await page.locator('#cl360-team-pilot').getAttribute('data-pilot-view'),'follow');
+   assert.equal(await page.getByLabel('Responsable del centro de trabajo').inputValue(),'mine');
+  }
   console.log(JSON.stringify({size,checks:'passed',overflow:await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth}))}));
   await page.close();
  }}finally{await browser.close();}
