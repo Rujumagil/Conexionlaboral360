@@ -72,8 +72,8 @@ test("ARM tools and executive dashboard are described without promising autonomo
   }
   assert.match(home, /según el plan, los permisos y los canales conectados/);
   assert.match(home, /no hay rechazos automáticos/);
-  assert.match(home, /Seguimientos vencidos/);
-  assert.match(home, /Vista ilustrativa/);
+  assert.match(home, /seguimientos vencidos/i);
+  assert.match(home, /pantallas son ilustrativas/);
   assert.match(home, /No se ofrece WhatsApp como conexión inmediata/);
 });
 
@@ -128,4 +128,19 @@ test("prefers reduced motion never autoplays the illustration", () => {
   h.visible(); assert.equal(h.current(),-1); assert.equal(h.timeouts.size,0);
   h.click(); assert.equal(h.current(),0);
   assert.match(read("assets/cl360-commercial.css"), /prefers-reduced-motion:reduce.*animation:none/);
+});
+
+test("the four tools each have an independent replaceable local illustration", () => {
+  const images = [...home.matchAll(/<img src="(assets\/cl360-tools\/(?:candidatos|andy|agenda|tablero)\.svg)" width="960" height="540" loading="lazy" decoding="async" alt="([^"]+)">/g)];
+  assert.equal(images.length, 4);
+  assert.equal(new Set(images.map(match => match[1])).size, 4);
+  for (const [, path, alt] of images) {
+    const mockup = read(path);
+    assert.match(alt, /^Vista ilustrativa/);
+    assert.match(mockup, /viewBox="0 0 960 540"/);
+    assert.match(mockup, /ILUSTRACIÓN/);
+    assert.doesNotMatch(mockup, /<script\b|<foreignObject\b|\bhref=/i);
+    assert.ok(Buffer.byteLength(mockup) < 14000, path);
+  }
+  assert.match(read("assets/cl360-commercial.css"), /\.tool-visual\{aspect-ratio:16\/9/);
 });

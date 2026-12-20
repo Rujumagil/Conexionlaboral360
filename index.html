@@ -22,7 +22,7 @@
   <div class="wrap topbar">
     <a href="#inicio" class="brand"><img src="assets/logo-oficial.svg" width="42" height="42" alt=""><span>Conexión Laboral <b>360</b></span></a>
     <nav aria-label="Navegación principal">
-      <a href="#flujo">Cómo funciona</a>
+      <a href="#flujo">Herramientas</a>
       <a href="#demo">Ver ejemplo</a>
       <a href="crm/" class="access">Acceso al sistema</a>
     </nav>
@@ -51,34 +51,53 @@
 
   <section id="flujo" class="section wrap" aria-labelledby="flujo-titulo">
     <h2 id="flujo-titulo" class="sr-only">Herramientas del ARM de reclutamiento</h2>
-    <div class="cards">
-      <article><span class="number">01</span><h3>Gestión de candidatos</h3><p>Publica vacantes y concentra postulaciones, etapas, notas e historial. Revisa cada expediente sin buscar la información en varios chats.</p></article>
-      <article><span class="number">02</span><h3>Agentes de IA bajo supervisión</h3><p>Habilita agentes como Andy según el plan, los permisos y los canales conectados. Pueden orientar, responder preguntas iniciales, resumir la preentrevista y ayudar a filtrar por requisitos de la vacante. El equipo revisa y decide a quién entrevistar; no hay rechazos automáticos.</p></article>
-      <article><span class="number">03</span><h3>Agenda y seguimiento</h3><p>Programa, confirma o reprograma entrevistas sin perder el historial. Registra asistencia y revisa qué seguimientos están pendientes o vencidos.</p></article>
-      <article><span class="number">04</span><h3>Tablero ejecutivo</h3><p>Consulta postulaciones sin contactar, entrevistas y seguimientos vencidos. Compara indicadores por reclutador cuando tu rol lo permite, para decidir qué atender primero.</p></article>
+    <p class="tool-intro">Esto es lo que tu equipo puede hacer desde el ARM. Las pantallas son ilustrativas y los datos ficticios.</p>
+    <div class="cards tool-grid">
+      <article class="tool-card">
+        <figure class="tool-visual">
+          <img src="assets/cl360-tools/candidatos.svg" width="960" height="540" loading="lazy" decoding="async" alt="Vista ilustrativa de candidatos agrupados por etapa.">
+        </figure>
+        <div class="tool-detail"><span class="number" aria-hidden="true">01</span><h3>Gestión de candidatos</h3><p>Revisa cada expediente sin reconstruir la historia en varios chats.</p>
+          <ul><li>Vacantes y postulaciones en un solo lugar</li><li>Etapa, notas e historial por candidato</li></ul>
+        </div>
+      </article>
+      <article class="tool-card">
+        <figure class="tool-visual">
+          <img src="assets/cl360-tools/andy.svg" width="960" height="540" loading="lazy" decoding="async" alt="Vista ilustrativa de un resumen de preentrevista preparado por Andy.">
+        </figure>
+        <div class="tool-detail"><span class="number" aria-hidden="true">02</span><h3>Agentes de IA bajo supervisión</h3><p>Andy atiende dudas y prepara la preentrevista para que tu equipo pueda revisarla.</p>
+          <ul><li>Ayuda a filtrar por los requisitos de la vacante</li><li>El equipo decide a quién entrevistar; no hay rechazos automáticos</li></ul>
+          <p class="tool-note">Disponible según el plan, los permisos y los canales conectados.</p>
+        </div>
+      </article>
+      <article class="tool-card">
+        <figure class="tool-visual">
+          <img src="assets/cl360-tools/agenda.svg" width="960" height="540" loading="lazy" decoding="async" alt="Vista ilustrativa de una agenda semanal con entrevistas y seguimientos.">
+        </figure>
+        <div class="tool-detail"><span class="number" aria-hidden="true">03</span><h3>Agenda y seguimiento</h3><p>Organiza entrevistas y retoma a tiempo las conversaciones pendientes.</p>
+          <ul><li>Agenda diaria, semanal y mensual</li><li>Confirmaciones, reprogramación y registro de asistencia</li></ul>
+        </div>
+      </article>
+      <article class="tool-card">
+        <figure class="tool-visual">
+          <img src="assets/cl360-tools/tablero.svg" width="960" height="540" loading="lazy" decoding="async" alt="Vista ilustrativa del tablero ejecutivo con indicadores y una gráfica semanal.">
+        </figure>
+        <div class="tool-detail"><span class="number" aria-hidden="true">04</span><h3>Tablero ejecutivo</h3><p>Detecta dónde se acumulan pendientes y decide qué atender primero.</p>
+          <ul><li>Entrevistas, asistencia y seguimientos vencidos</li><li>Comparación por reclutador cuando tu rol lo permite</li></ul>
+        </div>
+      </article>
     </div>
   </section>
 
   <section class="example" id="demo" aria-labelledby="demo-titulo">
     <div class="section wrap example-grid">
       <h2 id="demo-titulo" class="sr-only">Ejemplo de una postulación a entrevista</h2>
-      <figure class="preview">
-        <div class="surface">
-          <div class="panel-head"><div><p class="panel-kicker">OPERACIÓN DE RECLUTAMIENTO</p><p class="panel-title">Tablero ejecutivo</p></div><span class="badge">Vista ilustrativa</span></div>
-          <dl class="stages executive-metrics">
-            <div><dt>Postulantes</dt><dd>12</dd></div>
-            <div><dt>Sin contactar</dt><dd>4</dd></div>
-            <div><dt>Seguimientos vencidos</dt><dd>3</dd></div>
-          </dl>
-          <div class="panel-body">
-            <p class="panel-label">Candidaturas de ejemplo</p>
-            <div class="row"><span class="initial">01</span><span><strong>Atención a clientes</strong><small>Postulación web</small></span><span class="status blue">Nueva</span></div>
-            <div class="row"><span class="initial">02</span><span><strong>Operación de almacén</strong><small>Preentrevista registrada</small></span><span class="status amber">Por revisar</span></div>
-            <div class="row"><span class="initial">03</span><span><strong>Ventas de sucursal</strong><small>Próximo paso: entrevista</small></span><span class="status teal">Agendada</span></div>
-          </div>
-        </div>
-        <figcaption>Demostración visual con datos ficticios. No muestra métricas ni candidatos reales.</figcaption>
-      </figure>
+      <aside class="scenario" aria-label="Ejemplo de uso">
+        <p class="label">Un ejemplo de principio a fin</p>
+        <p class="scenario-lead">Una persona se postula para una vacante de almacén.</p>
+        <p>Andy aclara sus dudas y reúne las respuestas de la preentrevista. Recursos Humanos revisa el expediente y decide si agenda una entrevista.</p>
+        <p>El equipo puede ver qué quedó pendiente y quién debe darle seguimiento.</p>
+      </aside>
       <figure class="agent-flow" data-agentic-flow>
         <div class="flow-bar">
           <p class="flow-label">Flujo agéntico <span>Simulación</span></p>

@@ -111,3 +111,19 @@ footer{background:#f5f8fd}.footer{padding-block:25px;display:flex;justify-conten
 @keyframes flow-arrive{0%{box-shadow:0 0 0 0 #16685666;transform:scale(.91)}100%{box-shadow:0 0 0 7px #16685600;transform:scale(1)}}
 .agent-flow figcaption{color:var(--muted);margin-top:3px}
 @media(prefers-reduced-motion:reduce){.agent-flow[data-playing="true"] .flow-step[aria-current="step"] .flow-node{animation:none}}
+
+/* Four replaceable screenshots, sized consistently whether SVG or real WebP. */
+.tool-intro{max-width:65ch;color:var(--muted);margin:0 0 20px}
+#flujo .tool-grid{gap:22px}
+.cards .tool-card{overflow:hidden;padding:0;background:white;box-shadow:0 8px 22px #1429420a}
+.tool-visual{aspect-ratio:16/9;background:#e9f0f8;border-bottom:1px solid var(--line)}
+.tool-visual img{display:block;width:100%;height:100%;object-fit:contain}
+.tool-detail{padding:clamp(16px,3vw,24px)}
+.tool-detail ul{list-style:none;padding:0;margin:12px 0 0;font-size:.9rem}
+.tool-detail li{position:relative;padding-left:17px;margin-top:6px}
+.tool-detail li::before{content:"";position:absolute;left:1px;top:.64em;width:6px;height:6px;background:var(--teal);border-radius:50%}
+.tool-detail .tool-note{font-size:.82rem}
+.scenario{padding:clamp(18px,4vw,45px);background:#eaf1f8;border:1px solid var(--line);border-radius:18px}
+.scenario .label{color:#235273}
+.scenario p+p{margin-top:14px}
+.scenario .scenario-lead{font-size:clamp(1.3rem,3vw,2rem);font-weight:780;line-height:1.2;letter-spacing:-.035em}
