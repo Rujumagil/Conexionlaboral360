@@ -7,6 +7,9 @@
 <p class="hint">Solo métricas del espacio seleccionado. Esta vista no contiene expedientes, contactos ni mensajes.</p>
 <div class="kpi-controls"><label>Fecha de referencia<input type="date" id="supervisor-date" min="2000-01-01" max="2099-12-31"></label><button type="button" id="supervisor-refresh">Consultar semana</button><button type="button" class="primary" id="supervisor-export" disabled>Descargar Excel</button></div>
 <h3 id="supervisor-range"></h3><p role="status" id="supervisor-status"></p>
+<section aria-labelledby="supervisor-kpi-heading"><h3 id="supervisor-kpi-heading">KPIs por reclutador</h3><div id="supervisor-kpi-cards" class="coord-cards"></div></section>
+<section aria-labelledby="supervisor-connections-heading"><h3 id="supervisor-connections-heading">Conexiones de la empresa</h3><p class="hint">Estado del registro de canales. No confirma entregas ni indica que un canal pertenezca a una persona.</p><p id="supervisor-connections-status" role="status"></p><ul id="supervisor-connections" class="coord-cards"></ul></section>
+<h3>Detalle del corte semanal</h3>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Comparativo semanal por reclutador"><table class="supervisor-compare"><thead><tr><th scope="col">Reclutador / alcance</th><th scope="col">Captados</th><th scope="col">Contactados</th><th scope="col">Entrevistas programadas</th><th scope="col">Entrevistas realizadas</th><th scope="col">Aprobados</th><th scope="col">Expedientes integrados</th><th scope="col">Contrataciones efectivas</th><th scope="col">Meta</th><th scope="col">En etapa Contratado</th></tr></thead><tbody id="supervisor-rows"></tbody></table></div>
 <p class="hint">Actividad registrada de lunes a sábado. Se cuenta cada identidad registrada una vez por etapa. Estar en etapa Contratado no confirma el ingreso. No se muestran tasas de conversión, cumplimiento ni brecha cuando falta evidencia.</p>
 </section><div id="content" hidden>
