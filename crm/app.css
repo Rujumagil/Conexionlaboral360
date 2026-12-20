@@ -1005,3 +1005,7 @@ body{background:#edf2f8}
 #cl360-team-pilot .pilot-connection-state[data-tone=warning]{color:#7a460b;background:#fff0d7}
 #cl360-team-pilot .pilot-connection-card .btn{margin-top:4px;text-decoration:none}
 @media(max-width:600px){#cl360-team-pilot .pilot-connections-head .btn,#cl360-team-pilot .pilot-connection-card .btn{width:100%;min-height:44px}}
+
+#cl360-team-pilot .pilot-connection-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:auto}
+#cl360-team-pilot .pilot-connection-actions .btn{min-height:40px}
+@media(max-width:600px){#cl360-team-pilot .pilot-connection-actions .btn{min-height:44px}}
