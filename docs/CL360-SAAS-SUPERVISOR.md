@@ -17,3 +17,8 @@ Reaplicar, en orden y en un entorno autorizado: `cl360-saas-access-foundation.sq
 - **Reclutadora 1:** conserva su identidad, historial, asignaciones, agenda y conexiones. No duplicar ni reasignar expedientes al habilitar coordinación. Otras plazas se habilitan individualmente cuando se designen.
 
 Google verifica identidad; no otorga acceso ni roles. En esta ruta SaaS sigue en piloto. Antes de aplicar, comprobar con el UID existente y sesiones separadas qué se permite y qué se deniega; conservar en paralelo el flujo vigente y no actualizar roles compartidos de otros productos sin evaluación.
+
+## Vista ejecutiva y organización
+Los indicadores del líder suman solamente los reclutadores activos del equipo; la gestión propia del líder se puede consultar por separado. La tabla y el Excel mantienen el corte y los criterios originales. Al cambiar de empresa, cerrar sesión o recibir un error, se descarta la vista y el detalle anterior. La actualización manual resalta cambios de conteo para el mismo ámbito y fecha; no simula actividad ni añade suscripciones automáticas.
+
+En «Mi reclutamiento», el selector se limita a empresas y espacios autorizados que devuelve la sesión. Las tarjetas muestran la distribución actual de todas las asignaciones; pulsar una etapa filtra la lista ya autorizada. El filtro de vacante usa el nombre registrado en los expedientes cargados; etiquetas iguales se agrupan, sin producir métricas por vacante ni afirmar cobertura de expedientes no cargados. Los resultados por periodo siguen siendo personales y por espacio. No cambian SQL, roles, canales ni el CRM anterior.
