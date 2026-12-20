@@ -76,3 +76,56 @@ test("ARM tools and executive dashboard are described without promising autonomo
   assert.match(home, /Vista ilustrativa/);
   assert.match(home, /No se ofrece WhatsApp como conexión inmediata/);
 });
+
+function flowHarness({ reduced = false } = {}) {
+  const timeouts = new Map();
+  let sequence = 0, intersect, onClick, onVisibility;
+  const steps = Array.from({length: 4}, () => {
+    const attr = new Map();
+    return { attr, setAttribute: (k,v) => attr.set(k,v), removeAttribute: k => attr.delete(k) };
+  });
+  const button = { hidden: true, textContent: "Reproducir flujo", addEventListener: (_, cb) => { onClick = cb; } };
+  const flow = { dataset: {}, querySelectorAll: () => steps, querySelector: () => button };
+  const doc = { hidden:false, querySelector: () => flow, addEventListener: (_, cb) => { onVisibility = cb; } };
+  class Observer { constructor(cb){ intersect=cb; } observe() {} disconnect(){ intersect=null; } }
+  runInNewContext(read("assets/cl360-agentic-flow.js"), {
+    document: doc, window: { IntersectionObserver: Observer, matchMedia: () => ({matches: reduced}) }, IntersectionObserver: Observer,
+    setTimeout: cb => { timeouts.set(++sequence,cb); return sequence; },
+    clearTimeout: n => timeouts.delete(n),
+  });
+  return {
+    button, flow, timeouts, current: () => steps.findIndex(x => x.attr.get("aria-current") === "step"),
+    visible: () => intersect?.([{isIntersecting:true}]),
+    click: () => onClick(), background: () => { doc.hidden = true; onVisibility(); },
+    tick: () => { const next=timeouts.entries().next().value; if(next){timeouts.delete(next[0]);next[1]();} },
+  };
+}
+
+test("the illustrated flow demonstrates four benefits and no live action", () => {
+  assert.equal((home.match(/data-flow-step/g) ?? []).length, 4);
+  assert.match(home,/RH revisa y decide/);
+  assert.match(home,/No solicita datos ni envía mensajes/);
+  assert.doesNotMatch(read("assets/cl360-agentic-flow.js"), /fetch\(|XMLHttpRequest|WebSocket|sendBeacon/);
+});
+
+test("the graphic plays once on view, lets visitors pause and replay, and preserves the stage", () => {
+  const h=flowHarness();
+  assert.equal(h.button.hidden,false);
+  assert.equal(h.current(),-1);
+  h.visible(); assert.equal(h.current(),0);
+  h.tick(); assert.equal(h.current(),1);
+  h.click(); assert.equal(h.timeouts.size,0);
+  assert.equal(h.current(),1); assert.equal(h.button.textContent,"Continuar flujo");
+  h.click(); h.tick(); h.tick(); h.tick();
+  assert.equal(h.current(),3); assert.equal(h.button.textContent,"Repetir flujo");
+  h.visible(); assert.equal(h.timeouts.size,0);
+  h.click(); assert.equal(h.current(),0);
+  h.background(); assert.equal(h.timeouts.size,0);
+});
+
+test("prefers reduced motion never autoplays the illustration", () => {
+  const h=flowHarness({reduced:true});
+  h.visible(); assert.equal(h.current(),-1); assert.equal(h.timeouts.size,0);
+  h.click(); assert.equal(h.current(),0);
+  assert.match(read("assets/cl360-commercial.css"), /prefers-reduced-motion:reduce.*animation:none/);
+});
