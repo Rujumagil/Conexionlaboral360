@@ -7,9 +7,9 @@ const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..'),A='00000000-0000-0000-0000-00000000000a',B='00000000-0000-0000-0000-00000000000b';
 const actor=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
-const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report'];
+const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report','thay-queue'];
 const map={
- cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],
+ cl360_saas_thay_queue:['p_workspace','p_vacancy'],cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],
  cl360_saas_create_linked_application:['p_workspace','p_request','p_name','p_phone','p_vacancy_id'],
  cl360_saas_advance_application:['p_workspace','p_application','p_version','p_stage'],
  cl360_saas_application_history:['p_workspace','p_application'],
@@ -54,6 +54,10 @@ async function open(uid){const page=await browser.newPage({viewport:{width:1280,
 const page=await open(actor(2));
 await page.getByRole('navigation',{name:'Menú de reclutamiento',exact:true}).waitFor();
 assert.equal(await page.locator('#workbench-vacancy-count').textContent(),'1');
+assert.equal(await page.locator('#workbench-first-step').isVisible(),true);
+assert.equal(await page.locator('#workbench-pipeline-wrap').isVisible(),false);
+await page.locator('.home-shortcuts a[href="#thay"]').click();
+await page.getByText('Todavía no hay postulaciones por contactar para esta vacante.').waitFor();
 assert.equal(await page.locator('[data-work-area]:visible').count(),1);
 assert.equal(await page.locator('#create-form').isVisible(),false);
 await page.locator('.rail-nav a[href="#vacantes"]').click();
@@ -69,7 +73,17 @@ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=inner
 await page.setViewportSize({width:1280,height:850});
 await page.locator('#person').fill('Persona A QA integrada');await page.locator('#vacancy').selectOption(vac);await page.getByRole('button',{name:'Registrar',exact:true}).click();await page.locator('#applications').getByText('Persona A QA integrada',{exact:true}).waitFor();const app=(await rpc(actor(2),'cl360_saas_recruiter_snapshot',{p_workspace:A})).data.applications[0].id;
 assert.equal(await page.locator('#executive-pipeline button').count(),6);
-assert.equal(await page.locator('#counts .executive-changed').count(),2);
+assert.equal(await page.locator('#counts .executive-changed').count(),1);
+const primary=(await rpc(actor(2),'cl360_saas_thay_queue',{p_workspace:A,p_vacancy:vac})).data;
+assert.equal(primary.pending_total,1);
+assert.equal(primary.entries[0].name,'Persona A QA integrada');
+assert.equal(Object.hasOwn(primary.entries[0],'phone'),false);
+assert.equal((await rpc(actor(2),'cl360_saas_thay_queue',{p_workspace:B,p_vacancy:vacB})).error.code,'42501');
+assert.equal((await rpc(actor(5),'cl360_saas_thay_queue',{p_workspace:A,p_vacancy:vac})).error.code,'42501');
+assert.equal((await rpc(actor(6),'cl360_saas_thay_queue',{p_workspace:A,p_vacancy:vac})).data.pending_total,0);
+await routeArea(page,'inicio');await page.locator('.home-shortcuts a[href="#thay"]').click();
+await page.locator('#thay-queue').getByText('Persona A QA integrada',{exact:true}).waitFor();
+await routeArea(page,'candidatos');
 await page.locator('#executive-vacancy').selectOption({index:1});
 assert.match(await page.locator('#list-info').textContent(),/1 coincidencias entre 1/);
 await page.locator('#executive-stage').selectOption('closed');

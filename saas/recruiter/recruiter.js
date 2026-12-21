@@ -8,7 +8,7 @@ let executivePrevious=null,executiveTotal=0,kpiPrevious=null;
 const supervisor=window.cl360Supervisor.mount(()=>({user,workspace,role:workspaceRoles.get(workspace)}),(name,args)=>client.rpc(name,args));
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
 const hideHistory=()=>{hseq++;$('history').hidden=true;$('history-name').textContent='';$('events').replaceChildren();};
-function clear(){$('recruiter-nav').hidden=true;$('workbench-vacancies-list').replaceChildren();$('workbench-vacancy-count').textContent='0';$('workbench-empty').hidden=true;supervisor.reset();hideAndyReminders();hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];executiveTotal=0;$('executive-vacancy').options.length=1;$('executive-stage').value='';$('executive-pipeline').replaceChildren();$('executive-updated').textContent='';$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
+function clear(){$('recruiter-nav').hidden=true;$('workbench-vacancies-list').replaceChildren();$('workbench-vacancy-count').textContent='0';$('workbench-first-step').hidden=true;$('workbench-pipeline-wrap').hidden=true;$('andy-home-summary').textContent='Revisa tu operación para ver el siguiente paso.';resetThay();supervisor.reset();hideAndyReminders();hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];executiveTotal=0;$('executive-vacancy').options.length=1;$('executive-stage').value='';$('executive-pipeline').replaceChildren();$('executive-updated').textContent='';$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
 function resetForm(){pending=null;$('create-form').reset();}
 function resetAuth(){seq++;executivePrevious=null;kpiPrevious=null;user=null;workspace=null;workspaceRoles.clear();busy=false;clear();resetForm();$('workspace').replaceChildren();$('app').hidden=true;$('logout').hidden=true;$('login').hidden=false;}
 function td(tr,text){const x=document.createElement('td');x.textContent=String(text??'—');tr.append(x);return x;}
@@ -20,29 +20,84 @@ function focusStage(stage){
 }
 function stats(data){
  const root=$('counts'),pipeline=$('executive-pipeline'),c=data.counts;
- const metrics=[['Postulaciones asignadas',data.total,''],['Sin contactar',c.new||0,'new'],['En entrevista',c.interview||0,'interview'],['En etapa Contratado',c.hired||0,'hired']];
- const previous=executivePrevious?.ws===workspace&&executivePrevious?.uid===user?executivePrevious.values:null;
+ const metrics=[
+  ['Vacantes asignadas',vacancies.length,'vacantes'],
+  ['Por contactar',c.new||0,'candidatos'],
+  ['Entrevistas de hoy',null,'agenda'],
+  ['Seguimientos vencidos',null,'seguimientos']
+ ];
+ const before=executivePrevious?.ws===workspace&&executivePrevious?.uid===user?executivePrevious.values:null;
  executivePrevious={ws:workspace,uid:user,values:metrics.map(x=>x[1])};
- const changed=previous?metrics.filter((x,i)=>x[1]!==previous[i]).length:0;
- for(const [i,[label,value,stage]] of metrics.entries()){
+ for(const [i,[label,value,area]] of metrics.entries()){
   const card=document.createElement('button'),title=document.createElement('span'),number=document.createElement('strong');
-  card.type='button';card.className='executive-card';title.textContent=label;number.textContent=String(value);card.append(title,number);card.onclick=()=>focusStage(stage);
-  if(previous&&previous[i]!==value)card.classList.add('executive-changed');root.append(card);
+  card.type='button';card.className='executive-card';card.dataset.metric=area;title.textContent=label;
+  number.textContent=value===null?'Sin datos':String(value);card.append(title,number);
+  card.onclick=()=>area==='candidatos'?focusStage('new'):showWorkbench(area,true,true);
+  if(before&&before[i]!==null&&value!==null&&before[i]!==value)card.classList.add('executive-changed');root.append(card);
  }
- for(const [stage,label] of Object.entries(labels)){
+ $('workbench-first-step').hidden=data.total!==0;
+ $('workbench-pipeline-wrap').hidden=data.total===0;
+ if(data.total===0){
+  $('workbench-first-copy').textContent=vacancies.length?'Tu vacante ya está lista. Registra un candidato para empezar a ver avances.':'Aún no tienes vacantes asignadas. Revisa tu catálogo antes de registrar candidatos.';
+  $('workbench-first-action').href=vacancies.length?'#candidatos':'#vacantes';
+  $('workbench-first-action').textContent=vacancies.length?'Registrar candidato':'Revisar vacantes';
+ }
+ for(const [stage,label] of data.total?Object.entries(labels):[]){
   const n=c[stage]||0,button=document.createElement('button'),title=document.createElement('span'),rail=document.createElement('span'),bar=document.createElement('span'),value=document.createElement('b');
   button.type='button';button.className='executive-stage-row';button.onclick=()=>focusStage(stage);title.textContent=label;
-  rail.className='executive-rail';rail.setAttribute('aria-hidden','true');bar.style.width=(data.total?Math.min(100,Math.max(0,n/data.total*100)):0)+'%';rail.append(bar);
-  if(changed)rail.classList.add('executive-redraw');
-  value.textContent=String(n);button.append(title,rail,value);pipeline.append(button);
+  rail.className='executive-rail';rail.setAttribute('aria-hidden','true');bar.style.width=Math.min(100,Math.max(0,n/data.total*100))+'%';
+  rail.append(bar);value.textContent=String(n);button.append(title,rail,value);pipeline.append(button);
  }
- $('executive-updated').textContent='Consultado a las '+new Intl.DateTimeFormat('es-MX',{timeStyle:'short'}).format(new Date())+(changed?' · '+changed+' tarjetas cambiaron':'');
+ $('executive-updated').textContent='Consultado a las '+new Intl.DateTimeFormat('es-MX',{timeStyle:'short'}).format(new Date());
+ showAndy(data,null,null);
 }
+function showAndy(data,interviews,overdue){
+ const newCount=data.counts.new||0;
+ const rec=overdue>0?['seguimientos',overdue+' seguimientos vencidos. Atiende los pendientes antes de iniciar otros.','Abrir seguimientos']:
+ interviews>0?['agenda',interviews+' entrevistas por atender hoy. Revisa la agenda y confirma tus citas.','Abrir agenda']:
+ newCount>0?['candidatos',newCount+' postulaciones en la etapa Nuevo. Empieza por contactar a quienes aún no tienen seguimiento.','Ver candidatos']:
+ data.total===0&&vacancies.length?['candidatos','Tu vacante está lista. Registra al primer candidato para comenzar el seguimiento.','Registrar candidato']:
+ !vacancies.length?['vacantes','No hay vacantes asignadas en este espacio. Empieza por revisar tus vacantes.','Revisar vacantes']:
+ ['reportes','Revisa el avance por etapa antes de programar los siguientes seguimientos.','Ver reportes'];
+ $('andy-home-summary').textContent=rec[1];$('andy-home-action').href='#'+rec[0];$('andy-home-action').textContent=rec[2];
+}
+async function readWorkbenchToday(n,ws,uid,data){
+ const anchor=dateKey(today()),zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ try{
+  const {data:k,error}=await client.rpc('cl360_saas_recruiter_kpis',{p_workspace:ws,p_anchor:anchor,p_period:'day',p_zone:zone});
+  if(n!==seq||ws!==workspace||uid!==user||error||k?.workspace_id!==ws||k.recruiter_id!==uid||k.anchor!==anchor||k.period!=='day'||k.zone!==zone)return;
+  const counts=[k.current?.open_interviews_in_period,k.current?.overdue_followups];
+  if(!counts.every(v=>Number.isSafeInteger(v)&&v>=0))return;
+  ['agenda','seguimientos'].forEach((area,i)=>{const el=$('counts').querySelector('[data-metric="'+area+'"] strong');if(el)el.textContent=String(counts[i]);});
+  showAndy(data,...counts);
+ }catch{/* Keep unavailable values distinct from verified zero. */}
+}
+let thaySeq=0;
+function resetThay(){thaySeq++;$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
+async function readThay(){
+ const ws=workspace,uid=user,vacancy=$('thay-vacancy').value,n=++thaySeq;
+ $('thay-queue').replaceChildren();
+ if(!uid||!ws||!vacancies.some(v=>v.id===vacancy)){$('thay-status').textContent='No hay una vacante activa asignada.';return;}
+ $('thay-status').textContent='Consultando postulaciones asignadas…';
+ try{
+  const {data,error}=await client.rpc('cl360_saas_thay_queue',{p_workspace:ws,p_vacancy:vacancy});
+  if(n!==thaySeq||ws!==workspace||uid!==user||$('thay-vacancy').value!==vacancy)return;
+  if(error||data?.workspace_id!==ws||data?.recruiter_id!==uid||data?.vacancy_id!==vacancy||!Array.isArray(data.entries)||data.entries.length>50||!Number.isSafeInteger(data.pending_total)||data.pending_total<data.entries.length)throw Error();
+  for(const row of data.entries){
+   if(typeof row.name!=='string'||row.stage!=='new')throw Error();
+   const li=document.createElement('li'),name=document.createElement('strong'),badge=document.createElement('span');
+   name.textContent=row.name;badge.textContent='Por contactar';li.append(name,badge);$('thay-queue').append(li);
+  }
+  $('thay-status').textContent=data.entries.length?'Mostrando '+data.entries.length+' de '+data.pending_total+' postulaciones por contactar.':'Todavía no hay postulaciones por contactar para esta vacante.';
+ }catch{if(n===thaySeq){$('thay-queue').replaceChildren();$('thay-status').textContent='No se pudo verificar la recepción de esta vacante.';}}
+}
+$('thay-vacancy').addEventListener('change',()=>void readThay());
 for(const [v,label] of Object.entries(labels))$('executive-stage').add(new Option(label,v));
 function renderWorkbench(){
  const root=$('workbench-vacancies-list');root.replaceChildren();
  $('workbench-vacancy-count').textContent=String(vacancies.length);
- $('workbench-empty').hidden=executiveTotal!==0||vacancies.length===0;
+ resetThay();
+ for(const v of vacancies){const o=document.createElement('option');o.value=v.id;o.textContent=v.title;$('thay-vacancy').append(o);}
  if(!vacancies.length){const li=document.createElement('li');li.textContent='No tienes vacantes asignadas.';root.append(li);return;}
  for(const vacancy of vacancies){
   const li=document.createElement('li'),group=document.createElement('div'),title=document.createElement('strong'),location=document.createElement('span'),link=document.createElement('a');
@@ -52,7 +107,7 @@ function renderWorkbench(){
   group.append(title,location);li.append(group,link);root.append(li);
  }
 }
-const workbenchAreas=new Set(['inicio','vacantes','candidatos','agenda','seguimientos','reportes','prioridades']);
+const workbenchAreas=new Set(['inicio','vacantes','candidatos','agenda','seguimientos','reportes','prioridades','thay']);
 let activeWorkbench='inicio';
 function syncWorkbench(){
  const id=location.hash.slice(1);
@@ -74,7 +129,7 @@ function showWorkbench(area,activate=false,focus=false){
   if(area==='agenda'&&!calendarVisible)$('calendar-open').click();
   if(area==='seguimientos'&&!followVisible)$('follow-open').click();
   if(area==='reportes'&&!kpiVisible)$('kpi-open').click();
-  if(area==='prioridades'&&!andyOpen)$('andy-reminder-open').click();
+  if(area==='thay')void readThay();
  }
  if(focus){
   const target=document.querySelector('[data-work-area="'+area+'"]');
@@ -98,7 +153,7 @@ function addVacancyFilters(){
  for(const label of labels)$('executive-vacancy').add(new Option(label,label));
 }
 function render(){const body=$('applications');body.replaceChildren();const f=$('search').value.toLocaleLowerCase('es-MX').trim(), stage=$('executive-stage').value, vacancy=$('executive-vacancy').value;const visible=rows.filter(x=>(!stage||x.stage===stage)&&(!vacancy||x.vacancy_label===vacancy)&&(x.full_name+' '+x.vacancy_label).toLocaleLowerCase('es-MX').includes(f));$('list-info').textContent=(!stage&&!vacancy&&!f?'Mostrando '+visible.length+' de '+executiveTotal+' postulaciones asignadas.':visible.length+' coincidencias entre '+rows.length+' postulaciones cargadas de '+executiveTotal+' asignadas.');for(const r of visible){const tr=document.createElement('tr');td(tr,r.full_name);td(tr,r.phone||'—');td(tr,r.vacancy_label);td(tr,labels[r.stage]||'—');const actions=td(tr,'');const allowed=next[r.stage]||[];if(allowed.length){const s=document.createElement('select');s.setAttribute('aria-label','Nueva etapa de '+r.full_name);s.disabled=busy;for(const st of allowed){const o=document.createElement('option');o.value=st;o.textContent=labels[st];s.append(o);}actions.append(s);btn(actions,'Cambiar etapa',()=>{if(['hired','closed'].includes(s.value)&&!confirm('¿Confirmas el cambio a '+labels[s.value]+'?'))return;void mutate('cl360_saas_advance_application',{p_application:r.id,p_version:r.version,p_stage:s.value},false);});}btn(actions,'Historial',()=>void history(r));btn(actions,'Entrevistas',()=>void openInterviews(r));btn(actions,'Actividad y seguimiento',()=>void openFollowups(r));body.append(tr);}if(!body.children.length){const tr=document.createElement('tr');td(tr,'No hay postulaciones que coincidan.').colSpan=5;body.append(tr);}$('create-form').querySelector('button').disabled=busy||!vacancies.length;}
-async function snapshot(){const n=++seq,ws=workspace,uid=user;clear();if(!ws||!uid)return;msg('Consultando postulaciones…');try{const [{data,error},catalog]=await Promise.all([client.rpc('cl360_saas_recruiter_snapshot',{p_workspace:ws}),client.rpc('cl360_saas_my_vacancies',{p_workspace:ws})]);if(n!==seq||ws!==workspace||uid!==user)return;if(error||!data||data.workspace_id!==ws||!Array.isArray(data.applications)||!Number.isSafeInteger(data.total)||data.total<0||data.applications.length>data.total||!data.counts||!Object.values(data.counts).every(x=>Number.isSafeInteger(x)&&x>=0)||catalog.error||!Array.isArray(catalog.data))throw Error();vacancies=catalog.data;for(const v of vacancies){const o=document.createElement('option');o.value=v.id;o.textContent=v.code+' · '+v.title+' · '+v.location;$('vacancy').append(o);}$('vacancy-info').textContent=vacancies.length?'':'No tienes vacantes activas asignadas. Solicita una asignación a tu administrador.';rows=data.applications;executiveTotal=data.total;addVacancyFilters();stats(data);renderWorkbench();$('content').hidden=false;$('recruiter-nav').hidden=false;syncWorkbench();render();if(workspaceRoles.get(ws)==='supervisor')supervisor.enable();msg('Información autorizada actualizada.');}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();msg('No se pudo verificar tu acceso o cargar las postulaciones.',true);}}}
+async function snapshot(){const n=++seq,ws=workspace,uid=user;clear();if(!ws||!uid)return;msg('Consultando postulaciones…');try{const [{data,error},catalog]=await Promise.all([client.rpc('cl360_saas_recruiter_snapshot',{p_workspace:ws}),client.rpc('cl360_saas_my_vacancies',{p_workspace:ws})]);if(n!==seq||ws!==workspace||uid!==user)return;if(error||!data||data.workspace_id!==ws||!Array.isArray(data.applications)||!Number.isSafeInteger(data.total)||data.total<0||data.applications.length>data.total||!data.counts||!Object.values(data.counts).every(x=>Number.isSafeInteger(x)&&x>=0)||catalog.error||!Array.isArray(catalog.data))throw Error();vacancies=catalog.data;for(const v of vacancies){const o=document.createElement('option');o.value=v.id;o.textContent=v.code+' · '+v.title+' · '+v.location;$('vacancy').append(o);}$('vacancy-info').textContent=vacancies.length?'':'No tienes vacantes activas asignadas. Solicita una asignación a tu administrador.';rows=data.applications;executiveTotal=data.total;addVacancyFilters();stats(data);renderWorkbench();void readWorkbenchToday(n,ws,uid,data);$('content').hidden=false;$('recruiter-nav').hidden=false;syncWorkbench();if(activeWorkbench==='thay')void readThay();render();if(workspaceRoles.get(ws)==='supervisor')supervisor.enable();msg('Información autorizada actualizada.');}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();msg('No se pudo verificar tu acceso o cargar las postulaciones.',true);}}}
 async function spaces(uid){const n=++seq,prior=workspace;workspace=null;clear();$('workspace').replaceChildren();msg('Consultando espacios…');try{const {data,error}=await client.rpc('cl360_saas_my_workspaces');if(n!==seq||uid!==user)return;if(error||!Array.isArray(data))throw Error();const allowed=data.filter(x=>x.role==='recruiter'||x.role==='supervisor');workspaceRoles=new Map(allowed.map(x=>[x.id,x.role]));for(const x of allowed){const o=document.createElement('option');o.value=x.id;o.textContent=x.organization+' · '+x.name;$('workspace').append(o);}if(!allowed.length){resetForm();msg('No tienes un espacio activo como reclutador CL360.');return;}workspace=allowed.some(x=>x.id===prior)?prior:allowed[0].id;if(prior!==workspace)resetForm();$('workspace').value=workspace;await snapshot();}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();resetForm();msg('Servicio no disponible o acceso no verificado.',true);}}}
 function session(s){const uid=s?.user?.id;if(!uid){resetAuth();msg('Inicia sesión con tu cuenta autorizada.');return;}if(uid===user)return;resetAuth();user=uid;$('login').hidden=true;$('logout').hidden=false;$('app').hidden=false;void spaces(uid);}
 async function history(r){const n=++hseq,ws=workspace,uid=user;$('history-name').textContent=r.full_name;$('events').replaceChildren();$('history').hidden=false;try{const {data,error}=await client.rpc('cl360_saas_application_history',{p_workspace:ws,p_application:r.id});if(n!==hseq||ws!==workspace||uid!==user)return;if(error||!Array.isArray(data))throw Error();for(const e of data){const li=document.createElement('li');li.textContent=(e.before_stage?labels[e.before_stage]+' → ':'Alta · ')+labels[e.after_stage]+' · '+new Date(e.occurred_at).toLocaleString('es-MX');$('events').append(li);}if(!data.length){const li=document.createElement('li');li.textContent='Sin registros visibles.';$('events').append(li);}}catch{if(n===hseq){hideHistory();msg('No se pudo consultar el historial.',true);}}}
