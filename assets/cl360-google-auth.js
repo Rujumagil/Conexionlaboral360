@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const origin='https://conexionlaboral360.app';
-const routes=new Set(['/crm/','/saas/recruiter/']);
+const routes=new Set(['/crm/','/saas/recruiter/','/saas/alta/']);
 const authArgs=['code','error','error_code','error_description'];
 const pendingMs=10*60*1000;
 // Only the live CRM is out of pilot; the separate SaaS route stays opt-in.
