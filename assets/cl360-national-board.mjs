@@ -1,4 +1,4 @@
-import {selectJobs,shareURL,publicPlace,legacyBoardJobs} from "./cl360-public-jobs.mjs";
+import {selectJobs,shareURL,publicPlace,legacyBoardJobs} from "./cl360-public-jobs.mjs?v=detalle146";
 import {fetchLegacyJobs} from "./cl360-board-legacy.mjs";
 const $=id=>document.getElementById(id);
 const board=$("board"), list=$("job-grid"), detail=$("job-detail"), status=$("job-status");
