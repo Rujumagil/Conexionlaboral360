@@ -1,4 +1,5 @@
-import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor} from "./cl360-public-jobs.mjs?v=thay-routing1";
+import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
+import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor} from "./cl360-public-jobs.mjs?v=lvp1";
 import {fetchLegacyJobs,fetchGcThayReady} from "./cl360-board-legacy.mjs?v=thay-routing1";
 import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=qual-facts1";
 const $=id=>document.getElementById(id);
@@ -149,8 +150,9 @@ function render(){
  renderDetail(linked,{offerSelection:!selected&&visible.length>0});
 }
 try{
- const [legacy,qualtia,gcReady]=await Promise.allSettled([fetchLegacyJobs(),fetchQualtiaListing(),fetchGcThayReady()]);
+ const [legacy,qualtia,gcReady,liverpool]=await Promise.allSettled([fetchLegacyJobs(),fetchQualtiaListing(),fetchGcThayReady(),fetchLiverpoolListing()]);
  const info=qualtia.status==="fulfilled"?qualtia.value:[];
+ if(liverpool.status==="fulfilled")info.push(...liverpool.value);
  if(legacy.status!=="fulfilled"&&!info.length)throw Error("catalog unavailable");
  jobs=[...(legacy.status==="fulfilled"?legacyBoardJobs(legacy.value).map(job=>({...job,intakeReady:gcReady.status==='fulfilled'&&gcReady.value===true})):[]),...info];
  for(const value of [...new Set(jobs.map(j=>j.area).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es-MX"))){

@@ -73,19 +73,21 @@ async function readWorkbenchToday(n,ws,uid,data){
  }catch{/* Keep unavailable values distinct from verified zero. */}
 }
 let thaySeq=0;
-const qualVacancyCode='QUALTIA-PROD';
+const webVacancies=Object.freeze({'QUALTIA-PROD':{label:'Qualtia',prefix:'cl360_qualtia_intake_'},'LIVERPOOL-AYUDANTE-CHOFER':{label:'Liverpool',prefix:'cl360_liverpool_intake_'}});
 const qualQueue=document.createElement('section');
 qualQueue.hidden=true;
 $('thay-queue').after(qualQueue);
 async function loadQualQueue(n,ws,uid,vacancy){
  const valid=()=>n===thaySeq&&ws===workspace&&uid===user&&$('thay-vacancy').value===vacancy;
- if(!valid()||!vacancies.some(v=>v.id===vacancy&&v.code===qualVacancyCode))return;
+ const key=vacancies.find(v=>v.id===vacancy)?.code;
+ if(!valid()||!Object.hasOwn(webVacancies,key))return;
+ const config=webVacancies[key];
  const title=document.createElement('h3'),notice=document.createElement('p'),list=document.createElement('ol');
- title.textContent='Bandeja web de Qualtia'; notice.setAttribute('role','status');
+ title.textContent='Bandeja web de '+config.label; notice.setAttribute('role','status');
  notice.textContent='Consultando postulaciones recibidas…';list.className='workbench-vacancies';
  qualQueue.replaceChildren(title,notice,list);qualQueue.hidden=false;
  try{
-  const {data,error}=await client.rpc('cl360_qualtia_intake_my',{p_workspace:ws,p_vacancy:vacancy});
+  const {data,error}=await client.rpc(config.prefix+'my',{p_workspace:ws,p_vacancy:vacancy});
   if(!valid())return;
   if(error||!Array.isArray(data)||data.length>40)throw Error('queue');
   for(const row of data){
@@ -95,7 +97,7 @@ async function loadQualQueue(n,ws,uid,vacancy){
    take.onclick=async()=>{
     if(!valid()||take.disabled)return;take.disabled=true;
     try{
-     const saved=await client.rpc('cl360_qualtia_intake_take',{p_workspace:ws,p_vacancy:vacancy,p_request:row.id});
+     const saved=await client.rpc(config.prefix+'take',{p_workspace:ws,p_vacancy:vacancy,p_request:row.id});
      if(!valid())return;
      if(saved.error||saved.data!==true)throw Error('unavailable');
      await snapshot();if(ws===workspace&&uid===user)msg('Postulación agregada a Candidatos. No se envió ningún mensaje.');
@@ -111,7 +113,7 @@ async function loadQualQueue(n,ws,uid,vacancy){
    for(const [key,value] of answers){const line=document.createElement('p');line.textContent=key+': '+value;summary.append(line);}
    li.append(name,summary);if(!row.taken)li.append(take);list.append(li);
   }
-  notice.textContent=data.length?'Revisa el resumen de THAY y toma las postulaciones pendientes para darles seguimiento.':'No hay nuevas postulaciones web de Qualtia por tomar.';
+  notice.textContent=data.length?'Revisa el resumen de THAY y toma las postulaciones pendientes para darles seguimiento.':'No hay nuevas postulaciones web de '+config.label+' por tomar.';
  }catch{if(valid()){list.replaceChildren();notice.textContent='No se pudo verificar la bandeja web.';}}
 }
 

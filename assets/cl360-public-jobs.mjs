@@ -60,5 +60,6 @@ export function thayApplicationFor(job,catalog){
  if(!job||!Array.isArray(catalog)||!catalog.includes(job)||catalog.filter(row=>row?.slug===job.slug).length!==1)return null;
  if(isLegacyThayEntry(job)&&job.intakeReady===true)return {href:"../asistente/?vacante="+encodeURIComponent(job.slug)+"&asistente=thay",team:"G&C"};
  if(job.source==="eterni-qualtia"&&job.slug==="qualtia-operario-produccion"&&job.accepts===true)return {href:"./qualtia/",team:"Eterni"};
+ if(job.source==="eterni-liverpool"&&job.slug==="liverpool-ayudante-chofer"&&job.accepts===true)return {href:"./liverpool/",team:"Eterni"};
  return null;
 }
