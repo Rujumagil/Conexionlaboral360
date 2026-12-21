@@ -17,7 +17,8 @@ test("commercial homepage is for businesses, without application forms or candid
 test("sales links go only to Compás diagnostic with attribution", () => {
   const links = [...home.matchAll(/href="(https:\/\/proyectocompas\.app\/diagnostico\?[^"]+)"/g)]
     .map(match => new URL(match[1].replaceAll("&amp;", "&")));
-  assert.equal(links.length, 2);
+  assert.equal(links.length, 1);
+  assert.match(home, /¿Necesitas una implementación a medida\?/);
   for (const url of links) {
     assert.equal(url.pathname, "/diagnostico");
     assert.equal(url.searchParams.get("utm_source"), "conexionlaboral360");
@@ -190,19 +191,16 @@ test("Thay in marketing links only to a clearly labelled demo",()=>{
   assert.doesNotMatch(demo,/<form\b|<textarea\b|<input\b|https?:\/\//i);
 });
 
-test("the trial uses supervised intake without billing or instant access",()=>{
+test("demo requires no registration and existing RH access remains separate",()=>{
  const section=home.match(/<section[^>]*id="prueba"[\s\S]*?<\/section>/)?.[0];
  assert.ok(section);
  assert.equal((home.match(/href="#prueba"/g)||[]).length,1);
- assert.match(section,/30 días/);
+ assert.match(section,/datos ficticios/);
+ assert.match(section,/30 días desde que activamos tu acceso/);
  assert.match(section,/Sin tarjeta/);
  assert.match(section,/Sin cobros automáticos/);
- assert.match(section,/se aprueba la solicitud y se activa el acceso, no cuando envías el formulario/);
- const routes=[...section.matchAll(/href="([^"]+)"/g)];
- assert.equal(routes.length,1);
- const url=new URL(routes[0][1].replaceAll("&amp;","&"));
- assert.equal(url.origin,"https://proyectocompas.app");
- assert.equal(url.pathname,"/diagnostico");
- assert.equal(url.searchParams.get("utm_content"),"prueba");
- assert.doesNotMatch(section,/stripe|checkout|<form|supabase|Acceso inmediato/i);
+ assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["demo-tableros/","crm/"]);
+ assert.match(section,/Probar la demo sin registro/);
+ assert.match(read("demo-tableros/index.html"),/ENTORNO DEMO · DATOS FICTICIOS/);
+ assert.doesNotMatch(section,/diagnóstico|stripe|checkout|<form|supabase|Acceso inmediato/i);
 });
