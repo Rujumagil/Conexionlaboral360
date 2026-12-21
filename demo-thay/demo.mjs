@@ -1,4 +1,4 @@
-import {step,advance} from "./flujo.mjs";
+import {step,advance} from "./flujo.mjs?v=seguimiento1";
 
 const output=document.querySelector("[data-thay-message]");
 const options=document.querySelector("[data-thay-options]");
@@ -11,7 +11,7 @@ if(output&&options) {
    button.type="button";
    button.className="button preview-link";
    button.textContent=label;
-   button.addEventListener("click",()=>{state=advance(state.id,id);render(true)});
+   button.addEventListener("click",()=>{state=advance(state,id);render(true)});
    return button;
   }));
   if(focus)output.focus();

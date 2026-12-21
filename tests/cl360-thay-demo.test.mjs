@@ -25,3 +25,30 @@ test("handoff explicit, demo can restart, invalid transitions rejected",()=>{
  assert.match(advance("inicio","persona").message,/no envió mensajes/);
  assert.equal(advance("persona","inicio").id,"inicio");
 });
+
+test("pide el nombre antes del permiso y el teléfono solo tras autorizar",()=>{
+ const start=advance("inicio","entrevista");
+ const name=advance(start,"matutino");
+ assert.match(name.message,/¿Cómo te llamas\?/);
+ assert.doesNotMatch(name.message,/número de teléfono/);
+ const consent=advance(name,"consentimiento");
+ assert.match(consent.message,/únicamente sobre esta vacante/);
+ assert.equal(advance(name,"telefono").id,"matutino");
+ const phone=advance(consent,"telefono");
+ assert.match(phone.message,/¿Cuál es tu número de teléfono\?/);
+ const summary=advance(phone,"resumen");
+ assert.match(summary.message,/Prueba THAY/);
+ assert.match(summary.message,/teléfono ficticio/);
+ assert.match(summary.message,/disponibilidad matutina/);
+ assert.equal(advance(summary,"inicio").shift,null);
+});
+test("la persona puede seguir sin teléfono y un turno distinto queda en revisión",()=>{
+ const name=advance(advance("inicio","entrevista"),"otro");
+ const consent=advance(name,"consentimiento");
+ const noPhone=advance(consent,"sin-telefono");
+ assert.match(noPhone.message,/equipo puede revisar tu caso/);
+ assert.match(noPhone.message,/Turno: solicita otra opción/);
+ assert.equal(advance(noPhone,"telefono").id,"sin-telefono");
+ const summary=advance(advance(consent,"telefono"),"resumen");
+ assert.match(summary.message,/dejar en revisión/);
+});
