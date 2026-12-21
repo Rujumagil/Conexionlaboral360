@@ -3770,6 +3770,7 @@ function makeThayPipeline(workflow,filtered){
   for(const c of rows){
    const card=el("article",null,"pipeline-card pipeline-compact-card");
    card.append(el("b",c.full_name),el("span",c.vacancy,"small"),el("span",stateLabel[c.flow_state]||"Por revisar","pill"));
+   const open=el("button","Abrir ficha","btn ghost");open.type="button";open.onclick=()=>{if(user?.id===actor&&canLoad)openCandidate(c.candidate_id);};card.append(open);
    if(c.interview_at)card.append(el("span",new Date(c.interview_at).toLocaleString("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"})+" · Guadalajara","small"));
    const action=(key,label,dateInput=null)=>{const b=el("button",label,"btn ghost");b.type="button";b.onclick=()=>void move(c,key,dateInput,b);card.append(b);};
    const k=c.flow_state;
