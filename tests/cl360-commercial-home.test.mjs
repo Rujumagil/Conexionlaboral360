@@ -28,7 +28,7 @@ test("sales links go only to Compás diagnostic with attribution", () => {
 });
 test("separate applicant and recruiter routes and both privacy notices remain", () => {
   assert.match(home, /href="vacantes\/#vacantes"/);
-  assert.match(home, /href="crm\/"/);
+  assert.match(home, /href="crm\/\?elegir=1"/);
   assert.match(home, /href="aviso-candidatos\.html"/);
   assert.match(home, /href="https:\/\/proyectocompas\.app\/privacidad"/);
   assert.match(read("assets/cl360-national-board.mjs"), /href="\.\.\/asistente\/\?vacante=/);
@@ -199,7 +199,7 @@ test("demo requires no registration and existing RH access remains separate",()=
  assert.match(section,/30 días desde que activamos tu acceso/);
  assert.match(section,/Sin tarjeta/);
  assert.match(section,/Sin cobros automáticos/);
- assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["demo-tableros/","saas/alta/","crm/"]);
+ assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["demo-tableros/","saas/alta/","crm/?elegir=1"]);
  assert.match(section,/Probar la demo sin registro/);
  assert.match(read("demo-tableros/index.html"),/ENTORNO DEMO · DATOS FICTICIOS/);
  assert.doesNotMatch(section,/diagnóstico|stripe|checkout|<form|supabase|Acceso inmediato/i);
