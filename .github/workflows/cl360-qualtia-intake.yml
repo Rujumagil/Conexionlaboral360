@@ -5,6 +5,7 @@ on:
       - 'docs/cl360-qualtia-intake.sql'
       - 'docs/cl360-qualtia-retention.sql'
       - 'tests/cl360-qualtia-retention.test.mjs'
+      - 'docs/cl360-eterni-internal-sponsorship.sql'
       - 'docs/cl360-intake-route-policy.sql'
       - 'docs/CL360-THAY-ROUTES.md'
       - 'tests/cl360-intake-route-policy.test.mjs'
