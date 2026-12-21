@@ -29,3 +29,14 @@ test("the summary includes each answer and stays neutral across both options",()
   assert.deepEqual(sampleSummary([0,0]),[]);
   assert.deepEqual(sampleSummary([0,3,0]),[]);
 });
+
+test("the first screen offers two real vacancy examples apart from the simulation",()=>{
+ const hero=page.match(/<section class="hero"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(hero);
+ assert.match(hero,/href="\.\.\/vacantes\/liverpool\/"/);
+ assert.match(hero,/href="\.\.\/vacantes\/qualtia\/"/);
+ assert.match(hero,/Ejemplos de nuestra bolsa/);
+ assert.match(page,/La prueba no incluye pauta ni garantiza un número de postulaciones/);
+ const board=readFileSync(new URL("../vacantes/index.html",import.meta.url),"utf8");
+ assert.match(board,/class="employer" href="\.\.\/publicar-vacante\/">Para empresas/);
+});
