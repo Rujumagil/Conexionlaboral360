@@ -8,6 +8,9 @@ on:
       - vacantes/index.html
       - asistente/index.html
       - tests/cl360-commercial-home.test.mjs
+      - tests/cl360-thay-demo.test.mjs
+      - assets/portada-v2/**
+      - demo-thay/**
       - .github/workflows/cl360-commercial-home.yml
 permissions:
   contents: read
@@ -20,4 +23,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test tests/cl360-commercial-home.test.mjs
+      - run: node --test tests/cl360-commercial-home.test.mjs tests/cl360-thay-demo.test.mjs
