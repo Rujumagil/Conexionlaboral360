@@ -95,7 +95,7 @@ function render(){
   };
   card.append(link);list.append(card);
  }
- renderDetail(linked||visible[0]);
+ renderDetail(selected&&!linked?null:linked||visible[0]);
 }
 try{
  jobs=legacyBoardJobs(await fetchLegacyJobs());
