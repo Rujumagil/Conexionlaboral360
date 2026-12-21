@@ -1,4 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+async function routeArea(page,id){
+ await page.evaluate(id=>{window.history.pushState(null,'','#'+id);window.dispatchEvent(new PopStateEvent('popstate'));},id);
+ await page.locator('[data-work-area="'+id+'"]').waitFor();
+}
 const {chromium}=require('playwright-core');
 (async()=>{const executable=process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));const browser=await chromium.launch({...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']});try{
 const page=await browser.newPage({viewport:{width:1280,height:850},timezoneId:'America/New_York'});
@@ -17,6 +21,7 @@ await page.addInitScript(()=>{
  return {error:true};}})};
 });
 await page.goto(pathToFileURL(path.resolve(__dirname,'../saas/recruiter/index.html')).href);
+await routeArea(page,'reportes');
 await page.getByRole('button',{name:'Abrir indicadores'}).click();await page.getByText('75%',{exact:true}).waitFor();
 assert.equal(await page.locator('#kpi-results article').count(),11);assert.equal(await page.locator('#kpi-current article').count(),3);
 await page.locator('#kpi-period').selectOption('day');await page.locator('#kpi-date').fill('2025-03-09');await page.locator('#kpi-date').dispatchEvent('change');await page.getByText('75%',{exact:true}).waitFor();assert.match(await page.locator('#kpi-status').textContent(),/9 mar/);

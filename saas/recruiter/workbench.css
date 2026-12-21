@@ -38,3 +38,10 @@
 @media(prefers-reduced-motion:reduce){.workbench *{scroll-behavior:auto!important;animation:none!important}}
 
 .workbench:has(.workbench-rail[hidden]){grid-template-columns:minmax(0,1fr)}
+
+.workbench-inner .executive-heading{min-height:0;padding:14px 18px;background:linear-gradient(120deg,#103253,#17476d)}
+.workbench-inner .executive-heading h1{font-size:clamp(20px,2.4vw,25px);margin:0}
+.workbench-inner .executive-heading .executive-kicker,.workbench-inner .executive-heading h1+p{display:none}
+[data-work-area]>h2:focus,[data-work-area] .heading h2:focus{outline:none}
+#agenda-interview-host:empty,#candidate-interview-host:empty{display:none}
+[data-work-area="candidatos"]{min-width:0}
