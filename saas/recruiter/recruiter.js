@@ -73,12 +73,47 @@ async function readWorkbenchToday(n,ws,uid,data){
  }catch{/* Keep unavailable values distinct from verified zero. */}
 }
 let thaySeq=0;
-function resetThay(){thaySeq++;$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
+const qualVacancyCode='QUALTIA-PROD';
+const qualQueue=document.createElement('section');
+qualQueue.hidden=true;
+$('thay-queue').after(qualQueue);
+async function loadQualQueue(n,ws,uid,vacancy){
+ const valid=()=>n===thaySeq&&ws===workspace&&uid===user&&$('thay-vacancy').value===vacancy;
+ if(!valid()||!vacancies.some(v=>v.id===vacancy&&v.code===qualVacancyCode))return;
+ const title=document.createElement('h3'),notice=document.createElement('p'),list=document.createElement('ol');
+ title.textContent='Bandeja web de Qualtia'; notice.setAttribute('role','status');
+ notice.textContent='Consultando postulaciones recibidas…';list.className='workbench-vacancies';
+ qualQueue.replaceChildren(title,notice,list);qualQueue.hidden=false;
+ try{
+  const {data,error}=await client.rpc('cl360_qualtia_intake_my',{p_workspace:ws,p_vacancy:vacancy});
+  if(!valid())return;
+  if(error||!Array.isArray(data)||data.length>40)throw Error('queue');
+  for(const row of data){
+   if(typeof row.name!=='string'||typeof row.id!=='string')throw Error('payload');
+   const li=document.createElement('li'),name=document.createElement('strong'),take=document.createElement('button');
+   name.textContent=row.name;take.type='button';take.textContent='Tomar postulación';
+   take.onclick=async()=>{
+    if(!valid()||take.disabled)return;take.disabled=true;
+    try{
+     const saved=await client.rpc('cl360_qualtia_intake_take',{p_workspace:ws,p_vacancy:vacancy,p_request:row.id});
+     if(!valid())return;
+     if(saved.error||saved.data!==true)throw Error('unavailable');
+     await snapshot();if(ws===workspace&&uid===user)msg('Postulación agregada a Candidatos. No se envió ningún mensaje.');
+    }catch{if(valid()){take.disabled=false;notice.textContent='No se pudo tomar la postulación. Actualiza e inténtalo de nuevo.';}}
+   };
+   li.append(name,take);list.append(li);
+  }
+  notice.textContent=data.length?'Toma una postulación para revisar su ficha en Candidatos.':'No hay nuevas postulaciones web de Qualtia por tomar.';
+ }catch{if(valid()){list.replaceChildren();notice.textContent='No se pudo verificar la bandeja web.';}}
+}
+
+function resetThay(){thaySeq++;qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
 async function readThay(){
  const ws=workspace,uid=user,vacancy=$('thay-vacancy').value,n=++thaySeq;
- $('thay-queue').replaceChildren();
+ qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-queue').replaceChildren();
  if(!uid||!ws||!vacancies.some(v=>v.id===vacancy)){$('thay-status').textContent='No hay una vacante activa asignada.';return;}
  $('thay-status').textContent='Consultando postulaciones asignadas…';
+ void loadQualQueue(n,ws,uid,vacancy);
  try{
   const {data,error}=await client.rpc('cl360_saas_thay_queue',{p_workspace:ws,p_vacancy:vacancy});
   if(n!==thaySeq||ws!==workspace||uid!==user||$('thay-vacancy').value!==vacancy)return;

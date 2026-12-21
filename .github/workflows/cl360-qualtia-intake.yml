@@ -1,0 +1,28 @@
+name: CL360 Qualtia staged intake QA
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-qualtia-intake.sql'
+      - 'docs/CL360-QUALTIA-INTAKE.md'
+      - 'saas/recruiter/recruiter.js'
+      - 'vacantes/qualtia/**'
+      - 'supabase/functions/cl360-qual-intake/**'
+      - 'tests/cl360-qualtia-intake-*.test.mjs'
+      - '.github/workflows/cl360-qualtia-intake.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1 playwright-core@1.56.1
+      - run: node --check saas/recruiter/recruiter.js
+      - run: node --check vacantes/qualtia/postulacion.mjs
+      - run: node --test tests/cl360-qualtia-intake-*.test.mjs
