@@ -2409,6 +2409,7 @@ async function renderDetail(candidate){
  });
  $("save-stage").addEventListener("click",async()=>{
   const stage=$("candidate-stage").value;
+  if(stage==="contacted"&&candidate.stage!=="contacted"&&!confirm("¿Confirmas que ya contactaste a esta persona?"))return;
   const {error}=await db.rpc("cl360_set_stage",{p_candidate:candidate.id,p_stage:stage});
   if(error)return err(error);await load();
  });
@@ -2839,6 +2840,32 @@ function renderWeeklyWork(pilot=null){
   for(const name of primary)if(lookup.has(name))grid.append(makeKpi(name,lookup.get(name)));
   for(const [name,n] of rows)if(!primary.includes(name))secondary.append(makeKpi(name,n));
   overview.append(grid);
+  if(reportMode&&personal&&weekly&&source.value==="historical"){
+   const scopeRun=request;
+   const contactPanel=el("section",undefined,"ww-chart");
+   const heading=el("h3","Contacto de postulaciones · Mi cartera");
+   const cards=el("div",undefined,"ww-kpis");
+   const status=el("p","Consultando postulaciones del CRM…","small");
+   contactPanel.append(heading,cards,status);overview.append(contactPanel);
+   void (async()=>{
+    try{
+     const from=p.start+"T00:00:00-06:00",until=appointmentShiftDay(p.start,7)+"T00:00:00-06:00";
+     const count=async kind=>{
+      let q=db.from("cl360_candidates").select("id",{count:"exact",head:true}).eq("workspace_id",WS).eq("assigned_user_id",actor).gte("created_at",from).lt("created_at",until);
+      if(kind==="contact")q=q.gte("last_contact_at",from).lte("last_contact_at",new Date().toISOString());
+      if(kind==="thay")q=q.eq("screening_data->>first_intake_agent","thay");
+      const r=await q;if(r.error||!Number.isInteger(r.count))throw Error("contact_metrics");
+      return r.count;
+     };
+     const [total,contacted,thay]=await Promise.all([count("all"),count("contact"),count("thay")]);
+     if(!valid()||scopeRun!==request||!contactPanel.isConnected)return;
+     if(contacted>total||thay>total)throw Error("contact_metrics_race");
+     const rate=total>0?Math.round(100*contacted/total)+"%":"Sin postulaciones";
+     cards.append(makeKpi("Recibidas por mí",total),makeKpi("Entregadas por THAY",thay),makeKpi("Con contacto humano registrado",contacted),makeKpi("% con contacto humano",rate));
+     status.textContent="Cada ficha nueva entregada por THAY también cuenta en tu cartera. El porcentaje mide cuántas de las postulaciones de esa semana tienen contacto registrado hasta hoy. Crear una ficha no cuenta como contacto humano.";
+    }catch{if(valid()&&scopeRun===request&&contactPanel.isConnected)status.textContent="No pudimos verificar el porcentaje de contacto. Usa Consultar semana para reintentar.";}
+   })();
+  }
  if(weekly){
   const hiresPanel=el("section",undefined,"ww-chart");hiresPanel.dataset.weeklyHiresList="true";
   const title=el("h3","Contrataciones confirmadas ("+weekly.hires.length+")");title.tabIndex=-1;hiresPanel.append(title,el("p","Por fecha efectiva registrada, incluso si el expediente se creó una semana anterior.","small"));
