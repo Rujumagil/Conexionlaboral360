@@ -40,7 +40,9 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
  assert.equal(await page.getByLabel('Nombre y apellido').isVisible(),false);
  const input=page.getByRole('textbox',{name:'Tu respuesta para THAY'});const reply=page.getByRole('button',{name:'Responder',exact:true});
  await input.fill('¿Cuánto pagan?');await reply.click();
- await page.getByText(/\$2,730 MXN semanales antes de impuestos/).waitFor();
+ await page.locator('#thay-history').getByText(/\$2,730 MXN semanales antes de impuestos/).waitFor();
+ await input.fill('¿Dónde me bajo de la ruta 041?');await reply.click();
+ await page.locator('#thay-history').getByText(/Av\. Conductores.*Petro Seven y Banregio/).waitFor();
  assert.equal(await page.getByText('Pregunta 1 de 3',{exact:true}).isVisible(),true);
  await input.fill('Texto de muestra no reconocible 8818888888');await reply.click();
  await page.getByText(/No quiero interpretar mal/).waitFor();
