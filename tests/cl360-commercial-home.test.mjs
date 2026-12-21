@@ -46,7 +46,7 @@ test("historic applicant fragments preserve query and prefix on Cloudflare and P
   }
 });
 test("commercial anchors stay on the current page", () => {
-  for (const hash of ["", "#inicio", "#contenido", "#flujo", "#demo", "#proceso", "#resultados", "#agentes", "#preguntas", "#https://example.invalid"]) {
+  for (const hash of ["", "#inicio", "#contenido", "#flujo", "#demo", "#proceso", "#resultados", "#agentes", "#prueba", "#preguntas", "#https://example.invalid"]) {
     runInNewContext(redirect, { URL, location: { href: "https://conexionlaboral360.app/" + hash, hash, search: "", replace: () => assert.fail(hash) } });
   }
   for (const [, id] of home.matchAll(/href="#([^"]+)"/g)) assert.ok(home.includes('id="' + id + '"'), id);
@@ -188,4 +188,21 @@ test("Thay in marketing links only to a clearly labelled demo",()=>{
   assert.match(demo,/No se envían mensajes ni se registra una postulación/);
   assert.match(demo,/connect-src 'none'/);
   assert.doesNotMatch(demo,/<form\b|<textarea\b|<input\b|https?:\/\//i);
+});
+
+test("the trial uses supervised intake without billing or instant access",()=>{
+ const section=home.match(/<section[^>]*id="prueba"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(section);
+ assert.equal((home.match(/href="#prueba"/g)||[]).length,1);
+ assert.match(section,/30 días/);
+ assert.match(section,/Sin tarjeta/);
+ assert.match(section,/Sin cobros automáticos/);
+ assert.match(section,/se aprueba la solicitud y se activa el acceso, no cuando envías el formulario/);
+ const routes=[...section.matchAll(/href="([^"]+)"/g)];
+ assert.equal(routes.length,1);
+ const url=new URL(routes[0][1].replaceAll("&amp;","&"));
+ assert.equal(url.origin,"https://proyectocompas.app");
+ assert.equal(url.pathname,"/diagnostico");
+ assert.equal(url.searchParams.get("utm_content"),"prueba");
+ assert.doesNotMatch(section,/stripe|checkout|<form|supabase|Acceso inmediato/i);
 });
