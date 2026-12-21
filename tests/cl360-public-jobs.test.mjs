@@ -43,3 +43,11 @@ test("national search combines different fields without guessing municipality",(
  assert.equal(publicPlace(unknown),"Ubicación por confirmar");
  assert.equal(unknown.zone,undefined);
 });
+
+test("G&C employer logo is local and separate from the portal logo",()=>{
+ const [job]=legacyBoardJobs([{slug:"coto-la-cima",title:"Coto La Cima",area:"Seguridad"}]);
+ assert.equal(job.employerLogo,"../assets/cl360-employers/gc-seguridad-privada.webp");
+ const image=readFileSync(new URL(job.employerLogo,import.meta.url));
+ assert.equal(image.subarray(8,12).toString(),"WEBP");
+ assert(image.length<25000);
+});

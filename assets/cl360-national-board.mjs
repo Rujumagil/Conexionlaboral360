@@ -48,7 +48,16 @@ function renderDetail(job){
   link?.focus();
  };
  const title=make("h2","",job.name); title.tabIndex=-1;
- detail.append(back,make("span","chip",job.area||"Vacante"),title,make("p","muted",job.employer),make("p","muted",publicPlace(job)));
+ const employer=make("div","detail-employer");
+ if(job.employerLogo){
+  const logo=make("img","detail-employer-logo");
+  logo.src=job.employerLogo;logo.alt="";logo.width=336;logo.height=229;logo.decoding="async";
+  employer.append(logo);
+ }
+ const identity=make("div","detail-employer-identity");
+ identity.append(make("p","detail-employer-name",job.employer),make("p","muted",publicPlace(job)));
+ employer.append(identity);
+ detail.append(back,make("span","chip",job.area||"Vacante"),title,employer);
  const meta=make("div","detail-section");
  meta.append(make("h3","","Sobre la vacante"));
  if(job.siteLabel)meta.append(make("p","","Servicio: "+job.siteLabel));
