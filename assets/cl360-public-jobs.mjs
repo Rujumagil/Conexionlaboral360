@@ -23,6 +23,11 @@ export function publicPlace(job) {
 // Reviewed general labels for the existing G&C workspace only. These are not street addresses.
 // Miravalle municipality confirmed by the account owner. Revolución uses the Guadalajara
 // reference already present in the public listing. Do not derive a municipality from a free-text address.
+const GC_GUARD_ACTIVITIES = Object.freeze([
+ "Controlar ingresos y salidas.",
+ "Realizar rondines de vigilancia.",
+ "Registrar incidencias en bitácora y documentar con evidencia fotográfica."
+]);
 const GC_PUBLIC_ZONES = new Map([
  ["coto-la-cima", {zone:"Miravalle", municipality:"San Pedro Tlaquepaque", state:"Jalisco"}],
  ["obra-sutaj", {zone:"Revolución", municipality:"Guadalajara", state:"Jalisco"}],
@@ -39,6 +44,7 @@ export function legacyBoardJobs(rows) {
   employer:"G&C Seguridad Privada",
   employerLogo:"../assets/cl360-employers/gc-seguridad-privada.webp",
   area:typeof x.area==="string"?x.area:"",
-  ...(GC_PUBLIC_ZONES.get(x.slug)||{})
+  ...(GC_PUBLIC_ZONES.get(x.slug)||{}),
+  ...(GC_PUBLIC_ZONES.has(x.slug)&&x.area==="Seguridad"?{activities:GC_GUARD_ACTIVITIES}:{})
  }));
 }

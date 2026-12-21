@@ -51,3 +51,13 @@ test("G&C employer logo is local and separate from the portal logo",()=>{
  assert.equal(image.subarray(8,12).toString(),"WEBP");
  assert(image.length<25000);
 });
+
+test("known G&C openings show general duties and do not inherit unverified terms",()=>{
+ const row={slug:"coto-la-cima",title:"Coto La Cima",area:"Seguridad",shift:"24 hrs",salary:"$1234",details:["Nota de operación privada"]};
+ const [known,unknown]=legacyBoardJobs([row,{...row,slug:"nueva-vacante"}]);
+ assert.equal(known.activities.length,3);
+ assert.equal(known.confirmedShift,undefined);
+ assert.equal(known.confirmedSalary,undefined);
+ assert.equal(known.details,undefined);
+ assert.equal(unknown.activities,undefined);
+});
