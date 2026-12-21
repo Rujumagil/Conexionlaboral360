@@ -1,7 +1,7 @@
 import {qualtiaFacts} from "../../assets/cl360-qualtia-facts.mjs?v=1";
 // Local guided interview. Never transmit or store free text; map only to the screening allowlist.
 export const steps = Object.freeze([
- { key:"traslado", question:"¿Te queda accesible llegar a San Nicolás de los Garza, Nuevo León, o quieres revisar las rutas primero?", options:[["si","Sí, puedo trasladarme"],["revisar","Necesito revisar el traslado"]]},
+ { key:"traslado", question:"¿Puedes trasladarte a San Nicolás de los Garza, Nuevo León, o necesitas revisar el trayecto?", options:[["si","Sí, puedo trasladarme"],["revisar","Necesito revisar el traslado"]]},
  { key:"experiencia", question:"¿Has trabajado en producción o como ayudante general?", options:[["si","Sí, tengo experiencia"],["no","Aún no tengo experiencia"],["comentar","Prefiero comentarlo con Eterni"]]},
  { key:"disponibilidad", question:"¿Tienes disponibilidad para rolar turnos de 8 horas de lunes a sábado, o necesitas confirmar el horario?", options:[["disponible","Puedo revisar opciones de horario"],["confirmar","Necesito confirmar el horario"]]}
 ]);

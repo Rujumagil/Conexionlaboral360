@@ -1,4 +1,4 @@
-import {initial,steps,turn} from "./entrevista.mjs?v=2";
+import {initial,steps,turn} from "./entrevista.mjs?v=3";
 const SERVICE="https://qwxydjotwhniahaovrff.supabase.co";
 const KEY="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
 const VERSION="qual-intake-v3";
@@ -26,7 +26,7 @@ function renderChoices(){
 function startInterview(focus=false){
  state=initial();retryId=undefined;form.hidden=true;fields.disabled=true;form.reset();
  history.replaceChildren();answer.value="";renderChoices();chat.hidden=false;
- say("THAY","Hola, soy THAY. Te acompaño en tu postulación para Qualtia, que gestiona Eterni. "+state.next);
+ say("THAY","Hola, soy THAY. Te acompaño en tu postulación para Qualtia, de Ruben Martinez. "+state.next);
  if(focus)answer.focus();
 }
 function respond(value,choice=false){
