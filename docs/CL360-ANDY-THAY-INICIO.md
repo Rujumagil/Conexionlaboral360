@@ -1,0 +1,4 @@
+# Inicio y asistencia del reclutador
+- Inicio muestra datos del espacio activo: vacantes, por contactar, agenda de hoy y seguimientos vencidos. Los dos últimos usan consulta del periodo de hoy en la zona del navegador; una cifra sin verificar dice Sin datos. Sin postulaciones, no hay barras vacías.
+- ANDY orienta con reglas sobre totales autorizados; no llama a un modelo ni activa avisos o mensajes. THAY ofrece una bandeja de revisión por vacante, no entrevista ni autoriza contrataciones. La consulta usa IDs exactos y requiere tanto asignación a la vacante activa como asignación de la postulación al mismo reclutador; no incluye teléfono ni notas.
+- La entrega de postulaciones de una bolsa pública requiere un flujo independiente: una publicación expresa selecciona vacante y reclutador, aviso y consentimiento antes de guardar, y una prueba de extremo a extremo con datos ficticios. No reutilizar al destinatario legado de G&C, no activar campañas ni enviar mensajes.
