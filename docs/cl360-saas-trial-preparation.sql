@@ -40,7 +40,7 @@ begin
  insert into public.cl360_saas_trial_preparation(user_id,request_id,workspace_id,prepared_by,source)
  values(p_applicant,ticket,ws,a,p_source);
  return jsonb_build_object('workspace_id',ws,'created',true);
-end $;
+end $$;
 revoke all on function cl360_saas_private.prepare_trial(uuid,uuid,text) from public,anon,authenticated,service_role;
 
 create function public.cl360_saas_prepare_trial(p_applicant uuid) returns jsonb

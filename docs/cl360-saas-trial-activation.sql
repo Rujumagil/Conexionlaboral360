@@ -128,7 +128,7 @@ begin
  or not exists(select 1 from public.workspaces where id=w_id and status='inactive')
  then raise exception 'trial_shared_access_must_remain_inactive' using errcode='23514'; end if;
  return jsonb_build_object('workspace_id',w_id,'activated',true,'expires_at',start_at+interval '720 hours');
-end $;
+end $$;
 revoke all on function cl360_saas_private.activate_trial(uuid,uuid,text) from public,anon,authenticated,service_role;
 
 create function public.cl360_saas_activate_trial(p_applicant uuid) returns jsonb
