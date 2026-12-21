@@ -1,0 +1,5 @@
+# Bandeja personal de CL360: Meta y Web
+- G&C legado solamente, sin ampliar permisos de Meta ni conceder acceso al CRM. La bandeja web usa la asignación existente del expediente (no un nombre ni un destinatario enviado por el navegador).
+- Web requiere consentimiento para chat y una sesión de candidato vinculada. El botón opcional explica conservación de la preentrevista y nuevos mensajes; el botón de envío normal no guarda la charla ni activa Web. El historial interno no consentido o no guardado no se reconstruye.
+- La consulta omite teléfonos, hash de sesión, notas internas del equipo y otros reclutadores. Tomar y responder revalida la misma asignación en el servidor. A los 30 días el canal deja de aparecer. No integra Eterni/Qualtia, no manda mensajes automáticos y no afecta Messenger.
+- QA antes de producción: probar una vacante G&C con la identidad y asignación autorizadas, quién recibe un caso de bolsa sin responsable, vigencia del consentimiento y un mensaje de prueba que no toque a candidatos reales.
