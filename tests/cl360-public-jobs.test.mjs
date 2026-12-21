@@ -17,9 +17,9 @@ test("a shared link selects only the published slug and preserves base paths",()
 test("commercial gateway stays distinct from the catalog and the application",()=>{
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const h=read("index.html"),v=read("vacantes/index.html");
- assert.match(h,/href="#bolsa"/);
+ assert.match(h,/href="vacantes\/">Buscar empleo/);
  assert.match(h,/id="bolsa"/);
- assert.match(h,/href="vacantes\/#vacantes">Ver todas las vacantes/);
+ assert.match(h,/href="vacantes\/">Ver vacantes/);
  assert.doesNotMatch(h,/supabase\.co|cl360_jobs/);
  const gateway=read("assets/cl360-board-legacy.mjs"), ui=read("assets/cl360-national-board.mjs");
  assert.match(gateway,/cl360_jobs\?select=slug,title,area&workspace_id=eq\.[\da-f-]+&status=eq\.active/);
