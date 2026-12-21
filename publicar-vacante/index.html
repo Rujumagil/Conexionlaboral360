@@ -13,7 +13,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' https://proyectocompas.app; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="../assets/logo-oficial.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./landing.css">
+<link rel="stylesheet" href="./landing.css?v=fichas-v1">
 <script type="module" src="./demostracion.mjs"></script>
 </head>
 <body>
@@ -26,11 +26,44 @@
 <section class="hero" aria-labelledby="titulo"><div class="wrap hero-grid">
 <div><p class="eyebrow">Para empresas y reclutadores</p>
 <h1 id="titulo">Publica tu vacante. Entrevista con más información.</h1>
-<p class="lead">Te ayudamos a publicar una vacante real. THAY hace las primeras preguntas y tu equipo recibe las respuestas en una ficha para decidir a quién entrevistar.</p>
+<p class="lead">Publica una ficha que puedas compartir en redes y grupos de empleo. THAY hace las primeras preguntas y tu equipo recibe las respuestas para decidir a quién entrevistar.</p>
 <div class="actions"><a class="button primary" href="../saas/alta/">Quiero publicar mi vacante</a><a class="button secondary" href="#demo">Probar a THAY</a></div>
 <p class="note">Prueba asistida: 30 días desde la activación. Una empresa, un reclutador y una vacante. Sin tarjeta ni cobros automáticos.</p>
 </div>
-<figure><img src="../assets/portada-v2/equipo-tablero.webp" width="960" height="640" alt="Una reclutadora revisa un tablero de postulaciones" fetchpriority="high"><figcaption>Ilustración con datos ficticios</figcaption></figure>
+<aside class="vacancy-preview" aria-labelledby="preview-title">
+  <div class="preview-heading"><p class="eyebrow">Así verá tu vacante un candidato</p><h2 id="preview-title">Ejemplos de nuestra bolsa</h2></div>
+  <div class="vacancy-list">
+    <article class="vacancy-example" aria-labelledby="liverpool-title">
+      <div class="vacancy-meta"><span class="vacancy-tag">Logística</span><span>Jalisco</span></div>
+      <h3 id="liverpool-title">Ayudante de chofer</h3>
+      <p class="vacancy-company">Liverpool · San Pedro Tlaquepaque</p>
+      <p class="vacancy-facts">Lunes a sábado · Pago semanal</p>
+      <a class="vacancy-link" href="../vacantes/liverpool/" aria-label="Ver ficha pública: Ayudante de chofer en Liverpool">Ver ficha pública <span aria-hidden="true">→</span></a>
+    </article>
+    <article class="vacancy-example" aria-labelledby="qualtia-title">
+      <div class="vacancy-meta"><span class="vacancy-tag">Producción</span><span>Nuevo León</span></div>
+      <h3 id="qualtia-title">Operario de producción / Ayudante general</h3>
+      <p class="vacancy-company">Qualtia · San Nicolás de los Garza</p>
+      <p class="vacancy-facts">Turnos de 8 horas · Transporte de empresa</p>
+      <a class="vacancy-link" href="../vacantes/qualtia/" aria-label="Ver ficha pública: Operario de producción en Qualtia">Ver ficha pública <span aria-hidden="true">→</span></a>
+    </article>
+  </div>
+  <a class="preview-footer" href="../vacantes/">Explorar la bolsa completa <span aria-hidden="true">→</span></a>
+</aside>
+</div></section>
+
+<section class="reach" id="alcance" aria-labelledby="reach-title"><div class="wrap section">
+  <div class="section-intro"><p class="eyebrow">Del anuncio a tu bandeja</p>
+    <h2 id="reach-title">Un enlace por vacante, varios lugares para compartirlo.</h2>
+    <p>La ficha se puede encontrar por puesto, empresa o zona dentro de la bolsa. También puedes compartir su enlace en Facebook, grupos de empleo o WhatsApp y llevar a todos a la misma publicación.</p>
+  </div>
+  <ol class="reach-flow">
+    <li><span class="reach-number" aria-hidden="true">01</span><h3>Publica tu ficha</h3><p>Muestra el puesto, la zona, los turnos y las condiciones que confirmes.</p></li>
+    <li><span class="reach-number" aria-hidden="true">02</span><h3>Comparte el enlace</h3><p>Cada publicación tiene su propia ficha, incluso si otra empresa busca el mismo puesto.</p></li>
+    <li><span class="reach-number" aria-hidden="true">03</span><h3>Entrevista con THAY</h3><p>THAY hace las preguntas iniciales de esa vacante y solicita permiso para compartir las respuestas.</p></li>
+    <li><span class="reach-number" aria-hidden="true">04</span><h3>Da seguimiento</h3><p>La postulación llega al reclutador asignado. Tu equipo decide a quién contactar y entrevistar.</p></li>
+  </ol>
+  <p class="reach-note"><strong>Difusión pagada:</strong> la revisamos por separado, según la vacante y la zona. La prueba no incluye pauta ni garantiza un número de postulaciones.</p>
 </div></section>
 
 <section class="wrap section" id="demo" aria-labelledby="demo-title">
