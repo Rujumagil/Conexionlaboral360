@@ -14,6 +14,7 @@ function resetAuth(){seq++;executivePrevious=null;kpiPrevious=null;user=null;wor
 function td(tr,text){const x=document.createElement('td');x.textContent=String(text??'—');tr.append(x);return x;}
 function btn(parent,text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=busy;b.addEventListener('click',fn);parent.append(b);}
 function focusStage(stage){
+ showWorkbench('candidatos');
  $('executive-vacancy').value='';$('search').value='';$('executive-stage').value=stage;render();
  $('executive-applications-title').focus();
 }
@@ -51,23 +52,53 @@ function renderWorkbench(){
   group.append(title,location);li.append(group,link);root.append(li);
  }
 }
-function setWorkbenchNavigation(){
- const known=new Set(['inicio','vacantes','candidatos','agenda','seguimientos','reportes']);
- const id=location.hash.slice(1),current=known.has(id)?id:'inicio';
+const workbenchAreas=new Set(['inicio','vacantes','candidatos','agenda','seguimientos','reportes','prioridades']);
+let activeWorkbench='inicio';
+function syncWorkbench(){
+ const id=location.hash.slice(1);
+ activeWorkbench=workbenchAreas.has(id)?id:'inicio';
+ for(const panel of document.querySelectorAll('[data-work-area]'))panel.hidden=panel.dataset.workArea!==activeWorkbench;
+ $('inicio').classList.toggle('workbench-inner',activeWorkbench!=='inicio');
  document.querySelectorAll('.rail-nav a,.dock-nav a').forEach(a=>{
-  if(a.getAttribute('href')==='#'+current)a.setAttribute('aria-current','location');
+  if(a.getAttribute('href')==='#'+activeWorkbench)a.setAttribute('aria-current','location');
   else a.removeAttribute('aria-current');
  });
 }
-window.addEventListener('hashchange',setWorkbenchNavigation);
-document.querySelector('.rail-nav').addEventListener('click',e=>{if(e.target.closest('a')&&$('supervisor-team').getAttribute('aria-pressed')==='true')$('supervisor-personal').click();});
-setWorkbenchNavigation();
+function showWorkbench(area,activate=false,focus=false){
+ if(!workbenchAreas.has(area)||!user||!workspace||$('recruiter-nav').hidden)return;
+ if($('supervisor-team').getAttribute('aria-pressed')==='true')$('supervisor-personal').click();
+ const hash='#'+area;
+ if(location.hash!==hash)window.history.pushState(null,'',hash);
+ syncWorkbench();
+ if(activate){
+  if(area==='agenda'&&!calendarVisible)$('calendar-open').click();
+  if(area==='seguimientos'&&!followVisible)$('follow-open').click();
+  if(area==='reportes'&&!kpiVisible)$('kpi-open').click();
+  if(area==='prioridades'&&!andyOpen)$('andy-reminder-open').click();
+ }
+ if(focus){
+  const target=document.querySelector('[data-work-area="'+area+'"]');
+  const heading=target?.querySelector('h2');
+  window.scrollTo(0,0);
+  heading?.setAttribute('tabindex','-1');heading?.focus({preventScroll:true});
+ }
+}
+window.addEventListener('hashchange',syncWorkbench);
+window.addEventListener('popstate',syncWorkbench);
+document.addEventListener('click',e=>{
+ const a=e.target.closest?.('.workbench a[href^="#"]');
+ if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+ const area=a.getAttribute('href').slice(1);
+ if(!workbenchAreas.has(area))return;
+ e.preventDefault();showWorkbench(area,true,true);
+});
+syncWorkbench();
 function addVacancyFilters(){
  const labels=[...new Set(rows.map(x=>x.vacancy_label).filter(v=>typeof v==='string'&&v))].sort((a,b)=>a.localeCompare(b,'es-MX'));
  for(const label of labels)$('executive-vacancy').add(new Option(label,label));
 }
 function render(){const body=$('applications');body.replaceChildren();const f=$('search').value.toLocaleLowerCase('es-MX').trim(), stage=$('executive-stage').value, vacancy=$('executive-vacancy').value;const visible=rows.filter(x=>(!stage||x.stage===stage)&&(!vacancy||x.vacancy_label===vacancy)&&(x.full_name+' '+x.vacancy_label).toLocaleLowerCase('es-MX').includes(f));$('list-info').textContent=(!stage&&!vacancy&&!f?'Mostrando '+visible.length+' de '+executiveTotal+' postulaciones asignadas.':visible.length+' coincidencias entre '+rows.length+' postulaciones cargadas de '+executiveTotal+' asignadas.');for(const r of visible){const tr=document.createElement('tr');td(tr,r.full_name);td(tr,r.phone||'—');td(tr,r.vacancy_label);td(tr,labels[r.stage]||'—');const actions=td(tr,'');const allowed=next[r.stage]||[];if(allowed.length){const s=document.createElement('select');s.setAttribute('aria-label','Nueva etapa de '+r.full_name);s.disabled=busy;for(const st of allowed){const o=document.createElement('option');o.value=st;o.textContent=labels[st];s.append(o);}actions.append(s);btn(actions,'Cambiar etapa',()=>{if(['hired','closed'].includes(s.value)&&!confirm('¿Confirmas el cambio a '+labels[s.value]+'?'))return;void mutate('cl360_saas_advance_application',{p_application:r.id,p_version:r.version,p_stage:s.value},false);});}btn(actions,'Historial',()=>void history(r));btn(actions,'Entrevistas',()=>void openInterviews(r));btn(actions,'Actividad y seguimiento',()=>void openFollowups(r));body.append(tr);}if(!body.children.length){const tr=document.createElement('tr');td(tr,'No hay postulaciones que coincidan.').colSpan=5;body.append(tr);}$('create-form').querySelector('button').disabled=busy||!vacancies.length;}
-async function snapshot(){const n=++seq,ws=workspace,uid=user;clear();if(!ws||!uid)return;msg('Consultando postulaciones…');try{const [{data,error},catalog]=await Promise.all([client.rpc('cl360_saas_recruiter_snapshot',{p_workspace:ws}),client.rpc('cl360_saas_my_vacancies',{p_workspace:ws})]);if(n!==seq||ws!==workspace||uid!==user)return;if(error||!data||data.workspace_id!==ws||!Array.isArray(data.applications)||!Number.isSafeInteger(data.total)||data.total<0||data.applications.length>data.total||!data.counts||!Object.values(data.counts).every(x=>Number.isSafeInteger(x)&&x>=0)||catalog.error||!Array.isArray(catalog.data))throw Error();vacancies=catalog.data;for(const v of vacancies){const o=document.createElement('option');o.value=v.id;o.textContent=v.code+' · '+v.title+' · '+v.location;$('vacancy').append(o);}$('vacancy-info').textContent=vacancies.length?'':'No tienes vacantes activas asignadas. Solicita una asignación a tu administrador.';rows=data.applications;executiveTotal=data.total;addVacancyFilters();stats(data);renderWorkbench();$('content').hidden=false;$('recruiter-nav').hidden=false;render();if(workspaceRoles.get(ws)==='supervisor')supervisor.enable();msg('Información autorizada actualizada.');}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();msg('No se pudo verificar tu acceso o cargar las postulaciones.',true);}}}
+async function snapshot(){const n=++seq,ws=workspace,uid=user;clear();if(!ws||!uid)return;msg('Consultando postulaciones…');try{const [{data,error},catalog]=await Promise.all([client.rpc('cl360_saas_recruiter_snapshot',{p_workspace:ws}),client.rpc('cl360_saas_my_vacancies',{p_workspace:ws})]);if(n!==seq||ws!==workspace||uid!==user)return;if(error||!data||data.workspace_id!==ws||!Array.isArray(data.applications)||!Number.isSafeInteger(data.total)||data.total<0||data.applications.length>data.total||!data.counts||!Object.values(data.counts).every(x=>Number.isSafeInteger(x)&&x>=0)||catalog.error||!Array.isArray(catalog.data))throw Error();vacancies=catalog.data;for(const v of vacancies){const o=document.createElement('option');o.value=v.id;o.textContent=v.code+' · '+v.title+' · '+v.location;$('vacancy').append(o);}$('vacancy-info').textContent=vacancies.length?'':'No tienes vacantes activas asignadas. Solicita una asignación a tu administrador.';rows=data.applications;executiveTotal=data.total;addVacancyFilters();stats(data);renderWorkbench();$('content').hidden=false;$('recruiter-nav').hidden=false;syncWorkbench();render();if(workspaceRoles.get(ws)==='supervisor')supervisor.enable();msg('Información autorizada actualizada.');}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();msg('No se pudo verificar tu acceso o cargar las postulaciones.',true);}}}
 async function spaces(uid){const n=++seq,prior=workspace;workspace=null;clear();$('workspace').replaceChildren();msg('Consultando espacios…');try{const {data,error}=await client.rpc('cl360_saas_my_workspaces');if(n!==seq||uid!==user)return;if(error||!Array.isArray(data))throw Error();const allowed=data.filter(x=>x.role==='recruiter'||x.role==='supervisor');workspaceRoles=new Map(allowed.map(x=>[x.id,x.role]));for(const x of allowed){const o=document.createElement('option');o.value=x.id;o.textContent=x.organization+' · '+x.name;$('workspace').append(o);}if(!allowed.length){resetForm();msg('No tienes un espacio activo como reclutador CL360.');return;}workspace=allowed.some(x=>x.id===prior)?prior:allowed[0].id;if(prior!==workspace)resetForm();$('workspace').value=workspace;await snapshot();}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();resetForm();msg('Servicio no disponible o acceso no verificado.',true);}}}
 function session(s){const uid=s?.user?.id;if(!uid){resetAuth();msg('Inicia sesión con tu cuenta autorizada.');return;}if(uid===user)return;resetAuth();user=uid;$('login').hidden=true;$('logout').hidden=false;$('app').hidden=false;void spaces(uid);}
 async function history(r){const n=++hseq,ws=workspace,uid=user;$('history-name').textContent=r.full_name;$('events').replaceChildren();$('history').hidden=false;try{const {data,error}=await client.rpc('cl360_saas_application_history',{p_workspace:ws,p_application:r.id});if(n!==hseq||ws!==workspace||uid!==user)return;if(error||!Array.isArray(data))throw Error();for(const e of data){const li=document.createElement('li');li.textContent=(e.before_stage?labels[e.before_stage]+' → ':'Alta · ')+labels[e.after_stage]+' · '+new Date(e.occurred_at).toLocaleString('es-MX');$('events').append(li);}if(!data.length){const li=document.createElement('li');li.textContent='Sin registros visibles.';$('events').append(li);}}catch{if(n===hseq){hideHistory();msg('No se pudo consultar el historial.',true);}}}
@@ -100,7 +131,7 @@ $('interview-form').hidden=terminal;}
 async function readInterviews(app,n){const ws=workspace,uid=user;try{const {data,error}=await client.rpc('cl360_saas_interview_history',{p_workspace:ws,p_application:app.id});if(n!==interviewSeq||ws!==workspace||uid!==user||interviewApp?.id!==app.id)return false;
  if(error||!data||data.workspace_id!==ws||data.application_id!==app.id||!Array.isArray(data.interviews)||!Array.isArray(data.events)||!Number.isSafeInteger(data.total)||!Number.isSafeInteger(data.event_total))throw Error();
  renderInterviews(data);return true;}catch{if(n===interviewSeq){$('interview-list').replaceChildren();$('interview-events').replaceChildren();$('interview-form').hidden=true;interviewMessage('No se pudo consultar la agenda autorizada.',true);}return false;}}
-async function openInterviews(app){hideInterviews();interviewApp=app;const n=interviewSeq;$('interview-name').textContent=app.full_name;$('interview-panel').hidden=false;$('interview-timezone').textContent='Hora local de este dispositivo: '+Intl.DateTimeFormat().resolvedOptions().timeZone;interviewMessage('Consultando entrevistas…');if(await readInterviews(app,n))interviewMessage('Entrevistas autorizadas actualizadas.');}
+async function openInterviews(app){hideInterviews();const inAgenda=activeWorkbench==='agenda';if(!inAgenda)showWorkbench('candidatos');$(inAgenda?'agenda-interview-host':'candidate-interview-host').append($('interview-panel'));interviewApp=app;const n=interviewSeq;$('interview-name').textContent=app.full_name;$('interview-panel').hidden=false;$('interview-timezone').textContent='Hora local de este dispositivo: '+Intl.DateTimeFormat().resolvedOptions().timeZone;interviewMessage('Consultando entrevistas…');if(await readInterviews(app,n))interviewMessage('Entrevistas autorizadas actualizadas.');}
 async function interviewCommand(action,r=null,dates=null){
  if(interviewBusy||!workspace||!user||!interviewApp)return;
  const app=interviewApp,n=interviewSeq,ws=workspace,uid=user;
@@ -168,7 +199,7 @@ function followMessage(t,e=false){$('follow-status').textContent=t;$('follow-sta
 function resetFollowForm(){followEdit=null;$('follow-form').reset();$('follow-form-title').textContent='Nuevo seguimiento';$('follow-save').textContent='Crear seguimiento';$('follow-reset').hidden=true;}
 function hideFollowups(){followSeq++;followVisible=false;followApp=null;followBusy=false;followPending=null;followPage=activityPage=1;resetFollowForm();$('follow-body').hidden=true;$('follow-open').textContent='Abrir seguimientos';$('follow-open').setAttribute('aria-expanded','false');$('follow-counts').replaceChildren();$('follow-list').replaceChildren();$('activity-list').replaceChildren();$('follow-pages').hidden=true;$('activity-pages').hidden=true;$('candidate-activity').hidden=true;$('follow-form').hidden=true;followMessage('');}
 function setFollowContext(app){followApp=app;followPage=activityPage=1;resetFollowForm();$('follow-context').textContent=app?app.full_name:'Todas mis postulaciones';$('follow-all').hidden=!app;$('follow-filter').value=app?'all':'pending';$('follow-zone').textContent='Hora local: '+Intl.DateTimeFormat().resolvedOptions().timeZone;}
-async function openFollowups(app=null){hideFollowups();followVisible=true;setFollowContext(app);$('follow-body').hidden=false;$('follow-open').textContent='Cerrar seguimientos';$('follow-open').setAttribute('aria-expanded','true');await loadFollowups();if(app&&followVisible&&followApp?.id===app.id)$('follow-body').scrollIntoView({block:'nearest'});}
+async function openFollowups(app=null){if(activeWorkbench!=='seguimientos')showWorkbench('seguimientos');hideFollowups();followVisible=true;setFollowContext(app);$('follow-body').hidden=false;$('follow-open').textContent='Cerrar seguimientos';$('follow-open').setAttribute('aria-expanded','true');await loadFollowups();if(app&&followVisible&&followApp?.id===app.id)$('follow-body').scrollIntoView({block:'nearest'});}
 function followButton(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=followBusy;b.addEventListener('click',fn);parent.append(b);}
 function editFollowup(r){if(followBusy||!followApp)return;followEdit=r;$('follow-form-title').textContent='Reprogramar seguimiento';$('follow-save').textContent='Guardar cambio';$('follow-reset').hidden=false;$('follow-kind').value=r.kind;$('follow-due').value=localInput(r.due_at);$('follow-note').value=r.note||'';$('follow-form').scrollIntoView({block:'nearest'});}
 function followValid(r){return r&&typeof r.id==='string'&&typeof r.application_id==='string'&&typeof r.full_name==='string'&&typeof r.vacancy_label==='string'&&Object.hasOwn(labels,r.stage)&&Object.hasOwn(followKinds,r.kind)&&Object.hasOwn(followLabels,r.status)&&Number.isInteger(r.version)&&r.version>0&&Number.isFinite(Date.parse(r.due_at))&&typeof r.overdue==='boolean'&&(r.note===null||typeof r.note==='string');}
@@ -270,7 +301,7 @@ async function loadAndyReminders(){
  if(!d.enabled){$('andy-reminder-status').textContent='Desactivados. Actívalos solo si quieres ver prioridades internas en este espacio.';return;}
  if(pg>1&&!d.reminders.length){andyPage=Math.max(1,Math.ceil(d.total/100));void loadAndyReminders();return;}
  $('andy-reminder-status').textContent=d.total+' prioridades internas verificadas · '+interviewDate(d.as_of)+'.';
- for(const r of d.reminders){const card=document.createElement('article'),title=document.createElement('strong'),description=document.createElement('p'),action=document.createElement('button');card.className='andy-reminder-card';title.textContent=reminderLabels[r.reason];description.textContent=r.vacancy_label+' · '+interviewDate(r.action_at);action.type='button';action.textContent=r.source==='followup'?'Abrir seguimientos':'Abrir agenda';action.onclick=()=>{if(n!==andySeq||ws!==workspace||uid!==user)return;if(r.source==='followup'){const app=rows.find(x=>x.id===r.application_id);void openFollowups(app||null);}else{const app=rows.find(x=>x.id===r.application_id);if(app)void openInterviews(app);else if(!calendarVisible)$('calendar-open').click();}};card.append(title,description,action);$('andy-reminder-list').append(card);}
+ for(const r of d.reminders){const card=document.createElement('article'),title=document.createElement('strong'),description=document.createElement('p'),action=document.createElement('button');card.className='andy-reminder-card';title.textContent=reminderLabels[r.reason];description.textContent=r.vacancy_label+' · '+interviewDate(r.action_at);action.type='button';action.textContent=r.source==='followup'?'Abrir seguimientos':'Abrir agenda';action.onclick=()=>{if(n!==andySeq||ws!==workspace||uid!==user)return;if(r.source==='followup'){const app=rows.find(x=>x.id===r.application_id);void openFollowups(app||null);}else{const app=rows.find(x=>x.id===r.application_id);if(app)void openInterviews(app);else showWorkbench('agenda',true,true);}};card.append(title,description,action);$('andy-reminder-list').append(card);}
  if(!d.reminders.length){const p=document.createElement('p');p.textContent='Sin prioridades en las próximas 24 horas ni vencidas.';$('andy-reminder-list').append(p);}
  $('andy-reminder-pages').hidden=d.total<=100;$('andy-reminder-prev').disabled=pg<=1;$('andy-reminder-next').disabled=pg>=Math.ceil(d.total/100);$('andy-reminder-page').textContent='Página '+pg+' de '+Math.max(1,Math.ceil(d.total/100));
  }catch{if(n===andySeq){clearAndyRows();andyVersion=null;$('andy-reminder-status').textContent='No se pudo verificar tu consentimiento o tus prioridades. No se muestran datos anteriores.';}}
@@ -288,7 +319,7 @@ $('andy-reminder-toggle').addEventListener('click',async()=>{
 
 async function mutate(rpc,params,isCreate){if(busy||!workspace||!user)return;const ws=workspace,uid=user;busy=true;render();let ok=false;msg('Registrando cambio…');try{const {data,error}=await client.rpc(rpc,{p_workspace:ws,...params});ok=!error&&!!data?.id;}catch{}finally{busy=false;if(uid===user&&ws===workspace){if(ok&&isCreate)resetForm();await snapshot();if(!ok&&uid===user&&ws===workspace)msg('El cambio no se confirmó. Revisa el resultado antes de reintentar.',true);}else if(user&&workspace)render();}}
 $('create-form').addEventListener('submit',e=>{e.preventDefault();if(busy||!workspace||!user)return;const payload={p_name:$('person').value.trim(),p_phone:$('phone').value.trim(),p_vacancy_id:$('vacancy').value};if(!pending||pending.ws!==workspace||JSON.stringify(payload)!==pending.payload)pending={ws:workspace,payload:JSON.stringify(payload),id:crypto.randomUUID()};void mutate('cl360_saas_create_linked_application',{...payload,p_request:pending.id},true);});
-$('history-close').addEventListener('click',hideHistory);$('search').addEventListener('input',render);for(const id of ['executive-stage','executive-vacancy'])$(id).addEventListener('change',()=>{hideHistory();hideInterviews();if(followApp)hideFollowups();render();});$('workspace').addEventListener('change',()=>{workspace=$('workspace').value;executivePrevious=null;kpiPrevious=null;resetForm();void snapshot();});$('executive-jump-kpi').onclick=()=>{if(!kpiVisible)$('kpi-open').click();$('kpi-open').focus();};$('refresh').addEventListener('click',()=>{if(user)void spaces(user);});
+$('history-close').addEventListener('click',hideHistory);$('search').addEventListener('input',render);for(const id of ['executive-stage','executive-vacancy'])$(id).addEventListener('change',()=>{hideHistory();hideInterviews();if(followApp)hideFollowups();render();});$('workspace').addEventListener('change',()=>{workspace=$('workspace').value;executivePrevious=null;kpiPrevious=null;resetForm();void snapshot();});$('executive-jump-kpi').onclick=()=>showWorkbench('reportes',true,true);$('refresh').addEventListener('click',()=>{if(user)void spaces(user);});
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();if(!client)return;const b=e.target.querySelector('button');b.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)throw Error();session(data.session);}catch{msg('No se pudo iniciar sesión.',true);}finally{$('password').value='';b.disabled=false;}});
 $('logout').addEventListener('click',async()=>{resetAuth();try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw Error();msg('Sesión cerrada.');}catch{msg('No se pudo confirmar cierre de sesión; cierra esta pestaña.',true);}});
 if(!client){msg('Autenticación no disponible.',true);return;}

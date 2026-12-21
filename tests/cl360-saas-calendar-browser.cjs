@@ -1,4 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+async function routeArea(page,id){
+ await page.evaluate(id=>{window.history.pushState(null,'','#'+id);window.dispatchEvent(new PopStateEvent('popstate'));},id);
+ await page.locator('[data-work-area="'+id+'"]').waitFor();
+}
 const {chromium}=require('playwright-core');
 (async()=>{const executable=process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));const browser=await chromium.launch({...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']});try{
 const page=await browser.newPage({viewport:{width:1280,height:850},timezoneId:'America/New_York'});
@@ -23,6 +27,7 @@ await page.addInitScript(()=>{
  }})};
 });
 await page.goto(pathToFileURL(path.resolve(__dirname,'../saas/recruiter/index.html')).href);
+await routeArea(page,'agenda');
 await page.getByRole('button',{name:'Abrir agenda'}).click();await page.getByRole('button',{name:/Ver entrevista: Persona QA/}).waitFor();
 assert.equal(await page.locator('.calendar-day').count(),7);assert.equal(await page.locator('#calendar-grid img').count(),0);
 const first=await page.evaluate(()=>window.calendarCalls.at(-1));assert.equal(Date.parse(first.p_until)-Date.parse(first.p_from),7*86400000);

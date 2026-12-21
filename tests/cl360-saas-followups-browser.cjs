@@ -1,4 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+async function routeArea(page,id){
+ await page.evaluate(id=>{window.history.pushState(null,'','#'+id);window.dispatchEvent(new PopStateEvent('popstate'));},id);
+ await page.locator('[data-work-area="'+id+'"]').waitFor();
+}
 const {chromium}=require('playwright-core');
 (async()=>{const executable=process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));const browser=await chromium.launch({...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']});try{
 const page=await browser.newPage({viewport:{width:1280,height:850},timezoneId:'America/Mexico_City'});
@@ -21,19 +25,20 @@ await page.addInitScript(()=>{
  return{error:true};}})};
 });
 await page.goto(pathToFileURL(path.resolve(__dirname,'../saas/recruiter/index.html')).href);
+await routeArea(page,'seguimientos');
 await page.getByRole('button',{name:'Abrir seguimientos'}).click();await page.getByText('Vencido',{exact:true}).waitFor();
 await page.locator('#follow-filter').selectOption('overdue');await page.locator('.follow-card').waitFor();
 page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Completar tarea'}).click();await page.getByText('Sin seguimientos en este filtro.',{exact:true}).waitFor();
-await page.getByRole('button',{name:'Actividad y seguimiento'}).click();await page.locator('#follow-context').getByText('Persona A QA',{exact:true}).waitFor();
+await routeArea(page,'candidatos');await page.getByRole('button',{name:'Actividad y seguimiento'}).click();await page.locator('#follow-context').getByText('Persona A QA',{exact:true}).waitFor();
 await page.locator('#activity-list').getByText('Etapa · Nuevo → Contactado',{exact:false}).waitFor();
 const dates=await page.evaluate(()=>{const d=new Date(Date.now()+3*86400000);const f=x=>new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,16);return [f(d),f(new Date(d.getTime()+86400000))];});
 await page.locator('#follow-kind').selectOption('documents');await page.locator('#follow-due').fill(dates[0]);await page.locator('#follow-note').fill('<img src=x onerror=alert(1)>');await page.getByRole('button',{name:'Crear seguimiento'}).click();await page.locator('.follow-card').getByText('Persona A QA · Documentos',{exact:true}).waitFor();assert.equal(await page.locator('#follow-list img').count(),0);
 await page.getByRole('button',{name:'Reprogramar tarea'}).click();await page.locator('#follow-due').fill(dates[1]);await page.getByRole('button',{name:'Guardar cambio'}).click();await page.locator('#activity-list').getByText('Reprogramación',{exact:false}).waitFor();
 page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Cancelar tarea'}).click();await page.locator('.follow-card').getByText('Cancelado',{exact:true}).waitFor();
 assert.equal(await page.evaluate(()=>window.followCalls.length),4);assert.ok((await page.evaluate(()=>window.followCalls[1].p_due_at)).endsWith('Z'));
-await page.evaluate(()=>window.badTimeline=true);await page.getByRole('button',{name:'Actualizar'}).click();await page.getByRole('button',{name:'Actividad y seguimiento'}).click();await page.getByText('No se pudo verificar el acceso o cargar seguimientos.',{exact:false}).waitFor();assert.equal(await page.locator('.follow-card').count(),0);
-await page.evaluate(()=>{window.badTimeline=false;window.delayFollow=true;});await page.getByRole('button',{name:'Actividad y seguimiento'}).click();await page.locator('#workspace').selectOption('b');await page.getByText('Persona B QA',{exact:true}).waitFor();await page.waitForTimeout(500);assert.equal(await page.locator('#follow-body').isVisible(),false);assert.equal(await page.locator('.follow-card').count(),0);
-await page.getByRole('button',{name:'Abrir seguimientos'}).click();await page.getByText('Sin seguimientos en este filtro.',{exact:true}).waitFor();
+await page.evaluate(()=>window.badTimeline=true);await page.getByRole('button',{name:'Actualizar'}).click();await routeArea(page,'candidatos');await page.getByRole('button',{name:'Actividad y seguimiento'}).click();await page.getByText('No se pudo verificar el acceso o cargar seguimientos.',{exact:false}).waitFor();assert.equal(await page.locator('.follow-card').count(),0);
+await page.evaluate(()=>{window.badTimeline=false;window.delayFollow=true;});await routeArea(page,'candidatos');await page.getByRole('button',{name:'Actividad y seguimiento'}).click();await page.locator('#workspace').selectOption('b');await routeArea(page,'candidatos');await page.getByText('Persona B QA',{exact:true}).waitFor();await page.waitForTimeout(500);assert.equal(await page.locator('#follow-body').isVisible(),false);assert.equal(await page.locator('.follow-card').count(),0);
+await routeArea(page,'seguimientos');await page.getByRole('button',{name:'Abrir seguimientos'}).click();await page.getByText('Sin seguimientos en este filtro.',{exact:true}).waitFor();
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#follow-body').isVisible(),false);
 console.log('PASS: overdue queue, completion, candidate timeline, create/reschedule/cancel, safe text, stale/foreign responses, mobile and logout (mock RPC)');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

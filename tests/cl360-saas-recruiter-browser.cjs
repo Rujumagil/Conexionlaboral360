@@ -1,4 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+async function routeArea(page,id){
+ await page.evaluate(id=>{window.history.pushState(null,'','#'+id);window.dispatchEvent(new PopStateEvent('popstate'));},id);
+ await page.locator('[data-work-area="'+id+'"]').waitFor();
+}
 let lib;try{lib=require('playwright-core')}catch{lib=require('playwright')}
 (async()=>{const executable=process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));const browser=await lib.chromium.launch({...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']});try{
 const page=await browser.newPage({viewport:{width:1200,height:850}});
@@ -7,7 +11,7 @@ await page.addInitScript(()=>{const rows={a:[],b:[]};const events={};const sessi
 await page.goto(pathToFileURL(path.resolve(__dirname,'../saas/recruiter/index.html')).href);
 await page.getByRole('button',{name:'Registrar',exact:true}).waitFor();
 assert.equal(await page.locator('#workspace option').count(),2);
-await page.locator('#person').fill('<img src=x onerror=alert(1)>');await page.locator('#phone').fill('3312345678');await page.locator('#vacancy').selectOption('v1');await page.getByRole('button',{name:'Registrar',exact:true}).click();
+await routeArea(page,'candidatos');await page.locator('#person').fill('<img src=x onerror=alert(1)>');await page.locator('#phone').fill('3312345678');await page.locator('#vacancy').selectOption('v1');await page.getByRole('button',{name:'Registrar',exact:true}).click();
 await page.getByRole('button',{name:'Cambiar etapa'}).waitFor();assert.equal(await page.locator('#applications img').count(),0);
 await page.getByRole('button',{name:'Cambiar etapa'}).click();await page.locator('#applications td').getByText('Contactado',{exact:true}).waitFor();
 await page.getByRole('button',{name:'Historial',exact:true}).click();await page.locator('#events').getByText('Nuevo → Contactado',{exact:false}).waitFor();
