@@ -81,6 +81,9 @@ if(thayMode){
  document.querySelector(".intro h1").textContent="Hablemos de tu vacante";
  document.querySelector(".intro p").textContent="Revisa el puesto elegido y completa tu preentrevista. La decisión final la toma el equipo de reclutamiento.";
  $("question-help").textContent="Puedes preguntar por la vacante elegida. No escribas datos personales en este cuadro.";
+ $("fly-consent").checked=false;
+ $("fly-consent-wrap").hidden=true;
+ $("fly-consent-wrap").style.display="none";
 }
 const campaignAttribution=(()=>{const q=new URLSearchParams(location.search);const out={};for(const k of ["utm_source","utm_medium","utm_campaign","utm_content","utm_term"]){const v=q.get(k)||"";if(/^[a-zA-Z0-9_.-]{1,100}$/.test(v))out[k]=v;}if(securityCampaign)out.campana="guardias-de-seguridad";return out;})();
 if(new URLSearchParams(location.search).get("embed")==="1"||new URLSearchParams(location.search).get("mobile")==="1"){document.body.classList.add("compact-chat");document.querySelector("header").hidden=true;document.querySelector(".intro").hidden=true;document.querySelector("main").style.margin="8px auto";}
@@ -94,15 +97,15 @@ const labels={si:"Sí",no:"No",prefiero_comentarlo:"Prefiero comentarlo con Astr
 function scrollChat(){const box=$("messages");box.scrollTop=box.scrollHeight;}
 function bubble(text,who="assistant"){
  const el=document.createElement("div");el.className="bubble "+who;
- if(phase!=="done"&&(who==="assistant"||who==="candidate")&&typeof text==="string"&&text.trim()&&browserTranscript.length<40){
+ if(!thayMode&&phase!=="done"&&(who==="assistant"||who==="candidate")&&typeof text==="string"&&text.trim()&&browserTranscript.length<40){
   browserTranscript.push({role:who==="assistant"?"fly":"candidate",body:text.trim().slice(0,750)});
  }
  const label=document.createElement("span");label.className="who";label.textContent=who==="assistant"?assistantName:"Tú";
  el.append(label,document.createTextNode(text));$("messages").append(el);scrollChat();return el;
 }
-function say(text){bubble(text,"candidate");}
+function say(text){if(!thayMode)bubble(text,"candidate");}
 function setPhase(stage){
- phase=stage;version++;$("controls").replaceChildren();
+ phase=stage;version++;$("controls").replaceChildren();if(thayMode)$("messages").replaceChildren();
  const progress={loading:0,introName:0,introPhone:0,choose:0,experience:15,details:30,availability:45,zone:60,contact:75,review:90,done:100};
  const titles={loading:"Bienvenida",introName:"Presentación",introPhone:"Contacto opcional",choose:"Elegir vacante",experience:"Conociéndote",details:"Tu experiencia",availability:"Disponibilidad",zone:"Tu zona",contact:"Datos de contacto",review:"Confirmación",done:"Registro listo"};
  $("progress").style.width=(progress[stage]??0)+"%";$("steps").textContent=titles[stage]||"Conversación";
@@ -233,7 +236,8 @@ async function askThayName(){
  });
 }
 async function askThayPermission(){
- await stage("thayPermission","Gracias, "+firstName()+". ¿Autorizas que el equipo de G&C use tu número para darte seguimiento únicamente sobre "+selected.title+"?",()=>{
+ await stage("thayPermission","Gracias, "+firstName()+". ¿Estás de acuerdo en que compartamos tus datos con el reclutador asignado para que te contacte solo por esta vacante?",()=>{
+  const privacy=document.createElement("a");privacy.href="../aviso-candidatos.html";privacy.target="_blank";privacy.rel="noopener noreferrer";privacy.textContent="Ver aviso de privacidad";privacy.className="action secondary";$("controls").append(privacy);
   option("Sí, autorizo el contacto",()=>{thayConsent=true;return askContact();},"gold");
   option("Prefiero no compartir mi teléfono",()=>{
    thayConsent=false;answers.phone="";
@@ -328,29 +332,40 @@ async function askZone(){
 }
 async function askContact(){
  if(thayMode&&!thayConsent)return askThayPermission();
- await stage("contact",answers.name&&answers.phone?"¡Ya casi terminamos! Vamos a confirmar tu nombre completo y teléfono para registrar tu postulación con tu autorización.":answers.name?"¡Ya casi terminamos, "+firstName()+"! Para que Astrid pueda dar seguimiento, necesito tu número de contacto y que confirmes tu nombre completo. Solo se guardarán si autorizas la postulación.":"Ya casi terminamos. Para que Astrid pueda revisar tu postulación y darle seguimiento, ¿me compartes tu nombre completo y un teléfono de contacto? Solo los guardaremos con tu autorización.",()=>{
+ await stage("contact",thayMode?"¿Cuál es tu teléfono o WhatsApp para dar seguimiento a esta vacante?":answers.name&&answers.phone?"¡Ya casi terminamos! Vamos a confirmar tu nombre completo y teléfono para registrar tu postulación con tu autorización.":answers.name?"¡Ya casi terminamos, "+firstName()+"! Para que Astrid pueda dar seguimiento, necesito tu número de contacto y que confirmes tu nombre completo. Solo se guardarán si autorizas la postulación.":"Ya casi terminamos. Para que Astrid pueda revisar tu postulación y darle seguimiento, ¿me compartes tu nombre completo y un teléfono de contacto? Solo los guardaremos con tu autorización.",()=>{
   const form=document.createElement("form");form.id="intake-form";
   form.innerHTML='<label class="label" for="full-name">Tu nombre completo</label><input id="full-name" class="field" autocomplete="name" maxlength="120" minlength="3" required placeholder="¿Cómo te llamas?">'+
   '<label class="label" for="phone">Tu teléfono o WhatsApp</label><input id="phone" class="field" type="tel" autocomplete="tel" maxlength="25" inputmode="tel" required placeholder="10 dígitos">'+
   '<div class="hidden" aria-hidden="true"><label for="website">Dejar vacío</label><input id="website" autocomplete="off" tabindex="-1"></div>'+
-  '<label class="privacy"><input type="checkbox" id="consent" required><span>Autorizo a Conexión Laboral 360 a utilizar mis datos exclusivamente para gestionar esta postulación y contactarme durante el proceso. Consulté la <a href="../aviso-candidatos.html" target="_blank" rel="noopener noreferrer">información de privacidad</a>.</span></label>'+
+  (thayMode?"":'<label class="privacy"><input type="checkbox" id="consent" required><span>Autorizo a Conexión Laboral 360 a utilizar mis datos exclusivamente para gestionar esta postulación y contactarme durante el proceso. Consulté la <a href="../aviso-candidatos.html" target="_blank" rel="noopener noreferrer">información de privacidad</a>.</span></label>'+
   '<label class="privacy"><input type="checkbox" id="live-chat-consent"><span>También quiero continuar por este chat con Astrid después de postularme. Autorizo que los mensajes nuevos se guarden en mi expediente. Necesitaré mantener abierta esta conversación para recibir respuestas.</span></label>'+
-  '<label class="privacy"><input type="checkbox" id="history-consent"><span>Autorizo guardar en mi expediente una copia de la conversación que tuve con '+assistantName+' en este navegador, para que Astrid pueda revisar mis preguntas y respuestas.</span></label>'+
+  '<label class="privacy"><input type="checkbox" id="history-consent"><span>Autorizo guardar en mi expediente una copia de la conversación que tuve con '+assistantName+' en este navegador, para que Astrid pueda revisar mis preguntas y respuestas.</span></label>')+
   '<p class="error" id="contact-error" role="alert"></p><button type="submit" class="action gold">Continuar</button>';
   $("controls").append(form);$("full-name").value=answers.name;$("phone").value=answers.phone;
   form.addEventListener("submit",e=>{
    e.preventDefault();const name=$("full-name").value.trim().replace(/\s+/g," ");
    const phone=$("phone").value.replace(/[^+0-9]/g,"");
-   if(name.length<3||! /^\+?[0-9]{10,15}$/.test(phone)||!$("consent").checked){
+   const consent=thayMode?thayConsent:$("consent").checked;
+   if(name.length<3||! /^\+?[0-9]{10,15}$/.test(phone)||!consent){
     $("contact-error").textContent="¿Me ayudas a verificar tu nombre, teléfono y autorización?";return;
    }
-   answers.name=name;answers.phone=phone;answers.consent=true;answers.liveChatConsent=$("live-chat-consent").checked;answers.historyConsent=$("history-consent").checked;answers.website=$("website").value;
+   answers.name=name;answers.phone=phone;answers.consent=consent;
+   answers.liveChatConsent=!thayMode&&$("live-chat-consent").checked;
+   answers.historyConsent=!thayMode&&$("history-consent").checked;answers.website=$("website").value;
    say("Soy "+firstName()+". Quiero registrar mi postulación y autorizo el contacto.");askReview();
   });
  });
 }
 async function askReview(){
  const name=firstName();
+ if(thayMode){
+  await stage("review","¿Quieres enviar tu postulación para "+selected.title+"?",()=>{
+   const error=errorLine();error.id="send-error";
+   option("Sí, enviar mi postulación",submit,"gold");
+   option("Quiero corregir mis datos",askContact);
+  });
+  return;
+ }
  await stage("review","¡Gracias, "+name+"! ✨ Ya tengo lo necesario. Te muestro un resumen para que revises que todo esté bien antes de enviarlo al equipo.",()=>{
   const card=document.createElement("div");card.className="completion";card.style.background="#f4f8ff";card.style.borderColor="#c3d8ed";card.style.color="var(--ink)";
   card.style.whiteSpace="pre-wrap";
@@ -382,6 +397,12 @@ async function submit(){
     "No pude guardar tu registro. Inténtalo de nuevo; no lo enviaré dos veces por mi cuenta.");
   }
   setPhase("done");
+  if(thayMode){
+   $("question-form").style.display="none";
+   await reply("Recibimos tu postulación para "+selected.title+". El reclutador asignado revisará tu información y podrá contactarte para el siguiente paso.");
+   option("Ver más vacantes",showJobs,"gold");
+   return;
+  }
   await reply("¡Listo, "+firstName()+"! 🎉 Tu postulación se registró correctamente. Gracias por platicar conmigo.");
   if(flyUsedWithConsent&&!data.flyHistoryLinked)await reply("Tu registro se guardó. No pude adjuntar las preguntas libres; Astrid sí podrá consultar el resumen de tu preentrevista.");
   if(answers.historyConsent&&!data.flyHistoryCount&&!data.browserTranscriptCount)await reply("El registro está guardado, pero no pude adjuntar la copia de esta conversación. Astrid sí podrá consultar los datos de tu postulación.");
