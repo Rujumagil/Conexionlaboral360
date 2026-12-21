@@ -196,11 +196,14 @@ test("demo requires no registration and existing RH access remains separate",()=
  const section=home.match(/<section[^>]*id="prueba"[\s\S]*?<\/section>/)?.[0];
  assert.ok(section);
  assert.equal((home.match(/href="#prueba"/g)||[]).length,1);
+ assert.match(home, /href="#prueba">Solicitar demo guiada/);
+ assert.match(section, /id="solicitar-demo"[^>]+>Solicitar demo guiada/);
+ assert.match(section, /La activación no es automática/);
  assert.match(section,/datos ficticios/);
  assert.match(section,/30 días desde que activamos tu acceso/);
  assert.match(section,/Sin tarjeta/);
  assert.match(section,/Sin cobros automáticos/);
- assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["demo-tableros/","saas/alta/","crm/?elegir=1"]);
+ assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["https://proyectocompas.app/diagnostico?utm_source=conexionlaboral360&amp;utm_medium=referral&amp;utm_campaign=reclutamiento_inteligente","demo-tableros/","saas/alta/","crm/?elegir=1"]);
  assert.match(section,/Probar la demo sin registro/);
  assert.match(read("demo-tableros/index.html"),/ENTORNO DEMO · DATOS FICTICIOS/);
  assert.doesNotMatch(section,/diagnóstico|stripe|checkout|<form|supabase|Acceso inmediato/i);
