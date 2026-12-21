@@ -45,11 +45,11 @@ test('only the exact authenticated vacancy recruiter can configure a ready THAY 
   (public_ref,workspace_id,vacancy_id,assigned_user_id,notice_version,mode,enabled,entitlement_verified_until,first_published_at,closes_at)
   values($1,$2,$3,$4,$5,'customer',true,now()+interval '4 hours',now()-interval '1 minute',now()+interval '3 hours')`,[alias,workspace,vacancy,owner,version]);
  }
- async function review(workspace,vacancy,version,digest,verified){
+ async function review(workspace,vacancy,version,digest,verified,alias,person){
   await db.query(`insert into cl360_saas_private.thay_publication_review
-  (workspace_id,vacancy_id,notice_version,notice_digest,reviewed_at,web_flow_verified_until,checked_owner_and_domicile,checked_purpose_and_fields,checked_rights_and_changes,checked_retention_and_contact,checked_exact_handoff,checked_general_location,
+  (workspace_id,vacancy_id,notice_version,notice_digest,route_ref,reviewed_recipient,reviewed_at,web_flow_verified_until,checked_owner_and_domicile,checked_purpose_and_fields,checked_rights_and_changes,checked_retention_and_contact,checked_exact_handoff,checked_general_location,
    company_name,job_title,municipality,region)
-  values($1,$2,$3,$4,now(),now()+interval '2 hours',$5,true,true,true,true,true,'Empresa de prueba','Operación','San Nicolás de los Garza','Nuevo León')`,[workspace,vacancy,version,digest,verified]);
+  values($1,$2,$3,$4,$6,$7,now(),now()+interval '2 hours',$5,true,true,true,true,true,'Empresa de prueba','Operación','San Nicolás de los Garza','Nuevo León')`,[workspace,vacancy,version,digest,verified,alias,person]);
  }
  const denied=e=>e.code==='42501';
  assert.equal(await ready(rA),null);
@@ -59,9 +59,9 @@ test('only the exact authenticated vacancy recruiter can configure a ready THAY 
  await prepare(rPeer,wA,vPeer,workerB,'av-peer-v1',dPeer);
  assert.equal(await ready(rA),null);
  await assert.rejects(configure(workerA,wA,vA,0),e=>e.code==='42501'&&/publication_not_ready/.test(e.message));
- await review(wA,vA,'av-a-v1',dA,false);
- await review(wB,vB,'av-b-v1',dB,true);
- await review(wA,vPeer,'av-peer-v1',dPeer,true);
+ await review(wA,vA,'av-a-v1',dA,false,rA,workerA);
+ await review(wB,vB,'av-b-v1',dB,true,rB,workerB);
+ await review(wA,vPeer,'av-peer-v1',dPeer,true,rPeer,workerB);
  assert.equal(await ready(rA),null);
  await db.query(`update cl360_saas_private.thay_publication_review set checked_owner_and_domicile=true where workspace_id=$1 and vacancy_id=$2`,[wA,vA]);
  await db.query('update auth.users set email_confirmed_at=null where id=$1',[workerA]);
@@ -88,6 +88,16 @@ test('only the exact authenticated vacancy recruiter can configure a ready THAY 
  await assert.rejects(configure(workerA,wA,vA,3),denied);
  await db.query('update cl360_saas_private.thay_publication_review set web_flow_verified_until=now() where workspace_id=$1 and vacancy_id=$2',[wB,vB]);
  assert.equal(await board(rB),null);
+ await db.query("insert into cl360_saas_vacancy_recruiters values($1,$2,$3,true)",[wA,vA,workerB]);
+ await db.query("update cl360_saas_private.intake_route_registry set assigned_user_id=$2 where public_ref=$1",[rA,workerB]);
+ await db.query("update cl360_saas_private.intake_notice_policy set digest=$3 where workspace_id=$1 and vacancy_id=$2",[wA,vA,dA]);
+ assert.equal(await ready(rA),null); // Old handoff review was for another recruiter.
+ await db.query("update cl360_saas_private.thay_publication_review set reviewed_recipient=$3 where workspace_id=$1 and vacancy_id=$2",[wA,vA,workerB]);
+ assert.ok(await ready(rA));
+ assert.equal(await board(rA),null); // Old publication was not made by the new recipient.
+ await assert.rejects(configure(workerA,wA,vA,3),denied);
+ assert.deepEqual(await configure(workerB,wA,vA,3),{public_ref:rA,published:true,revision:4});
+ assert.ok(await board(rA));
  const noApi=(await db.query(`select not has_function_privilege('anon','cl360_saas_private.thay_publication_card(uuid)','execute') anon,
   not has_function_privilege('authenticated','cl360_saas_private.thay_publication_set(uuid,uuid,integer,boolean)','execute') auth,
   not has_function_privilege('service_role','cl360_saas_private.thay_publication_set(uuid,uuid,integer,boolean)','execute') service`)).rows[0];

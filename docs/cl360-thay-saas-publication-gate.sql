@@ -5,6 +5,8 @@ create table if not exists cl360_saas_private.thay_publication_review (
  workspace_id uuid not null,
  vacancy_id uuid not null,
  notice_version text not null,
+ route_ref uuid not null references cl360_saas_private.intake_route_registry(public_ref) on delete restrict,
+ reviewed_recipient uuid not null,
  notice_digest text not null check(notice_digest ~ '^[0-9a-f]{64}$'),
  reviewed_at timestamptz,
  web_flow_verified_until timestamptz,
@@ -52,7 +54,8 @@ as $pub$
  join cl360_saas_private.intake_notice_policy n on (n.workspace_id,n.vacancy_id,n.version)=(r.workspace_id,r.vacancy_id,r.notice_version)
  join cl360_saas_private.thay_publication_review x
    on (x.workspace_id,x.vacancy_id,x.notice_version,x.notice_digest)=(r.workspace_id,r.vacancy_id,r.notice_version,r.notice_digest)
- where x.reviewed_at>=n.approved_at and x.reviewed_at<=now()
+ where x.route_ref=r.public_ref and x.reviewed_recipient=r.assigned_user_id
+ and x.reviewed_at>=n.approved_at and x.reviewed_at<=now()
  and x.web_flow_verified_until>now()
  and x.checked_owner_and_domicile and x.checked_purpose_and_fields and x.checked_rights_and_changes
  and x.checked_retention_and_contact and x.checked_exact_handoff and x.checked_general_location
@@ -90,7 +93,8 @@ begin
  if p_revision<>coalesce(prior_state.revision,0) then raise exception 'publication_conflict' using errcode='40001';end if;
  if p_publish and not exists(select 1 from cl360_saas_private.thay_publication_ready(route_id)) then
   raise exception 'publication_not_ready' using errcode='42501';end if;
- if p_publish is not distinct from coalesce(prior_state.visible,false) then
+ if p_publish is not distinct from coalesce(prior_state.visible,false)
+ and (not p_publish or prior_state.actor_user_id=actor) then
   return jsonb_build_object('public_ref',route_id,'published',p_publish,'revision',coalesce(prior_state.revision,0));end if;
  next_version:=coalesce(prior_state.revision,0)+1;
  insert into cl360_saas_private.thay_publication_state(public_ref,visible,revision,actor_user_id)
@@ -112,6 +116,8 @@ as $pub$
  select card.* from cl360_saas_private.thay_publication_state s
  cross join lateral cl360_saas_private.thay_publication_ready(s.public_ref) card
  where s.public_ref=p_public_ref and s.visible
+ and exists(select 1 from cl360_saas_private.intake_route_lookup(s.public_ref::text) route
+   where route.assigned_user_id=s.actor_user_id)
 $pub$;
 revoke all on function cl360_saas_private.thay_publication_ready(uuid),
  cl360_saas_private.thay_publication_card(uuid),cl360_saas_private.thay_publication_set(uuid,uuid,integer,boolean)
