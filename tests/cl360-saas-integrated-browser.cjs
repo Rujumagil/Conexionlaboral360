@@ -4,6 +4,7 @@ async function routeArea(page,id){
  await page.locator('[data-work-area="'+id+'"]').waitFor();
 }
 const {chromium}=require('playwright-core');
+const proveThayFixtureRoutes=require('./fixtures/cl360-thay-journey.cjs');
 const root=path.resolve(__dirname,'..'),A='00000000-0000-0000-0000-00000000000a',B='00000000-0000-0000-0000-00000000000b';
 const actor=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
@@ -187,5 +188,22 @@ console.log('PASS: Supervisor opted in, three staff, aggregate only, own workspa
 const countSql="select (select count(*) from public.cl360_saas_applications) apps,(select count(*) from public.cl360_saas_interview_events) interview_events,(select count(*) from public.cl360_saas_followup_events) followup_events,(select count(*) from public.cl360_saas_andy_reminder_consent_events) consent_events,(select legacy_note from public.cl360_weekly_work_records where id='legacy-sentinel') legacy";
 const before=(await db.query(countSql)).rows[0];for(const step of steps)await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-'+step+'.sql'),'utf8'));assert.deepEqual((await db.query(countSql)).rows[0],before);
 console.log('PASS: Chromium to real local SQL: register, schedule, confirm, reschedule, day/week/month calendar, followup, ANDY consent, KPI, completion, history, multi-company denial, reassignment, hire attribution, organization suspension, logout, mobile, idempotent installation and unchanged legacy sentinel');
+const handoffs=await proveThayFixtureRoutes({
+ a:{listing:'demo-gc',organization:'G&C',recipient:'Astrid QA',workspace:A,owner:actor(1),recruiter:actor(2),code:'THAY-GC',title:'Guardia QA',zone:'Zapopan',shift:'12x36'},
+ b:{listing:'demo-qualtia',organization:'Eterni · Qualtia',recipient:'Eterni QA',workspace:B,owner:actor(4),recruiter:actor(5),code:'THAY-QA',title:'Operario QA',zone:'San Nicolás de los Garza',shift:'8 horas rotativo'},
+ rpc,
+ createVacancy:v=>as(v.owner,"select public.cl360_saas_create_vacancy($1,$2,$3,$4,1) value",[v.workspace,v.code,v.title,v.zone]),
+ assignVacancy:(v,id)=>as(v.owner,"select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true) value",[v.workspace,id,v.recruiter]),
+});
+const deliveries=[{who:actor(2),name:'prueva 1',other:'prueva 2',vacancy:'Guardia QA'},{who:actor(5),name:'prueva 2',other:'prueva 1',vacancy:'Operario QA'}];
+for(const v of deliveries){
+ const view=await open(v.who);
+ await view.locator('.home-shortcuts a[href="#thay"]').click();
+ await view.locator('#thay-vacancy').selectOption({label:v.vacancy});
+ await view.locator('#thay-queue').getByText(v.name,{exact:true}).waitFor();
+ assert.equal(await view.locator('#thay-queue').getByText(v.other,{exact:true}).count(),0);
+ await view.close();
+}
+console.log('THAY QA: '+JSON.stringify(handoffs));
 console.log(JSON.stringify(before));
 }finally{if(browser)await browser.close();await db.close()}})().catch(e=>{console.error(e);process.exit(1)});
