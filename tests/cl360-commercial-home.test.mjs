@@ -46,7 +46,7 @@ test("historic applicant fragments preserve query and prefix on Cloudflare and P
   }
 });
 test("commercial anchors stay on the current page", () => {
-  for (const hash of ["", "#inicio", "#contenido", "#flujo", "#demo", "#preguntas", "#https://example.invalid"]) {
+  for (const hash of ["", "#inicio", "#contenido", "#flujo", "#demo", "#proceso", "#resultados", "#preguntas", "#https://example.invalid"]) {
     runInNewContext(redirect, { URL, location: { href: "https://conexionlaboral360.app/" + hash, hash, search: "", replace: () => assert.fail(hash) } });
   }
   for (const [, id] of home.matchAll(/href="#([^"]+)"/g)) assert.ok(home.includes('id="' + id + '"'), id);
@@ -54,7 +54,8 @@ test("commercial anchors stay on the current page", () => {
 
 test("human photography loads from the same site with alt text and an accessible section outline", () => {
   assert.equal((home.match(/<h1\b/g) ?? []).length, 1);
-  assert.equal((home.match(/<h2[^>]*class="sr-only"/g) ?? []).length, 4);
+  assert.equal((home.match(/<h2[^>]*class="sr-only"/g) ?? []).length, 0);
+  assert.ok((home.match(/<h2\b/g) ?? []).length >= 7);
   for (const path of ["assets/cl360-rh-colaboracion.webp", "assets/cl360-rh-equipo.webp"]) {
     const tag = [...home.matchAll(/<img\b[^>]*>/g)].find(([value]) => value.includes(path));
     assert.ok(tag && /alt="[^"]+"/.test(tag[0]), path);
@@ -157,4 +158,15 @@ test("the dashboard gallery uses the two fictional-data demo captures and links 
     assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
     assert.ok(bytes.length < 100000, path);
   }
+});
+
+
+test("commercial homepage presents a complete process, measurable outcomes and a product-first hero", () => {
+  for (const stage of ["Captación", "Preentrevista", "Entrevista", "Seguimiento", "Contratación"]) assert.ok(home.includes("<h3>"+stage+"</h3>"));
+  assert.equal((home.match(/class="process-node"/g) ?? []).length,5);
+  assert.match(home,/class="product-hero"/);
+  assert.match(home,/Cifras ficticias/);
+  assert.match(home,/Excel o PDF/);
+  assert.match(home,/id="resultados"/);
+  assert.match(home,/Coordinador/);
 });
