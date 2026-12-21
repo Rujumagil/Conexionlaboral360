@@ -114,8 +114,9 @@ begin
  if current_hits is null then raise exception 'intake_limit' using errcode='54000'; end if;
  if (select count(*) from cl360_saas_private.qual_intake_queue q where q.workspace_id=r.workspace_id and q.vacancy_id=r.vacancy_id and q.taken_at is null)>=250
  then raise exception 'intake_limit' using errcode='54000'; end if;
- insert into cl360_saas_private.qual_intake_queue(id,workspace_id,vacancy_id,recruiter_id,name,phone,dedupe,notice_version)
- values(p_request,r.workspace_id,r.vacancy_id,r.recruiter_id,btrim(p_name),p_phone,p_dedupe,p_version)
+ insert into cl360_saas_private.qual_intake_queue(id,workspace_id,vacancy_id,recruiter_id,name,phone,dedupe,notice_version,screening)
+ values(p_request,r.workspace_id,r.vacancy_id,r.recruiter_id,btrim(p_name),p_phone,p_dedupe,p_version,
+ jsonb_build_object('traslado',p_screening->>'traslado','experiencia',p_screening->>'experiencia','disponibilidad',p_screening->>'disponibilidad'))
  on conflict do nothing;
  return true;
 end
