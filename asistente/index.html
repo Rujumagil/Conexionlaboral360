@@ -308,7 +308,7 @@ async function askDetails(){
 async function askAvailability(){
  const response=answers.experience_level==="si"?"Gracias por contarme.":"Gracias por compartirlo conmigo.";
  await stage("availability",thayMode?response+" ¿Tienes disponibilidad de horario o prefieres confirmarla con RH? El turno exacto está por confirmar.":response+" El horario anunciado es "+selected.shift+". ¿Cómo te quedaría? Si no te acomoda, Astrid puede revisar otras opciones contigo.",()=>{
-  [["Me funciona el turno","si"],["Por ahora no puedo","no"],["Necesito revisarlo","consultar"]].forEach(([text,value])=>
+  (thayMode?[["Tengo disponibilidad","si"],["Tengo horarios limitados","no"],["Necesito revisarlo","consultar"]]:[["Me funciona el turno","si"],["Por ahora no puedo","no"],["Necesito revisarlo","consultar"]]).forEach(([text,value])=>
    option(text,()=>{answers.availability=value;say(text);askZone();})
   );
  });
@@ -355,7 +355,7 @@ async function askReview(){
   const card=document.createElement("div");card.className="completion";card.style.background="#f4f8ff";card.style.borderColor="#c3d8ed";card.style.color="var(--ink)";
   card.style.whiteSpace="pre-wrap";
   card.textContent="Vacante: "+selected.title+"\nNombre: "+answers.name+"\nTeléfono: "+answers.phone+
-   "\nExperiencia: "+answers.experience+"\nTurno: "+(answers.availability==="si"?"Me funciona":answers.availability==="no"?"No disponible por ahora":"Necesito revisarlo")+
+   "\nExperiencia: "+answers.experience+"\nTurno: "+(thayMode?(answers.availability==="si"?"Disponibilidad indicada; horario por confirmar":answers.availability==="no"?"Disponibilidad limitada; revisar con RH":"Por confirmar con RH"):(answers.availability==="si"?"Me funciona":answers.availability==="no"?"No disponible por ahora":"Necesito revisarlo"))+
    "\nZona: "+(answers.preferred_zone||"Sin preferencia");$("controls").append(card);
   const error=errorLine();error.id="send-error";
   option("Sí, enviar mi postulación",submit,"gold");
