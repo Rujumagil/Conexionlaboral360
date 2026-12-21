@@ -94,4 +94,68 @@ do $$ begin
  or (select count(*) from public.cl360_saas_memberships)<>0
  then raise exception 'preparation leaked access or created duplicates'; end if;
 end $$;
+
+insert into public.profiles(id,display_name) values
+ ('00000000-0000-4000-8000-000000000701','Reclutador ficticio'),
+ ('00000000-0000-4000-8000-000000000702','Otra persona ficticia');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000702","aal":"aal2"}',true);
+do $$ begin
+ begin
+ perform public.cl360_saas_activate_trial('00000000-0000-4000-8000-000000000701');
+ raise exception 'non-operator activation succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000703","aal":"aal2"}',true);
+do $$ declare first jsonb; second jsonb; begin
+ first:=public.cl360_saas_activate_trial('00000000-0000-4000-8000-000000000701');
+ second:=public.cl360_saas_activate_trial('00000000-0000-4000-8000-000000000701');
+ if first->>'activated'<>'true' or second->>'activated'<>'false' or first->>'expires_at'<>second->>'expires_at'
+ then raise exception 'activation duplicate or expiry changed'; end if;
+ perform set_config('cl360.qa_workspace',first->>'workspace_id',true);
+end $$;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000701"}',true);
+do $$ declare w uuid:=current_setting('cl360.qa_workspace')::uuid; begin
+ if public.cl360_saas_my_trial()->>'state' is distinct from 'active' or jsonb_array_length(public.cl360_saas_my_workspaces())<>1
+ or jsonb_array_length(public.cl360_saas_my_vacancies(w))<>1 then raise exception 'trial not visible to owner'; end if;
+ begin
+ perform public.cl360_saas_andy_reminder_consent(w,true,0);
+ raise exception 'trial enabled automation';
+ exception when insufficient_privilege then null;
+ end;
+ if public.cl360_saas_recruiter_snapshot(w) is null then raise exception 'missing snapshot'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000702"}',true);
+do $$ declare w uuid:=current_setting('cl360.qa_workspace')::uuid; begin
+ if public.cl360_saas_my_trial() is not null or jsonb_array_length(public.cl360_saas_my_workspaces())<>0 then raise exception 'trial visible to another user'; end if;
+ begin
+ perform public.cl360_saas_recruiter_snapshot(w);
+ raise exception 'cross-tenant snapshot succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+reset role;
+do $$ begin
+ if (select count(*) from public.workspace_members where status='active')<>0
+ or (select count(*) from public.workspaces where status='active')<>0
+ or (select count(*) from public.cl360_saas_vacancies)<>1
+ or (select count(*) from public.cl360_saas_invitations)<>0 then raise exception 'activation escaped CL360 scope'; end if;
+end $$;
+update public.cl360_saas_trial_access set activated_at=now()-interval '721 hours',expires_at=now()-interval '1 hour';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000701"}',true);
+do $$ declare w uuid:=current_setting('cl360.qa_workspace')::uuid; begin
+ if public.cl360_saas_my_trial()->>'state' is distinct from 'expired' or jsonb_array_length(public.cl360_saas_my_workspaces())<>0 then raise exception 'expired trial access persisted'; end if;
+ begin
+ perform public.cl360_saas_my_vacancies(w);
+ raise exception 'expired user can read vacancies';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+ perform public.cl360_saas_create_application(w,gen_random_uuid(),'Persona ficticia','','Vacante');
+ raise exception 'expired user can write applications';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
 rollback;

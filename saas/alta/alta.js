@@ -31,7 +31,21 @@ async function load(){
  if(n!==seq)return;
  if(rv.error){message('El registro de prueba no está disponible. No se guardaron datos.');return;}
  person=u.id;
- if(rv.data){pending();return;}
+ if(rv.data){
+  pending();
+  const state=await client.rpc('cl360_saas_my_trial');
+  if(n!==seq)return;
+  if(state.data?.state==='active'){
+   const expiry=new Date(state.data.expires_at);
+   if(Number.isFinite(expiry.getTime())){
+    message('Tu prueba ya está activa. Termina el '+new Intl.DateTimeFormat('es-MX',{dateStyle:'long',timeStyle:'short',timeZone:'America/Mexico_City'}).format(expiry)+'. ');
+    const link=document.createElement('a');link.href='../recruiter/';link.textContent='Abrir mi espacio';q('status').append(link);
+   }
+  }else if(state.data?.state==='expired'||state.data?.state==='closed'){
+   message('Tu periodo de prueba ya terminó. No se hizo ningún cobro.');
+  }
+  return;
+ }
  message('');form.hidden=false;
 }
 form.addEventListener('submit',async ev=>{
