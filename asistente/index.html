@@ -398,6 +398,7 @@ async function submit(){
    body:JSON.stringify({name:answers.name,phone:answers.phone,job:selected.slug,experience:answers.experience,
     consent:answers.consent,website:answers.website||"",attribution:campaignAttribution,
     flyConsent:flyUsedWithConsent,liveChatConsent:answers.liveChatConsent,historyConsent:answers.historyConsent===true,transcript:answers.historyConsent===true?(thayMode?thayWebTranscript:browserTranscript).slice(0,40):[],flySessionId:(flyUsedWithConsent||answers.liveChatConsent||answers.historyConsent)?flySession:null,
+    intakeFlow:thayMode?"thay_web_v1":undefined,
     screening:{experience_level:answers.experience_level,availability:answers.availability,preferred_zone:answers.preferred_zone}})
   });
   const data=await response.json().catch(()=>({}));

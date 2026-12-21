@@ -2850,18 +2850,19 @@ function renderWeeklyWork(pilot=null){
    void (async()=>{
     try{
      const from=p.start+"T00:00:00-06:00",until=appointmentShiftDay(p.start,7)+"T00:00:00-06:00";
-     const count=async contacted=>{
+     const count=async kind=>{
       let q=db.from("cl360_candidates").select("id",{count:"exact",head:true}).eq("workspace_id",WS).eq("assigned_user_id",actor).gte("created_at",from).lt("created_at",until);
-      if(contacted)q=q.gte("last_contact_at",from).lte("last_contact_at",new Date().toISOString());
+      if(kind==="contact")q=q.gte("last_contact_at",from).lte("last_contact_at",new Date().toISOString());
+      if(kind==="thay")q=q.eq("screening_data->>first_intake_agent","thay");
       const r=await q;if(r.error||!Number.isInteger(r.count))throw Error("contact_metrics");
       return r.count;
      };
-     const [total,contacted]=await Promise.all([count(false),count(true)]);
+     const [total,contacted,thay]=await Promise.all([count("all"),count("contact"),count("thay")]);
      if(!valid()||scopeRun!==request||!contactPanel.isConnected)return;
-     if(contacted>total)throw Error("contact_metrics_race");
+     if(contacted>total||thay>total)throw Error("contact_metrics_race");
      const rate=total>0?Math.round(100*contacted/total)+"%":"Sin postulaciones";
-     cards.append(makeKpi("Postulaciones asignadas del CRM",total),makeKpi("Con contacto registrado",contacted),makeKpi("% contactadas",rate));
-     status.textContent="De las postulaciones creadas esa semana y asignadas a tu cuenta, cuántas tienen contacto registrado al día de hoy. Crear una ficha no cuenta como contacto. No cambia tus registros, citas ni contrataciones del resumen.";
+     cards.append(makeKpi("Recibidas por mí",total),makeKpi("Entregadas por THAY",thay),makeKpi("Con contacto humano registrado",contacted),makeKpi("% con contacto humano",rate));
+     status.textContent="Cada ficha nueva entregada por THAY también cuenta en tu cartera. El porcentaje mide cuántas de las postulaciones de esa semana tienen contacto registrado hasta hoy. Crear una ficha no cuenta como contacto humano.";
     }catch{if(valid()&&scopeRun===request&&contactPanel.isConnected)status.textContent="No pudimos verificar el porcentaje de contacto. Usa Consultar semana para reintentar.";}
    })();
   }

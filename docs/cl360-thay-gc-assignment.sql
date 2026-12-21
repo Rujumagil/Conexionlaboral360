@@ -11,6 +11,7 @@ declare
  v_ws uuid:='c7ab2a78-08e0-4a29-8a3b-fadaf244002f'::uuid;
  v_area text;
  v_recruiter uuid;
+ v_thay boolean;
  v_screening jsonb;
 begin
  if p_consent is distinct from true or
@@ -50,11 +51,16 @@ begin
  if v_hits is null then raise exception 'rate_limited' using errcode='P0001'; end if;
  -- Only this consented, structured web intake routes to the verified G&C recruiter.
  -- If membership is revoked or ambiguous, leave a new record unassigned.
+ v_thay:=coalesce(p_screening->>'intake_flow','')='thay_web_v1'
+   and p_job_slug in ('coto-la-cima','obra-sutaj','coto-magnolias','coto-montero','servicio-colon');
+ if v_thay then
+ v_screening:=v_screening||jsonb_build_object('first_intake_agent','thay');
  select (array_agg(m.user_id order by m.user_id))[1] into v_recruiter
  from public.workspace_members m join auth.users u on u.id=m.user_id
  where m.workspace_id=v_ws and m.status='active' and m.role::text in ('owner','admin','manager','sales','support')
  and lower(u.email)='astrid@conexionlaboral360.app' and u.email_confirmed_at is not null
  group by m.workspace_id having count(distinct m.user_id)=1;
+ end if;
  insert into public.cl360_candidates (
  workspace_id,full_name,phone,job_slug,area,experience,screening_data,consent_at,assigned_user_id
  ) values (
@@ -63,7 +69,9 @@ begin
  on conflict (workspace_id,phone,job_slug) do update
  set full_name=excluded.full_name,
  experience=excluded.experience,
- screening_data=excluded.screening_data,
+ screening_data=(excluded.screening_data-'first_intake_agent')||
+   case when public.cl360_candidates.screening_data->>'first_intake_agent'='thay'
+    then jsonb_build_object('first_intake_agent','thay') else '{}'::jsonb end,
  consent_at=now(),
  last_submitted_at=now(),
  submission_count=public.cl360_candidates.submission_count+1,

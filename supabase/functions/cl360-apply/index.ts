@@ -48,7 +48,8 @@ Deno.serve(async (request: Request) => {
   const verifiedScreening = {
     experience_level: String(screening.experience_level),
     availability: String(screening.availability),
-    preferred_zone: String(screening.preferred_zone ?? "").trim()
+    preferred_zone: String(screening.preferred_zone ?? "").trim(),
+    intake_flow: body.intakeFlow === "thay_web_v1" ? "thay_web_v1" : "guided_web"
   };
   if (body.consent !== true || name.length < 3 || name.length > 120 ||
     !/^\+?[0-9]{10,15}$/.test(phone) || !/^[a-z0-9-]{3,80}$/.test(job) ||
