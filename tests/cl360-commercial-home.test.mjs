@@ -52,23 +52,23 @@ test("commercial anchors stay on the current page", () => {
   for (const [, id] of home.matchAll(/href="#([^"]+)"/g)) assert.ok(home.includes('id="' + id + '"'), id);
 });
 
-test("human photography loads from the same site with alt text and an accessible section outline", () => {
-  assert.equal((home.match(/<h1\b/g) ?? []).length, 1);
-  assert.equal((home.match(/<h2[^>]*class="sr-only"/g) ?? []).length, 0);
-  assert.ok((home.match(/<h2\b/g) ?? []).length >= 7);
-  for (const path of ["assets/cl360-rh-colaboracion.webp", "assets/cl360-rh-equipo.webp"]) {
-    const tag = [...home.matchAll(/<img\b[^>]*>/g)].find(([value]) => value.includes(path));
-    assert.ok(tag && /alt="[^"]+"/.test(tag[0]), path);
-    const bytes = readFileSync(new URL("../" + path, import.meta.url));
-    assert.equal(bytes.subarray(0, 4).toString(), "RIFF");
-    assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
-    assert.ok(bytes.length < 230000, "large photo: " + path);
-  }
+test("six human images have same-site paths, alt text and optimized WebP bytes",()=>{
+ assert.equal((home.match(/<h1\b/g)??[]).length,1);
+ assert.ok((home.match(/<h2\b/g)??[]).length>=7);
+ for(const name of ["tablero","candidatos","agenda","mensajes","seguimientos","reportes"]){
+  const path="assets/portada-v2/equipo-"+name+".webp";
+  assert.ok([...home.matchAll(/<img\b[^>]*>/g)].some(([tag])=>tag.includes(path)&&/alt="[^"]+"/.test(tag)),path);
+  const bytes=readFileSync(new URL("../"+path,import.meta.url));
+  assert.equal(bytes.toString("ascii",0,4),"RIFF");
+  assert.equal(bytes.toString("ascii",8,12),"WEBP");
+  assert.ok(bytes.byteLength<155000,path);
+ }
+ assert.equal((home.match(/fetchpriority="high"/g)??[]).length,1);
 });
 
 test("ARM tools and executive dashboard are described without promising autonomous selection", () => {
   assert.match(home, /ARM de reclutamiento/);
-  for (const tool of ["Gestión de candidatos", "Agentes de IA bajo supervisión", "Agenda y seguimiento", "Tablero ejecutivo"]) {
+  for (const tool of ["Gestión de candidatos", "Apoyo general de reclutamiento", "Agenda de entrevistas", "tablero ejecutivo"]) {
     assert.ok(home.includes(tool), tool);
   }
   assert.match(home, /según el plan, los permisos y los canales conectados/);
@@ -131,40 +131,25 @@ test("prefers reduced motion never autoplays the illustration", () => {
   assert.match(read("assets/cl360-commercial.css"), /prefers-reduced-motion:reduce.*animation:none/);
 });
 
-test("the three remaining illustrated tools retain replaceable local artwork", () => {
-  const images = [...home.matchAll(/<img src="(assets\/cl360-tools\/(?:candidatos|andy|agenda)\.svg)" width="960" height="540" loading="lazy" decoding="async" alt="([^"]+)">/g)];
-  assert.equal(images.length, 3);
-  assert.equal(new Set(images.map(match => match[1])).size, 3);
-  for (const [, path, alt] of images) {
-    const mockup = read(path);
-    assert.match(alt, /^Vista ilustrativa/);
-    assert.match(mockup, /viewBox="0 0 960 540"/);
-    assert.match(mockup, /ILUSTRACIÓN/);
-    assert.doesNotMatch(mockup, /<script\b|<foreignObject\b|\bhref=/i);
-    assert.ok(Buffer.byteLength(mockup) < 14000, path);
-  }
-  assert.match(read("assets/cl360-commercial.css"), /\.tool-visual\{aspect-ratio:16\/9/);
+test("three fictional result charts use local WebP only",()=>{
+ for(const key of ["embudo","asistencia","vacantes"]){
+  const path="assets/portada-v2/cristal-"+key+".webp";
+  assert.ok(home.includes(path),path);
+  assert.equal(readFileSync(new URL("../"+path,import.meta.url)).toString("ascii",8,12),"WEBP");
+ }
+ assert.match(home,/no representan resultados garantizados/);
 });
 
-test("the dashboard gallery uses the two fictional-data demo captures and links to the live simulator", () => {
-  assert.match(home, /Capturas de la demo interactiva/);
-  assert.match(home, /Las empresas, las cifras y los expedientes son ficticios/);
-  assert.match(home, /href="demo-tableros\/"/);
-  for (const role of ["reclutador", "lider"]) {
-    const path = "assets/cl360-tools/tablero-" + role + ".webp";
-    const tag = [...home.matchAll(/<img\b[^>]*>/g)].find(([value]) => value.includes(path));
-    assert.ok(tag && /alt="Captura de la demo/.test(tag[0]), path);
-    const bytes = readFileSync(new URL("../" + path, import.meta.url));
-    assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
-    assert.ok(bytes.length < 100000, path);
-  }
+test("the original dashboard simulator remains linked",()=>{
+ assert.match(home,/href="demo-tableros\/"/);
+ assert.match(home,/tablero del reclutador y el de su líder con expedientes ficticios/);
 });
 
 
 test("commercial homepage presents a complete process, measurable outcomes and a product-first hero", () => {
   for (const stage of ["Captación", "Preentrevista", "Entrevista", "Seguimiento", "Contratación"]) assert.ok(home.includes("<h3>"+stage+"</h3>"));
   assert.equal((home.match(/class="process-node"/g) ?? []).length,5);
-  assert.match(home,/class="product-hero"/);
+  assert.match(home,/class="product-hero CL-home-hero-art"/);
   assert.match(home,/Cifras ficticias/);
   assert.match(home,/Excel o PDF/);
   assert.match(home,/id="resultados"/);
@@ -172,15 +157,16 @@ test("commercial homepage presents a complete process, measurable outcomes and a
 });
 
 
-test("product mockups preserve original artwork in laptops and tablets", () => {
-  assert.equal((home.match(/class="device-screen"/g) ?? []).length, 6);
-  assert.equal((home.match(/class="device-base"/g) ?? []).length, 2);
-  assert.match(home,/class="device device-laptop device-hero"/);
-  assert.equal((home.match(/class="device device-tablet"/g) ?? []).length, 4);
-  const css=read("assets/cl360-commercial.css");
-  assert.match(css,/\.dashboard-shot \.device-screen img\{[^}]*object-fit:contain/);
-  assert.match(css,/\.tool-visual \.device-screen img\{[^}]*object-fit:contain/);
-  assert.match(css,/\.device-base:before/);
+test("commercial sections use the approved ANDY scene and the new Thay emblem",()=>{
+ for(const key of ["andy-en-rh","thay-emblema"]){
+  const path="assets/portada-v2/"+key+".webp";
+  assert.ok(home.includes(path));
+  assert.equal(readFileSync(new URL("../"+path,import.meta.url)).toString("ascii",8,12),"WEBP");
+ }
+ assert.doesNotMatch(home,/CL360_THAY_Concepto_Reclutamiento|adre-cl-title|CL-agent--adre/);
+ const css=read("assets/cl360-commercial.css");
+ assert.match(css,/CL-story-row img/);
+ assert.match(css,/CL-results-grid/);
 });
 
 test("agent section distinguishes internal support, applicant guidance and simulated availability",()=>{
