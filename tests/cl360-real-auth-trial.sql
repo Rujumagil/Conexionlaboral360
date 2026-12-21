@@ -222,11 +222,11 @@ reset role;
 -- Still not public; after the single pilot, enable the QA switch to exercise the daily limit.
 update cl360_saas_private.trial_auto_config set enabled=true where singleton;
 set local role authenticated;
-do $ begin
+do $$ begin
  if public.cl360_saas_start_my_trial()->>'state' is distinct from 'pending' then raise exception 'daily cap failed with automatic mode enabled'; end if;
-end $;
+end $$;
 reset role;
-do $ begin
+do $$ begin
  if (select count(*) from public.cl360_saas_trial_access where source='automatic')<>1
  or (select count(*) from public.cl360_saas_trial_preparation where source='automatic')<>1
  or (select count(*) from public.workspace_members where status='active')<>0
