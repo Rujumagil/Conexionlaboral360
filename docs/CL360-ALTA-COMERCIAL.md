@@ -1,0 +1,10 @@
+# Gestión comercial de CL360 desde Compás Evolution
+
+Estado: diseño para revisión. No crea planes de cobro, cuentas, permisos ni conexiones productivas.
+
+1. **Entrada comercial:** las cuatro opciones de la portada usan el diagnóstico de Compás Evolution con `utm_source=conexionlaboral360`, campaña compartida `reclutamiento_inteligente` y un `utm_content` distinto por plan o prueba. Es interés comercial; no concede acceso. El cliente no postula a una vacante desde esos enlaces.
+2. **Producto y planes:** un producto CL360 en Evolution y su catálogo. Reclutador: 1 usuario, 1 empresa, 3 vacantes activas. Equipo: hasta 3 usuarios incluido un coordinador y 10 vacantes activas. Agencia bajo cotización. La prueba es de 30 días desde el alta aprobada, 1 usuario, 1 empresa, 1 vacante activa, sin tarjeta ni cobro automático. La compra, si llega, se aprueba y gestiona aparte.
+3. **Alta supervisada:** asociar la instancia del producto con el cliente y el workspace autorizado de CL360. No reutilizar automáticamente el workspace primario cuando hay varias empresas o productos; verificar un vínculo explícito por instancia. Validar los límites en el servidor y no cambiar la operación existente de Astrid.
+4. **Conexiones:** Compás Evolution centraliza revisión y estado; Compás One gestiona las conexiones técnicas con el proveedor y el canal de la empresa correcta. CL360 muestra el estado que le corresponde al reclutador. Las llaves permanecen fuera del navegador. No habilitar WhatsApp, Messenger saliente, ni Thay por tener una suscripción.
+5. **Operación:** en CL360 quedan candidatos, entrevistas y conversaciones. En Evolution quedan estado comercial, fechas, responsable de implementación, conexiones y métricas agregadas, no expedientes ni conversaciones de candidatos.
+6. **Primer piloto:** confirmar una solicitud de prueba, provisionar una empresa y validar alta, cupos, vencimiento y aislamiento con datos ficticios. Separar las cuotas de consultas internas, respuestas y conversaciones hasta medir costo real. No activar cobros ni mensajería como parte de esta fase.

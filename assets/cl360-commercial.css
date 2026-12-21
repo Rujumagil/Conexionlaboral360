@@ -227,3 +227,20 @@ footer{background:#f5f8fd}.footer{padding-block:25px;display:flex;justify-conten
 
 /* Dar aire al titular editorial sin dejar artículos aislados. */
 .hero .hero-copy h1{max-width:none;font-size:clamp(2.125rem,4.05vw,3.5rem);line-height:1.04;text-wrap:balance}
+
+/* Tarjetas de planes, cotización externa y prueba con alta confirmada. */
+.CL-plans-band{background:linear-gradient(150deg,#f4faff,#f8f7fc);border-block:1px solid var(--line)}
+.CL-plans-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2.5vw,26px)}
+.CL-plan{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0;padding:clamp(20px,3vw,32px);border:1px solid #cadbea;border-radius:22px;background:#ffffffed;box-shadow:0 12px 30px #142a5114}
+.CL-plan-team{background:linear-gradient(145deg,#fff,#e6f2ff);border-color:#7faad0}
+.CL-plan h3,.CL-plan-trial h3{color:var(--navy);margin:0;font-size:clamp(1.3rem,3vw,1.75rem);line-height:1.17}
+.CL-plan .label{margin:0;color:#24516e}
+.CL-price{margin:0;color:var(--muted)}
+.CL-price strong{font-size:clamp(1.3rem,4vw,2.45rem);color:var(--navy);letter-spacing:-.035em}
+.CL-plan ul{margin:0 0 8px;padding-left:1.15rem;display:grid;gap:8px}
+.CL-plan .button{margin-top:auto;max-width:100%;white-space:normal}
+.CL-plans-note{color:var(--muted);font-size:.92rem;margin:18px 0 22px}
+.CL-plan-trial{display:flex;gap:22px;justify-content:space-between;align-items:center;flex-wrap:wrap;background:#e6f4f0;border:1px solid #b7dace;border-radius:18px;padding:clamp(18px,3vw,27px)}
+.CL-plan-trial div{flex:1 1 320px}
+.CL-plan-trial p{margin:8px 0 0;color:#33485e}
+@media(max-width:780px){.CL-plans-grid{grid-template-columns:minmax(0,1fr)}}

@@ -17,7 +17,8 @@ test("commercial homepage is for businesses, without application forms or candid
 test("sales links go only to Compás diagnostic with attribution", () => {
   const links = [...home.matchAll(/href="(https:\/\/proyectocompas\.app\/diagnostico\?[^"]+)"/g)]
     .map(match => new URL(match[1].replaceAll("&amp;", "&")));
-  assert.equal(links.length, 2);
+  assert.equal(links.length, 6);
+  assert.deepEqual(links.map(url => url.searchParams.get("utm_content")).filter(Boolean).sort(), ["cl360_plan_agencia", "cl360_plan_equipo", "cl360_plan_reclutador", "cl360_prueba_30_dias"]);
   for (const url of links) {
     assert.equal(url.pathname, "/diagnostico");
     assert.equal(url.searchParams.get("utm_source"), "conexionlaboral360");
@@ -46,7 +47,7 @@ test("historic applicant fragments preserve query and prefix on Cloudflare and P
   }
 });
 test("commercial anchors stay on the current page", () => {
-  for (const hash of ["", "#inicio", "#contenido", "#flujo", "#demo", "#proceso", "#resultados", "#agentes", "#preguntas", "#https://example.invalid"]) {
+  for (const hash of ["", "#inicio", "#contenido", "#flujo", "#demo", "#proceso", "#resultados", "#agentes", "#planes", "#preguntas", "#https://example.invalid"]) {
     runInNewContext(redirect, { URL, location: { href: "https://conexionlaboral360.app/" + hash, hash, search: "", replace: () => assert.fail(hash) } });
   }
   for (const [, id] of home.matchAll(/href="#([^"]+)"/g)) assert.ok(home.includes('id="' + id + '"'), id);
@@ -188,4 +189,17 @@ test("Thay in marketing links only to a clearly labelled demo",()=>{
   assert.match(demo,/No se envían mensajes ni se registra una postulación/);
   assert.match(demo,/connect-src 'none'/);
   assert.doesNotMatch(demo,/<form\b|<textarea\b|<input\b|https?:\/\//i);
+});
+
+test("plan prices, seat limits and the limited trial are displayed without checkout",()=>{
+ const plans=home.match(/<section[^>]+id="planes"[\s\S]+?<\/section>/)?.[0]??"";
+ assert.match(plans,/\$500/);
+ assert.match(plans,/\$1,490/);
+ assert.match(plans,/Hasta 3 vacantes activas/);
+ assert.match(plans,/Hasta 10 vacantes activas/);
+ assert.match(plans,/No pedimos tarjeta ni hay cobro automático/);
+ assert.match(plans,/Empieza cuando confirmemos la activación/);
+ assert.match(plans,/Thay sigue en simulación/);
+ assert.match(plans,/A medida/);
+ assert.doesNotMatch(plans,/\$2,990|<form\b|checkout|stripe|<script\b/i);
 });
