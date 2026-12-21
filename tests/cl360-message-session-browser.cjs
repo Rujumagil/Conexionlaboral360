@@ -110,7 +110,7 @@ async function realSdk(browser){
    await page.evaluate(()=>window.qaRelease());
    await page.getByText("Historial propio de prueba").waitFor();
    assert.equal(await page.locator("#composer").isVisible(),false);
-   assert.deepEqual(await page.evaluate(()=>window.qa.calls),["cl360_messenger_my_inbox","cl360_messenger_my_inbox"]);
+   assert.deepEqual(await page.evaluate(()=>window.qa.calls),["cl360_messenger_my_inbox","cl360_web_my_threads","cl360_messenger_my_inbox"]);
    assert.equal(await page.evaluate(()=>window.qa.signIns),0);
    const qaLink=origin+"/mensajes/?vista=personal&prueba=envio-manual&conversation="+thread;
    await page.goto(qaLink);await page.evaluate(()=>window.qaRelease());
@@ -132,7 +132,8 @@ async function realSdk(browser){
    await page.goto(origin+"/crm/");
    await page.getByRole("link",{name:"Bandeja"}).click();await page.evaluate(()=>window.qaRelease());
    await page.getByRole("heading",{name:"Mis conversaciones",exact:true}).waitFor();
-   assert.deepEqual(await page.evaluate(()=>window.qa.calls),["workspace_members","cl360_messenger_my_inbox"]);
+   await page.locator(".thread").first().waitFor();
+   assert.deepEqual(await page.evaluate(()=>window.qa.calls),["workspace_members","cl360_messenger_my_inbox","cl360_web_my_threads"]);
    assert.equal(await page.evaluate(()=>window.qa.signOuts+window.qa.signIns),0);
    const review=page.locator('[data-filter="review"]');
    await review.waitFor();
@@ -161,7 +162,7 @@ async function realSdk(browser){
    await page.evaluate(()=>{window.qaListError=false;});
    await page.locator("#refresh").click();
    await page.locator(".state.review").waitFor();
-   assert.ok((await page.evaluate(()=>window.qa.calls)).slice(1).every(name=>name==="cl360_messenger_my_inbox"));
+   assert.ok((await page.evaluate(()=>window.qa.calls)).slice(1).every(name=>["cl360_messenger_my_inbox","cl360_web_my_threads"].includes(name)));
    console.log("PASS: derivados, abiertas, cerradas, búsqueda y reintento en "+width+" px");
 
 
