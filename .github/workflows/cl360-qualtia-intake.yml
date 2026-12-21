@@ -14,6 +14,10 @@ on:
       - 'vacantes/qualtia/**'
       - 'supabase/functions/cl360-qual-intake/**'
       - 'tests/cl360-qualtia-intake-*.test.mjs'
+      - 'tests/cl360-liverpool-intake-*.test.mjs'
+      - 'docs/cl360-liverpool-*.sql'
+      - 'vacantes/liverpool/**'
+      - 'supabase/functions/cl360-lvp-intake/**'
       - '.github/workflows/cl360-qualtia-intake.yml'
 permissions:
   contents: read
@@ -32,4 +36,4 @@ jobs:
       - run: node --check saas/recruiter/recruiter.js
       - run: node --check vacantes/qualtia/postulacion.mjs
       - run: node --check vacantes/qualtia/entrevista.mjs
-      - run: node --test tests/cl360-qualtia-intake-*.test.mjs tests/cl360-intake-route-policy.test.mjs tests/cl360-qualtia-retention.test.mjs
+      - run: node --test tests/cl360-qualtia-intake-*.test.mjs tests/cl360-liverpool-intake-*.test.mjs tests/cl360-intake-route-policy.test.mjs tests/cl360-qualtia-retention.test.mjs
