@@ -220,7 +220,7 @@ test("applicants see the job board before the sales hero and reach visible filte
  assert.deepEqual([...entry.matchAll(/<input[^>]+name="([^"]+)"/g)].map(x=>x[1]),["q","ubicacion"]);
  assert.match(entry,/type="submit"[^>]+>Buscar vacantes/);
  for(const area of ["Seguridad","Log%C3%ADstica","Producci%C3%B3n"]) assert.ok(entry.includes("vacantes/?area="+area+"#vacantes"));
-  assert.doesNotMatch(entry, /#prueba|diagnostico|#vacantes/);
+  assert.doesNotMatch(entry, /#prueba|diagnostico|action="https?:|href="#vacantes"/);
   assert.match(vacancies, /id="job-filters"/);
   assert.match(home, /href="#prueba">Solicitar demo guiada/);
   assert.equal((home.match(/id="bolsa"/g) || []).length, 1);
