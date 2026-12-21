@@ -133,10 +133,10 @@ const jobs = [
    assert.equal(await lvp.getAttribute('href'),'./liverpool/');
    assert.match(await page.locator('#job-detail').innerText(),/10,400 MXN/);
    liverpoolAccepts=false;
-   await page.goto(url+'?vacante=liverpool-ayudante-chofer#vacantes');
+   await page.reload();
    await page.getByText('Esa vacante ya no está publicada. Puedes explorar otras opciones.',{exact:true}).waitFor();
    qualtiaVisible={unsafe:"private content"};
-   await page.reload();
+   await page.goto(url+'?vacante=qualtia-operario-produccion#vacantes');
    await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
    assert.equal(await page.locator('#job-grid .job').count(),5);
    if(width===1280){
