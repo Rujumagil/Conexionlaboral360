@@ -28,7 +28,7 @@ const jobs = [
   for (const width of [320,390,1280]){
    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<720,hasTouch:width<720,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
    const page=await ctx.newPage();
-   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false;
+   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false,qualtiaAccepts=false;
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===origin)return route.continue();
@@ -37,6 +37,7 @@ const jobs = [
       return route.fulfill({json:{ok:true}});
     }
     if(u.pathname==='/rest/v1/rpc/cl360_qualtia_board_visible')return route.fulfill({json:qualtiaVisible});
+    if(u.pathname==='/rest/v1/rpc/cl360_qualtia_intake_ready')return route.fulfill({json:qualtiaAccepts});
     if(u.pathname!=='/rest/v1/cl360_jobs')return route.abort();
     if(u.searchParams.get('select')!=='slug,title,area'||u.searchParams.get('status')!=='eq.active')invalidApiQuery=u.search;
     return route.fulfill({json:jobs});
@@ -114,6 +115,13 @@ const jobs = [
     }
     await page.goto(url+'?vacante=qualtia-operario-produccion#vacantes');
     await page.getByRole('heading',{name:'Postulaciones en preparación',exact:true}).waitFor();
+   qualtiaAccepts=true;
+   await page.reload();
+   const vor=page.getByRole('link',{name:'Postularme',exact:true});
+   await vor.waitFor();
+   assert.equal(await vor.getAttribute('href'),'./qualtia/');
+   assert.match(await page.locator('#job-detail').innerText(),/El equipo de Eterni revisará/);
+   qualtiaAccepts=false;
    qualtiaVisible={unsafe:"private content"};
    await page.reload();
    await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
