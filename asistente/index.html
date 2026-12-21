@@ -72,6 +72,16 @@ const WS="c7ab2a78-08e0-4a29-8a3b-fadaf244002f";
 const WA=new URLSearchParams(location.search).get("campana")==="guardias-de-seguridad"?"https://wa.me/523334123734":"https://wa.me/523319708528";
 const $=id=>document.getElementById(id);
 const securityCampaign=new URLSearchParams(location.search).get("campana")==="guardias-de-seguridad";
+const routeParams=new URLSearchParams(location.search);
+const thayMode=routeParams.get("asistente")==="thay";
+let thayConsent=false;
+const assistantName=thayMode?"THAY":"Andy";
+if(thayMode){
+ document.querySelector(".chat-head strong").textContent="THAY · Agente de reclutamiento";
+ document.querySelector(".intro h1").textContent="Hablemos de tu vacante";
+ document.querySelector(".intro p").textContent="Revisa el puesto elegido y completa tu preentrevista. La decisión final la toma el equipo de reclutamiento.";
+ $("question-help").textContent="Puedes preguntar por la vacante elegida. No escribas datos personales en este cuadro.";
+}
 const campaignAttribution=(()=>{const q=new URLSearchParams(location.search);const out={};for(const k of ["utm_source","utm_medium","utm_campaign","utm_content","utm_term"]){const v=q.get(k)||"";if(/^[a-zA-Z0-9_.-]{1,100}$/.test(v))out[k]=v;}if(securityCampaign)out.campana="guardias-de-seguridad";return out;})();
 if(new URLSearchParams(location.search).get("embed")==="1"||new URLSearchParams(location.search).get("mobile")==="1"){document.body.classList.add("compact-chat");document.querySelector("header").hidden=true;document.querySelector(".intro").hidden=true;document.querySelector("main").style.margin="8px auto";}
 const delay=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches?0:480;
@@ -87,7 +97,7 @@ function bubble(text,who="assistant"){
  if(phase!=="done"&&(who==="assistant"||who==="candidate")&&typeof text==="string"&&text.trim()&&browserTranscript.length<40){
   browserTranscript.push({role:who==="assistant"?"fly":"candidate",body:text.trim().slice(0,750)});
  }
- const label=document.createElement("span");label.className="who";label.textContent=who==="assistant"?"Andy":"Tú";
+ const label=document.createElement("span");label.className="who";label.textContent=who==="assistant"?assistantName:"Tú";
  el.append(label,document.createTextNode(text));$("messages").append(el);scrollChat();return el;
 }
 function say(text){bubble(text,"candidate");}
@@ -99,7 +109,7 @@ function setPhase(stage){
 }
 function typing(){
  const el=document.createElement("div");el.className="bubble assistant typing";el.setAttribute("aria-label","Escribiendo respuesta");
- const name=document.createElement("span");name.className="who";name.textContent="Andy";
+ const name=document.createElement("span");name.className="who";name.textContent=assistantName;
  const dots=document.createElement("span");dots.className="typing-dots";
  for(let i=0;i<3;i++){const dot=document.createElement("i");dots.append(dot);}
  el.append(name,dots);$("messages").append(el);scrollChat();return el;
@@ -184,7 +194,57 @@ function parseContactPhone(text){
 function isSkipIntro(text){
  return /(prefiero|despues|despues|no quiero|sin datos|sin numero|no doy|ver vacantes|que vacantes|vacantes tienen|quiero ver|solo ver|primero ver|no gracias)/.test(normalizeQuestion(text));
 }
+async function fetchThayJob(){
+ setPhase("loading");$("controls").textContent="Consultando la vacante elegida…";
+ selected=null;jobs=[];thayConsent=false;
+ try{
+  const {resolveThayJob}=await import("../assets/cl360-thay-public.mjs?v=vacante1");
+  const {fetchLegacyJobs}=await import("../assets/cl360-board-legacy.mjs");
+  const requested=routeParams.getAll("vacante");
+  const scoped=resolveThayJob(await fetchLegacyJobs(),requested);
+  if(!scoped){await stage("thayUnavailable","No puedo confirmar que esa vacante siga disponible. Elige otra en la bolsa para poder ayudarte con esa opción.",()=>option("Volver a la bolsa",showJobs,"gold"));return;}
+  selected=scoped;jobs=[scoped];
+  await stage("choose","Hola, soy THAY. Elegiste "+scoped.title+" en "+scoped.location+", con G&C Seguridad Privada. Puedo contarte sobre este puesto o empezar tu preentrevista.",()=>{
+   option("Empezar preentrevista",askExperience,"gold");
+   option("Conocer las actividades",()=>reply(thayAnswer("actividades")));
+   option("Volver a la bolsa",showJobs);
+  });
+ }catch{
+  await stage("thayUnavailable","No pude confirmar esa vacante en este momento. No se registró ninguna postulación.",()=>{
+   option("Reintentar esta vacante",fetchThayJob,"gold");option("Volver a la bolsa",showJobs);
+  });
+ }
+}
+function thayAnswer(message){
+ if(!selected)return "Primero necesito confirmar la vacante que elegiste. No se registró ninguna postulación.";
+ const q=normalizeQuestion(message);
+ if(/horario|turno|sueldo|salario|pago|prestaciones|beneficios/.test(q))return "No tengo ese dato confirmado para "+selected.title+". Astrid puede confirmarlo antes de una entrevista.";
+ if(/actividad|funcion|tarea|que (se )?hace/.test(q))return "Para "+selected.title+", las actividades publicadas son: "+selected.activities.join(" ");
+ if(/donde|direccion|ubicacion|zona|municipio/.test(q))return selected.title+" está en "+selected.location+". Aquí solo muestro la zona general.";
+ if(/privacidad|contacto|personal|telefono|whatsapp|datos/.test(q))return "Te pediré el teléfono en un campo separado y solo si autorizas que el equipo te contacte para esta vacante.";
+ if(/reclutadora|astrid|persona|entrevista/.test(q))return "Astrid revisa las postulaciones de G&C. THAY no confirma entrevistas ni contrataciones.";
+ return "Te puedo orientar sobre "+selected.title+". Pregúntame por su zona, actividades o proceso, o usa los botones para avanzar.";
+}
+async function askThayName(){
+ await stage("thayName","¿Cómo te llamas? Si quieres, puedes agregar tu apellido.",()=>{
+  const input=document.createElement("input");input.className="field";input.autocomplete="name";input.maxLength=120;input.placeholder="Tu nombre";input.setAttribute("aria-label","Tu nombre");input.value=answers.name;
+  $("controls").append(input);const error=errorLine();
+  option("Continuar",()=>{const name=recognizeIntroductionName(input.value);if(!name){error.textContent="Escribe tu nombre para continuar.";input.focus();return;}answers.name=name;void askThayPermission();},"gold");
+ });
+}
+async function askThayPermission(){
+ await stage("thayPermission","Gracias, "+firstName()+". ¿Autorizas que el equipo de G&C use tu número para darte seguimiento únicamente sobre "+selected.title+"?",()=>{
+  option("Sí, autorizo el contacto",()=>{thayConsent=true;return askContact();},"gold");
+  option("Prefiero no compartir mi teléfono",()=>{
+   thayConsent=false;answers.phone="";
+   return stage("thayNoPhone","Está bien. Puedes seguir consultando esta vacante sin teléfono. El formulario de esta vacante requiere un número para enviar la postulación al equipo; no se registró nada.",()=>{
+    option("Volver a la vacante",fetchThayJob);option("Volver a la bolsa",showJobs);
+   });
+  });
+ });
+}
 async function fetchJobs(){
+ if(thayMode)return fetchThayJob();
  setPhase("loading");
  $("controls").textContent="Consultando oportunidades…";
  try{
@@ -203,6 +263,7 @@ async function fetchJobs(){
  }
 }
 async function showJobs(){
+ if(thayMode){location.assign("../vacantes/#vacantes");return;}
  selected=null;lastDiscussedJob=null;pendingIntroJob=null;
  setPhase("choose");
  if(!jobs.length){await reply("Por ahora no tengo vacantes activas confirmadas. Puedes volver a consultarme más tarde.");suggestOptions([]);return;}
@@ -221,6 +282,7 @@ async function selectJob(job,fromLink=false){
  });
 }
 async function askExperience(){
+ if(thayMode&&!selected)return;
  await stage("experience","¡Vamos! Cuéntame, ¿has trabajado antes en algo parecido? Si no, podemos seguir sin problema.",()=>{
   [["Sí, tengo experiencia","si"],["Aún no","no"],["Prefiero comentarlo","prefiero_comentarlo"]].forEach(([text,value])=>
    option(text,()=>{answers.experience_level=value;say(text);askDetails();})
@@ -245,8 +307,8 @@ async function askDetails(){
 }
 async function askAvailability(){
  const response=answers.experience_level==="si"?"Gracias por contarme.":"Gracias por compartirlo conmigo.";
- await stage("availability",response+" El horario anunciado es "+selected.shift+". ¿Cómo te quedaría? Si no te acomoda, Astrid puede revisar otras opciones contigo.",()=>{
-  [["Me funciona el turno","si"],["Por ahora no puedo","no"],["Necesito revisarlo","consultar"]].forEach(([text,value])=>
+ await stage("availability",thayMode?response+" ¿Tienes disponibilidad de horario o prefieres confirmarla con RH? El turno exacto está por confirmar.":response+" El horario anunciado es "+selected.shift+". ¿Cómo te quedaría? Si no te acomoda, Astrid puede revisar otras opciones contigo.",()=>{
+  (thayMode?[["Tengo disponibilidad","si"],["Tengo horarios limitados","no"],["Necesito revisarlo","consultar"]]:[["Me funciona el turno","si"],["Por ahora no puedo","no"],["Necesito revisarlo","consultar"]]).forEach(([text,value])=>
    option(text,()=>{answers.availability=value;say(text);askZone();})
   );
  });
@@ -259,12 +321,13 @@ async function askZone(){
   const input=document.createElement("input");input.className="field";input.type="text";input.maxLength=120;
   input.placeholder="Ej. Zapopan, Tlaquepaque, Centro…";input.value=answers.preferred_zone;$("controls").append(input);
   option("Continuar",()=>{
-   answers.preferred_zone=input.value.trim();say(answers.preferred_zone||"No tengo una zona preferida.");askContact();
+   answers.preferred_zone=input.value.trim();say(answers.preferred_zone||"No tengo una zona preferida.");(thayMode?askThayName:askContact)();
   },"gold");
   input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("controls").querySelector("button.action.gold").click();}});
  });
 }
 async function askContact(){
+ if(thayMode&&!thayConsent)return askThayPermission();
  await stage("contact",answers.name&&answers.phone?"¡Ya casi terminamos! Vamos a confirmar tu nombre completo y teléfono para registrar tu postulación con tu autorización.":answers.name?"¡Ya casi terminamos, "+firstName()+"! Para que Astrid pueda dar seguimiento, necesito tu número de contacto y que confirmes tu nombre completo. Solo se guardarán si autorizas la postulación.":"Ya casi terminamos. Para que Astrid pueda revisar tu postulación y darle seguimiento, ¿me compartes tu nombre completo y un teléfono de contacto? Solo los guardaremos con tu autorización.",()=>{
   const form=document.createElement("form");form.id="intake-form";
   form.innerHTML='<label class="label" for="full-name">Tu nombre completo</label><input id="full-name" class="field" autocomplete="name" maxlength="120" minlength="3" required placeholder="¿Cómo te llamas?">'+
@@ -272,7 +335,7 @@ async function askContact(){
   '<div class="hidden" aria-hidden="true"><label for="website">Dejar vacío</label><input id="website" autocomplete="off" tabindex="-1"></div>'+
   '<label class="privacy"><input type="checkbox" id="consent" required><span>Autorizo a Conexión Laboral 360 a utilizar mis datos exclusivamente para gestionar esta postulación y contactarme durante el proceso. Consulté la <a href="../aviso-candidatos.html" target="_blank" rel="noopener noreferrer">información de privacidad</a>.</span></label>'+
   '<label class="privacy"><input type="checkbox" id="live-chat-consent"><span>También quiero continuar por este chat con Astrid después de postularme. Autorizo que los mensajes nuevos se guarden en mi expediente. Necesitaré mantener abierta esta conversación para recibir respuestas.</span></label>'+
-  '<label class="privacy"><input type="checkbox" id="history-consent"><span>Autorizo guardar en mi expediente una copia de la conversación que tuve con Andy en este navegador, para que Astrid pueda revisar mis preguntas y respuestas.</span></label>'+
+  '<label class="privacy"><input type="checkbox" id="history-consent"><span>Autorizo guardar en mi expediente una copia de la conversación que tuve con '+assistantName+' en este navegador, para que Astrid pueda revisar mis preguntas y respuestas.</span></label>'+
   '<p class="error" id="contact-error" role="alert"></p><button type="submit" class="action gold">Continuar</button>';
   $("controls").append(form);$("full-name").value=answers.name;$("phone").value=answers.phone;
   form.addEventListener("submit",e=>{
@@ -292,7 +355,7 @@ async function askReview(){
   const card=document.createElement("div");card.className="completion";card.style.background="#f4f8ff";card.style.borderColor="#c3d8ed";card.style.color="var(--ink)";
   card.style.whiteSpace="pre-wrap";
   card.textContent="Vacante: "+selected.title+"\nNombre: "+answers.name+"\nTeléfono: "+answers.phone+
-   "\nExperiencia: "+answers.experience+"\nTurno: "+(answers.availability==="si"?"Me funciona":answers.availability==="no"?"No disponible por ahora":"Necesito revisarlo")+
+   "\nExperiencia: "+answers.experience+"\nTurno: "+(thayMode?(answers.availability==="si"?"Disponibilidad indicada; horario por confirmar":answers.availability==="no"?"Disponibilidad limitada; revisar con RH":"Por confirmar con RH"):(answers.availability==="si"?"Me funciona":answers.availability==="no"?"No disponible por ahora":"Necesito revisarlo"))+
    "\nZona: "+(answers.preferred_zone||"Sin preferencia");$("controls").append(card);
   const error=errorLine();error.id="send-error";
   option("Sí, enviar mi postulación",submit,"gold");
@@ -301,7 +364,7 @@ async function askReview(){
  });
 }
 async function submit(){
- if(busy)return;busy=true;
+ if(busy||thayMode&&(!thayConsent||!selected||jobs.length!==1||jobs[0]!==selected))return;busy=true;
  const buttons=[...$("controls").querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);
  $("send-error").textContent="Un momento, estoy registrando tu postulación…";
  try{
@@ -460,6 +523,7 @@ async function referToAstrid(){
  else if(!selected)option("Seguir viendo vacantes",showJobs);
 }
 async function handleNaturalMessage(message){
+ if(thayMode){await reply(thayAnswer(message));return;}
  const q=normalizeQuestion(message);
  const published=phase==="loading"?null:publishedJobReply(message);
  if(published){
@@ -606,11 +670,11 @@ $("question-form").addEventListener("submit",async(event)=>{
  const question=input.value.trim();if(!question||flyQuestionBusy||chatInputBusy||question.length>240||(phase==="done"&&!liveChatReady))return;
  chatInputBusy=true;send.disabled=true;input.disabled=true;
  input.value="";
- if(phase!=="done")say(question);focusChat();
+ if(phase!=="done"&&!thayMode)say(question);focusChat();
  try{if(phase==="done")await syncLiveChat("send",question);else await handleNaturalMessage(question);}
  finally{chatInputBusy=false;send.disabled=false;input.disabled=false;input.focus({preventScroll:true});}
 });
-checkFlyHealth();
+if(!thayMode)checkFlyHealth();
 fetchJobs();
 })();
 </script>

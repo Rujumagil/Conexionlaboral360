@@ -61,3 +61,16 @@ test("known G&C openings show general duties and do not inherit unverified terms
  assert.equal(known.details,undefined);
  assert.equal(unknown.activities,undefined);
 });
+
+test("THAY uses a fail-closed exact, safe public vacancy projection",async()=>{
+ const {resolveThayJob}=await import("../assets/cl360-thay-public.mjs");
+ const jobs=[{slug:"coto-la-cima",title:"Prueba A",area:"Seguridad",location:"Calle privada 1234",shift:"24 hrs"},{slug:"obra-sutaj",title:"Prueba B",area:"Seguridad"}];
+ const one=resolveThayJob(jobs,["coto-la-cima"]);
+ assert.equal(one.title,"Prueba A");
+ assert.equal(one.location,"Miravalle, San Pedro Tlaquepaque, Jalisco");
+ assert.equal(one.shift,"Por confirmar");
+ assert.doesNotMatch(JSON.stringify(one),/Calle privada|24 hrs/);
+ assert.equal(resolveThayJob(jobs,["obra-sutaj"]).title,"Prueba B");
+ assert.equal(resolveThayJob(jobs,["coto-la-cima","obra-sutaj"]),null);
+ assert.equal(resolveThayJob(jobs,["desconocida"]),null);
+});
