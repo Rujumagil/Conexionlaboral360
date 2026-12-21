@@ -5,6 +5,9 @@ on:
       - vacantes/index.html
       - assets/cl360-national-board.*
       - assets/cl360-board-legacy.mjs
+      - assets/cl360-board-qualtia.mjs
+      - docs/cl360-qualtia-board.sql
+      - tests/cl360-qualtia-board-sql.test.mjs
       - assets/cl360-public-jobs.mjs
       - assets/cl360-employers/**
       - tests/cl360-national-board-browser.cjs
@@ -20,7 +23,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 @electric-sql/pglite@0.6.1
+      - run: node --test tests/cl360-qualtia-board-sql.test.mjs
       - run: node tests/cl360-national-board-browser.cjs
         env:
           CHROME_PATH: /usr/bin/google-chrome

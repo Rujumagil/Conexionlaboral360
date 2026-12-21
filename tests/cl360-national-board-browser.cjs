@@ -6,7 +6,7 @@ const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
 const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.js','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
-const accepted = new Set(['/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
+const accepted = new Set(['/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -28,7 +28,7 @@ const jobs = [
   for (const width of [320,390,1280]){
    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<720,hasTouch:width<720,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
    const page=await ctx.newPage();
-   let invalidApiQuery,receivedApplication=null;
+   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false;
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===origin)return route.continue();
@@ -36,6 +36,7 @@ const jobs = [
       receivedApplication=route.request().postDataJSON();
       return route.fulfill({json:{ok:true}});
     }
+    if(u.pathname==='/rest/v1/rpc/cl360_qualtia_board_visible')return route.fulfill({json:qualtiaVisible});
     if(u.pathname!=='/rest/v1/cl360_jobs')return route.abort();
     if(u.searchParams.get('select')!=='slug,title,area'||u.searchParams.get('status')!=='eq.active')invalidApiQuery=u.search;
     return route.fulfill({json:jobs});
@@ -90,6 +91,17 @@ const jobs = [
    assert.equal(await apply.count(),0);
    await page.goto(url+'#contacto');
    await page.getByRole('link',{name:'llama a su equipo de reclutamiento'}).waitFor();
+   qualtiaVisible=true;
+   await page.goto(url+'?vacante=qualtia-operario-produccion#vacantes');
+   await page.getByRole('heading',{name:'Postulaciones en preparación',exact:true}).waitFor();
+   assert.match(await page.locator('#job-detail').innerText(),/San Nicolás de los Garza, Nuevo León/);
+   assert.match(await page.locator('#job-detail').innerText(),/Reclutamiento gestionado por Eterni/);
+   assert.equal(await apply.count(),0);
+   assert.equal(await page.locator('#job-detail a[href^="tel:"]').count(),0);
+   qualtiaVisible={unsafe:"private content"};
+   await page.reload();
+   await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
+   assert.equal(await page.locator('#job-grid .job').count(),5);
    if(width===1280){
     await page.goto(url+'?vacante=coto-la-cima#vacantes');
     await apply.click();
