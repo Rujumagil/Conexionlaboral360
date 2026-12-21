@@ -6,6 +6,7 @@ on:
       - assets/cl360-national-board.*
       - assets/cl360-board-legacy.mjs
       - assets/cl360-public-jobs.mjs
+      - assets/cl360-employers/**
       - tests/cl360-national-board-browser.cjs
       - .github/workflows/cl360-national-board-browser.yml
 permissions:

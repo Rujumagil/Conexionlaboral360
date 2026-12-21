@@ -37,6 +37,7 @@ export function legacyBoardJobs(rows) {
   name:x.area==="Seguridad"?"Guardia de seguridad":x.title,
   siteLabel:x.area==="Seguridad"?x.title:"",
   employer:"G&C Seguridad Privada",
+  employerLogo:"../assets/cl360-employers/gc-seguridad-privada.webp",
   area:typeof x.area==="string"?x.area:"",
   ...(GC_PUBLIC_ZONES.get(x.slug)||{})
  }));

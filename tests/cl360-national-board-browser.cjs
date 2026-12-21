@@ -5,8 +5,8 @@ const path = require('node:path');
 const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
-const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.svg','image/svg+xml']]);
-const accepted = new Set(['/vacantes/index.html','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg']);
+const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
+const accepted = new Set(['/vacantes/index.html','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -42,6 +42,8 @@ const jobs = [
    assert.equal(await page.locator('#job-grid .job').count(),5);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
    assert.equal(await page.locator('#job-detail').isVisible(),width>=720);
+   assert.equal(await page.locator('header .brand img').getAttribute('src'),'../assets/logo-oficial.svg');
+   assert.equal(await page.locator('#job-grid .detail-employer-logo').count(),0);
    await page.getByLabel('¿Qué trabajo buscas?').fill('guardia G&C');
    await page.getByLabel('¿Dónde?').fill('Tlaquepaque Miravalle');
    await page.getByRole('button',{name:'Buscar empleos'}).click();
@@ -50,6 +52,11 @@ const jobs = [
    await page.locator('.job-link').click();
    const apply=page.getByRole('link',{name:'Postularme',exact:true});
    await apply.waitFor();
+   const logo=page.locator('#job-detail img.detail-employer-logo');
+   await logo.waitFor({state:'visible'});
+   assert.equal(await logo.getAttribute('src'),'../assets/cl360-employers/gc-seguridad-privada.webp');
+   assert.equal(await logo.getAttribute('alt'),'');
+   assert(await logo.evaluate(async image=>{await image.decode();return image.naturalWidth===336&&image.naturalHeight===229;}));
    assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=coto-la-cima');
    assert(!/Preferencia mujer|24 hrs|1234/.test(await page.locator('#job-detail').innerText()));
    assert.match(await page.locator('#job-detail').innerText(),/San Pedro Tlaquepaque, Jalisco/);
