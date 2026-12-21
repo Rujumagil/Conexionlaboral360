@@ -2840,7 +2840,7 @@ function renderWeeklyWork(pilot=null){
   for(const name of primary)if(lookup.has(name))grid.append(makeKpi(name,lookup.get(name)));
   for(const [name,n] of rows)if(!primary.includes(name))secondary.append(makeKpi(name,n));
   overview.append(grid);
-  if(reportMode&&personal&&weekly&&source.value==="historical"){
+  if((reportMode&&personal&&weekly&&source.value==="historical")||(!pilot&&canLoad&&String(user?.email||"").toLowerCase()==="astrid@conexionlaboral360.app")){
    const scopeRun=request;
    const contactPanel=el("section",undefined,"ww-chart");
    const heading=el("h3","Contacto de postulaciones · Mi cartera");
@@ -3721,11 +3721,87 @@ function pipelineMatches(name,job,query,filter){
  const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  return (!filter||(filter==="__unassigned__"?!job:job===filter))&&(!query||normalize(name).includes(normalize(query.trim())));
 }
+let thayPipelineCache={actor:null,busy:false,rows:null,error:false};
+async function readThayPipeline(force=false){
+ const actor=user?.id;if(!canLoad||!actor)return;
+ if(thayPipelineCache.actor!==actor)thayPipelineCache={actor,busy:false,rows:null,error:false};
+ const state=thayPipelineCache;
+ if(state.busy||!force&&(state.rows!==null||state.error))return;
+ state.busy=true;
+ let result;
+ try{result=await db.rpc("cl360_thay_my_pipeline");}catch{result=null;}
+ if(user?.id!==actor||state!==thayPipelineCache)return;
+ state.busy=false;state.error=!!result?.error||!Array.isArray(result?.data);
+ if(!state.error)state.rows=result.data;
+ if(activeView==="pipeline")renderPipeline();
+}
+function makeThayPipeline(workflow,filtered){
+ const el=(tag,copy,cls)=>{const n=document.createElement(tag);if(copy!=null)n.textContent=copy;if(cls)n.className=cls;return n;};
+ const actor=user?.id, stateLabel={online:"Por tomar",taken:"Por contactar",contacted:"Contactado",scheduled:"Entrevista agendada",attended:"Asistió",no_show:"No asistió",hired:"Contratado",closed:"Cerrado sin avanzar"};
+ const section=el("section",null,"pipeline-lane");section.setAttribute("aria-label","Flujo de THAY");
+ const head=el("div",null,"pipeline-lane-head");
+ const refresh=el("button","Actualizar","btn ghost");refresh.type="button";refresh.disabled=workflow.busy;
+ refresh.onclick=()=>{void readThayPipeline(true);};
+ head.append(el("h3","Mi flujo con THAY"),el("p","Una ficha por postulación. Tomar un caso no registra un contacto.","small"),refresh);section.append(head);
+ const status=el("p",workflow.busy?"Consultando postulaciones…":workflow.error?"No pudimos verificar tus postulaciones. Actualiza para reintentar.":"", "small");status.setAttribute("role","status");section.append(status);
+ const move=async(c,action,when,button)=>{
+  if(!canLoad||user?.id!==actor||!button.isConnected)return;
+  if(action==="contact"&&!confirm("¿Confirmas que ya contactaste a esta persona?"))return;
+  if((action==="hire"||action==="close")&&!confirm(action==="hire"?"¿Confirmas que esta persona ya fue contratada?":"¿Cerrar este caso sin avanzar?"))return;
+  const input=when?.value||"",date=input?new Date(input+"-06:00"):null;
+  if(action==="schedule"&&(!date||!Number.isFinite(date.getTime())||date.getTime()<=Date.now())){
+   status.textContent="Elige una fecha y hora futuras en horario de Guadalajara.";when?.focus();return;
+  }
+  button.disabled=true;
+  try{
+   const r=await db.rpc("cl360_thay_advance",{p_candidate:c.candidate_id,p_revision:c.revision,p_action:action,p_interview_at:date?.toISOString()??null});
+   if(!canLoad||user?.id!==actor||!section.isConnected)return;
+   if(r.error){status.textContent=r.error.code==="40001"?"La ficha cambió. Actualiza antes de continuar.":"No pudimos guardar el avance. Revisa la fecha, el estado o tus permisos.";return;}
+   await readThayPipeline(true);
+  }catch{if(section.isConnected)status.textContent="No pudimos confirmar el avance. Actualiza antes de repetirlo.";}
+  finally{button.disabled=false;}
+ };
+ const addGroup=(heading,rows,note)=>{
+  const group=el("div",null,"pipeline-column");
+  const top=el("div",null,"pipeline-column-header");top.append(el("b",heading),el("span",workflow.error||!workflow.rows?"—":String(rows.length)));
+  const list=el("div",null,"pipeline-column-list");group.append(top,list);
+  list.append(el("p",note,"small"));
+  if(!rows.length&&!workflow.error&&workflow.rows)list.append(el("p","Sin registros en esta vista.","pipeline-empty"));
+  for(const c of rows){
+   const card=el("article",null,"pipeline-card pipeline-compact-card");
+   card.append(el("b",c.full_name),el("span",c.vacancy,"small"),el("span",stateLabel[c.flow_state]||"Por revisar","pill"));
+   const open=el("button","Abrir ficha","btn ghost");open.type="button";open.onclick=()=>{if(user?.id===actor&&canLoad)openCandidate(c.candidate_id);};card.append(open);
+   if(c.interview_at)card.append(el("span",new Date(c.interview_at).toLocaleString("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"})+" · Guadalajara","small"));
+   const action=(key,label,dateInput=null)=>{const b=el("button",label,"btn ghost");b.type="button";b.onclick=()=>void move(c,key,dateInput,b);card.append(b);};
+   const k=c.flow_state;
+   if(k==="online")action("take","Tomar caso");
+   if(k==="taken")action("contact","Marcar contactado");
+   if(["contacted","scheduled","no_show"].includes(k)){
+    const label=el("label",k==="scheduled"?"Nueva fecha · Guadalajara":"Fecha de entrevista · Guadalajara","small");
+    const date=el("input",null,"field");date.type="datetime-local";label.append(date);card.append(label);
+    action("schedule",k==="contacted"?"Agendar entrevista":"Reprogramar",date);
+   }
+   if(k==="scheduled"&&Date.parse(c.interview_at)<=Date.now()){action("attended","Asistió");action("no_show","No asistió");}
+   else if(k==="scheduled")card.append(el("small","La asistencia se registra a partir de la hora de la entrevista."));
+   if(k==="attended")action("hire","Confirmar contratación");
+   if(!["online","hired","closed"].includes(k))action("close","Cerrar sin avanzar");
+   list.append(card);
+  }
+  return group;
+ };
+ const board=el("div",null,"pipeline-board pipeline-lane-board");
+ board.append(addGroup("Contacto en línea",filtered.filter(c=>c.flow_state==="online"),"Postulaciones autorizadas entregadas por THAY y pendientes de tomar."),
+ addGroup("Seguimiento de reclutador",filtered.filter(c=>c.flow_state!=="online"),"Gestiona contacto, entrevista, asistencia y contratación sin volver a capturar."));
+ section.append(board);return section;
+}
 function renderPipeline(){
  const board=$("pipeline-board");if(!board)return;
  const priorScroll=Object.fromEntries(Array.from(board.querySelectorAll("[data-pipeline-lane]"),el=>[el.dataset.pipelineLane,el.scrollLeft]));
  const priorColumnScroll=Object.fromEntries(Array.from(board.querySelectorAll("[data-pipeline-column]"),el=>[el.dataset.pipelineColumn,el.scrollTop]));
  board.replaceChildren();board.classList.add("pipeline-v2");
+ if(activeView==="pipeline")void readThayPipeline();
+ const workflow=thayPipelineCache.actor===user?.id?thayPipelineCache:{actor:null,busy:false,rows:null,error:false};
+ const trackedIds=new Set((workflow.rows||[]).map(x=>x.candidate_id));
  let toolbar=$("pipeline-toolbar-v2");
  if(!toolbar){
   toolbar=document.createElement("div");toolbar.id="pipeline-toolbar-v2";toolbar.className="pipeline-toolbar-v2";
@@ -3745,7 +3821,9 @@ function renderPipeline(){
  if(pipelineJob&&!Array.from(vacancy.options).some(o=>o.value===pipelineJob))pipelineJob="";
  vacancy.value=pipelineJob;$("pipeline-query-v2").value=pipelineQuery;$("pipeline-scope-v2").value=pipelineScope;
  const preliminary=pending.filter(x=>pipelineMatches(x.display_name||"Contacto de Facebook",x.andy?.job_slug,pipelineQuery,pipelineJob));
- const formal=candidates.filter(c=>pipelineMatches(c.full_name,c.job_slug,pipelineQuery,pipelineJob));
+ const byId=new Map(candidates.map(c=>[c.id,c]));
+ const formal=candidates.filter(c=>!trackedIds.has(c.id)&&pipelineMatches(c.full_name,c.job_slug,pipelineQuery,pipelineJob));
+ if(pipelineScope!=="messenger")board.append(makeThayPipeline(workflow,(workflow.rows||[]).filter(c=>pipelineMatches(c.full_name,byId.get(c.candidate_id)?.job_slug,pipelineQuery,pipelineJob))));
  const lane=(key,label,description,count)=>{
   const section=document.createElement("section");section.className="pipeline-lane";
   const head=document.createElement("div");head.className="pipeline-lane-head";
