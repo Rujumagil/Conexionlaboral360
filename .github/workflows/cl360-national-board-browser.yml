@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - vacantes/index.html
+      - demo-thay/qualtia/**
       - assets/cl360-national-board.*
       - assets/cl360-board-legacy.mjs
       - assets/cl360-board-qualtia.mjs

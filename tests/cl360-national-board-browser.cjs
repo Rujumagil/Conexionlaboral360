@@ -6,7 +6,7 @@ const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
 const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.js','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
-const accepted = new Set(['/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
+const accepted = new Set(['/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -103,6 +103,17 @@ const jobs = [
    await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
    assert.equal(await page.locator('#job-grid .job').count(),5);
    if(width===1280){
+    const demo=page.getByRole('link',{name:'Probar entrevista de THAY',exact:true});
+    assert.equal(await demo.count(),1);
+    await page.goto(origin+'/demo-thay/qualtia/index.html');
+    await page.getByRole('heading',{name:'Entrevista de muestra con THAY',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Necesito revisar el traslado',exact:true}).click();
+    await page.getByRole('button',{name:'Aún no tengo experiencia',exact:true}).click();
+    await page.getByRole('button',{name:'Necesito confirmar el horario',exact:true}).click();
+    await page.getByText('Resumen de muestra para Eterni',{exact:true}).waitFor();
+    await page.getByText('Revisión humana por Eterni',{exact:true}).waitFor();
+    assert.equal(await page.locator('form,input,textarea').count(),0);
+    assert.match((await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')), /connect-src 'none'/);
     await page.goto(url+'?vacante=coto-la-cima#vacantes');
     await apply.click();
     await page.getByText(/Elegiste Coto ficticio A en Miravalle/).waitFor();

@@ -96,6 +96,11 @@ function renderDetail(job,{offerSelection=false}={}){
  const link=make("a","quiet","Abrir enlace para compartir");
  link.href=shareURL(window.location.href,job.slug).href;
  if(!job.infoOnly)actions.append(apply);
+ else if(job.slug==="qualtia-operario-produccion"){
+  const preview=make("a","button apply","Probar entrevista de THAY");
+  preview.href="../demo-thay/qualtia/";
+  actions.append(preview,make("p","detail-note","Demostración sin datos reales. No envía postulaciones ni mensajes."));
+ }
  actions.append(link);
  const announcement=make("p","detail-note");
  announcement.setAttribute("role","status");
