@@ -143,7 +143,8 @@ jobs:
           const landing=fs.readFileSync('assets/cl360-national-board.mjs','utf8');
           const chat=fs.readFileSync('asistente/index.html','utf8');
           const edge=fs.readFileSync('supabase/functions/cl360-fly-chat/index.ts','utf8');
-          if(!landing.includes('asistente/?vacante='))throw Error('Falta enlace contextual a vacante');
+          if(!landing.includes('thayApplicationFor(job,jobs)')||
+             !fs.readFileSync('assets/cl360-public-jobs.mjs','utf8').includes('asistente/?vacante='))throw Error('Falta enlace contextual a vacante');
           if(!chat.includes('id="fly-consent"'))throw Error('Falta consentimiento de preguntas libres');
           if(!chat.includes('functions/v1/cl360-fly-chat'))throw Error('Falta conexión con Fly');
           if(!chat.includes('await reply(answerQuestion(question))'))throw Error('Falta respaldo guiado');
