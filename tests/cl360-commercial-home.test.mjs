@@ -215,7 +215,7 @@ test("applicants see the job board before the sales hero and reach visible filte
   const entry = home.match(/<section id="bolsa"[\s\S]*?<\/section>/)?.[0];
   assert.ok(entry);
   assert.ok(home.indexOf(entry) < home.indexOf('class="hero"'));
-  assert.match(entry, /Encuentra vacantes abiertas/);
+  assert.match(entry, /Encuentra tu próximo empleo/);
  assert.match(entry, /role="search"[^>]+action="vacantes\/#vacantes" method="get"/);
  assert.deepEqual([...entry.matchAll(/<input[^>]+name="([^"]+)"/g)].map(x=>x[1]),["q","ubicacion"]);
  assert.match(entry,/type="submit"[^>]+>Buscar vacantes/);
