@@ -80,7 +80,7 @@ begin
  insert into public.cl360_events(workspace_id,candidate_id,kind,origin,note)
  values (v_ws,v_id,'application_received','system','Preentrevista guiada recibida. Revisión humana pendiente.');
  return v_id;
-end;$function$
+end;$function$;
 
 -- Preserve invoker/RLS and record contact only on the assigned recruiter's explicit action.
 CREATE OR REPLACE FUNCTION public.cl360_set_stage(p_candidate uuid, p_stage text)
