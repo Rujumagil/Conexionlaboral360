@@ -1,0 +1,25 @@
+name: CL360 bolsa · navegador
+on:
+  pull_request:
+    paths:
+      - vacantes/index.html
+      - assets/cl360-national-board.*
+      - assets/cl360-board-legacy.mjs
+      - assets/cl360-public-jobs.mjs
+      - tests/cl360-national-board-browser.cjs
+      - .github/workflows/cl360-national-board-browser.yml
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - run: node tests/cl360-national-board-browser.cjs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
