@@ -170,3 +170,15 @@ test("commercial homepage presents a complete process, measurable outcomes and a
   assert.match(home,/id="resultados"/);
   assert.match(home,/Coordinador/);
 });
+
+
+test("product mockups preserve original artwork in laptops and tablets", () => {
+  assert.equal((home.match(/class="device-screen"/g) ?? []).length, 6);
+  assert.equal((home.match(/class="device-base"/g) ?? []).length, 2);
+  assert.match(home,/class="device device-laptop device-hero"/);
+  assert.equal((home.match(/class="device device-tablet"/g) ?? []).length, 4);
+  const css=read("assets/cl360-commercial.css");
+  assert.match(css,/\.dashboard-shot \.device-screen img\{[^}]*object-fit:contain/);
+  assert.match(css,/\.tool-visual \.device-screen img\{[^}]*object-fit:contain/);
+  assert.match(css,/\.device-base:before/);
+});
