@@ -5,7 +5,7 @@ const client=window.supabase?.createClient(serviceUrl,publicKey,{auth:{persistSe
 const auth=window.cl360GoogleAuth?.mount({client,serviceUrl,publicKey,form:login,message});
 const table='cl360_saas_trial_intake';let person=null,seq=0,busy=false,objectUrl=null;
 function forgetLogo(){if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;preview.removeAttribute('src');preview.hidden=true;}
-function reset(){seq++;person=null;form.reset();form.hidden=true;logout.hidden=true;login.hidden=true;forgetLogo();}
+function reset(){seq++;person=null;q('access-title').textContent='Acceso a Conexión Laboral 360';q('access-intro').textContent='Si ya tienes una cuenta, continúa con el mismo correo. El formulario solo aparece si aún no has registrado tu empresa.';form.reset();form.hidden=true;logout.hidden=true;login.hidden=true;forgetLogo();}
 function pending(){form.reset();form.hidden=true;forgetLogo();message('Recibimos tu solicitud. La empresa y la vacante siguen privadas. La prueba comienza cuando activemos tu acceso.');}
 logo.addEventListener('change',()=>{forgetLogo();const file=logo.files?.[0];if(!file)return;if(!['image/png','image/jpeg'].includes(file.type)||file.size>131072){logo.value='';message('Elige un PNG o JPG de hasta 128 KB.');return;}objectUrl=URL.createObjectURL(file);preview.src=objectUrl;preview.hidden=false;});
 async function encodeLogo(file){
@@ -24,31 +24,34 @@ async function load(continueAfterSubmit=false){
  const {data,error}=await client.auth.getUser();
  if(n!==seq)return;
  const u=data?.user;
- if(error||!u){login.hidden=false;message(new URL(location.href).searchParams.get('inicio')==='fallido'?'No se completó el inicio con Google. Puedes intentar otra vez.':'Continúa con Google para preparar tu solicitud.');await auth.check();return;}
+ if(error||!u){login.hidden=false;message(new URL(location.href).searchParams.get('inicio')==='fallido'?'No se completó el inicio con Google. Puedes intentar otra vez.':'Continúa con Google para verificar tu acceso.');await auth.check();return;}
  logout.hidden=false;
  if(!u.email_confirmed_at||!u.identities?.some(i=>i.provider==='google')){message('Usa una cuenta verificada de Google para solicitar la prueba.');return;}
+ const openSpace=()=>location.replace('/saas/recruiter/#vacantes');
+ const terminalState=state=>{
+  if(state?.state==='active'){message('Tu prueba está activa. Abriendo tu espacio…');openSpace();return true;}
+  if(state?.state==='expired'||state?.state==='closed'){message('Tu periodo de prueba ya terminó. No se hizo ningún cobro.');return true;}
+  return false;
+ };
+ // Authorization comes from the user's verified trial, not from the presence of the onboarding form.
+ let state=await client.rpc('cl360_saas_my_trial');
+ if(n!==seq)return;
+ if(state.error){message('No pudimos verificar tu acceso. Actualiza la página; no vuelvas a registrar tu empresa.');return;}
+ if(terminalState(state.data))return;
  const rv=await client.from(table).select('user_id').eq('user_id',u.id).maybeSingle();
  if(n!==seq)return;
  if(rv.error){message('El registro de prueba no está disponible. No se guardaron datos.');return;}
  person=u.id;
  if(rv.data){
   pending();
-  let state=await client.rpc('cl360_saas_my_trial');
+  if(!state.data)state=await client.rpc('cl360_saas_start_my_trial');
   if(n!==seq)return;
-  if(!state.error&&!state.data)state=await client.rpc('cl360_saas_start_my_trial');
-  if(n!==seq)return;
-  if(state.data?.state==='active'){
-   if(continueAfterSubmit){location.assign('../recruiter/');return;}
-   const expiry=new Date(state.data.expires_at);
-   if(Number.isFinite(expiry.getTime())){
-    message('Tu prueba ya está activa. Termina el '+new Intl.DateTimeFormat('es-MX',{dateStyle:'long',timeStyle:'short',timeZone:'America/Mexico_City'}).format(expiry)+'. ');
-    const link=document.createElement('a');link.href='../recruiter/';link.textContent='Abrir mi espacio';q('status').append(link);
-   }
-  }else if(state.data?.state==='expired'||state.data?.state==='closed'){
-   message('Tu periodo de prueba ya terminó. No se hizo ningún cobro.');
-  }
+  if(state.error){message('La solicitud está registrada; no pudimos verificar la activación.');return;}
+  terminalState(state.data);
   return;
  }
+ q('access-title').textContent='Configura tu empresa';
+ q('access-intro').textContent='Prepara tu primera vacante en un solo formulario. La cuenta no se cobra automáticamente.';
  message('Cuenta: '+u.email);form.hidden=false;
 }
 form.addEventListener('submit',async ev=>{

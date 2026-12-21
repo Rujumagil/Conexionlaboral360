@@ -74,3 +74,11 @@ test('failed recruiter return goes back to recruiter login without granting CRM 
  assert.deepEqual(cb.assigned,[base+'/saas/recruiter/?inicio=fallido']);
  assert.deepEqual(cb.redeemed,[]);
 });
+
+test('an active user is routed before the intake lookup or form',()=>{
+ const script=read('saas/alta/alta.js');
+ assert.ok(script.indexOf("client.rpc('cl360_saas_my_trial')")<script.indexOf('client.from(table).select'));
+ assert.match(script,/if\(terminalState\(state\.data\)\)return/);
+ assert.match(script,/location\.replace\('\/saas\/recruiter\/#vacantes'\)/);
+ assert.match(read('saas/alta/index.html'),/Acceso a Conexión Laboral 360/);
+});
