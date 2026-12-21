@@ -14,3 +14,5 @@ Para la revisión, el operador autorizado con segundo factor puede consultar la 
 
 ## Alta automática (apagada por defecto durante el ensayo)
 Con Google verificado y una solicitud propia, el sistema de pruebas puede preparar y activar a la misma persona en una transacción, sin intervención del operador. Devuelve directo al tablero si el alta termina; cuando está desactivada, pendiente o al alcanzar el límite de admisiones del día, conserva la solicitud privada. Solo una prueba por cuenta. Sin acceso a Compás One, G&C, publicidad, agentes ni cobros. El plazo sale de la misma activación de 720 horas y no se reinicia al recargar. La excepción al flujo sin espera solo protege al sistema si falla o se satura. El interruptor no acepta cambios desde el navegador.
+
+La primera activación real puede habilitarse para una identidad ya verificada en una lista privada, manteniendo desactivada la activación automática para el público. La selección de la cuenta piloto no se guarda en GitHub. La persona entra por el alta publicada para que su propia sesión active el espacio.

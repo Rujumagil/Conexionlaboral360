@@ -7,6 +7,11 @@ create table cl360_saas_private.trial_auto_config (
 );
 revoke all on cl360_saas_private.trial_auto_config from public,anon,authenticated,service_role;
 insert into cl360_saas_private.trial_auto_config(singleton) values(true);
+create table cl360_saas_private.trial_pilot_access (
+ user_id uuid primary key references auth.users(id),
+ granted_at timestamptz not null default now()
+);
+revoke all on cl360_saas_private.trial_pilot_access from public,anon,authenticated,service_role;
 create index cl360_saas_trial_auto_daily_idx on public.cl360_saas_trial_access(activated_at) where source='automatic';
 
 create function public.cl360_saas_start_my_trial() returns jsonb
@@ -20,7 +25,8 @@ begin
  current_state:=public.cl360_saas_my_trial();
  if current_state is not null then return current_state; end if;
  select * into cfg from cl360_saas_private.trial_auto_config where singleton for update;
- if not found or not cfg.enabled then return jsonb_build_object('state','pending'); end if;
+ if not found or (not cfg.enabled and not exists(select 1 from cl360_saas_private.trial_pilot_access p where p.user_id=a))
+ then return jsonb_build_object('state','pending'); end if;
  -- Serializes automatic activation and rechecks state after acquiring the daily admission lock.
  current_state:=public.cl360_saas_my_trial();
  if current_state is not null then return current_state; end if;
