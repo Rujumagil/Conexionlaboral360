@@ -1,6 +1,6 @@
 // Qualtia/Eterni intake only. No client-provided assignment or publication targets.
 const SITE="https://conexionlaboral360.app";
-const VERSION="qual-intake-v1";
+const VERSION="qual-intake-v2";
 const encode=new TextEncoder();
 const hex=(buffer:ArrayBuffer)=>Array.from(new Uint8Array(buffer),b=>b.toString(16).padStart(2,"0")).join("");
 const REQUEST_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -33,11 +33,15 @@ Deno.serve(async(request:Request)=>{
  let body;
  try { body=await readSmall(request); }catch{return response(400,false,"invalid");}
  if(!body||typeof body!=="object"||Array.isArray(body)||
-  Object.keys(body).some(k=>!["requestId","name","phone","consent","version","website"].includes(k)))return response(400,false,"invalid");
+  Object.keys(body).some(k=>!["requestId","name","phone","consent","version","website","screening"].includes(k)))return response(400,false,"invalid");
  if(typeof body.website==="string"&&body.website.trim())return response(202,true);
  const name=typeof body.name==="string"?body.name.trim().replace(/\s+/g," "):"";
  const givenPhone=typeof body.phone==="string"?body.phone.trim().replace(/[\s().-]/g,""):"";
  const phone=givenPhone.startsWith("+52")?givenPhone.slice(3):givenPhone;
+ const screening=body.screening;
+ if(!screening||typeof screening!=="object"||Array.isArray(screening)||Object.keys(screening).length!==3||
+ !["si","revisar"].includes(screening.traslado)||!["si","no","comentar"].includes(screening.experiencia)||
+ !["disponible","confirmar"].includes(screening.disponibilidad))return response(400,false,"invalid");
  if(!REQUEST_ID.test(typeof body.requestId==="string"?body.requestId:"")||
     name.length<3||name.length>120||!/^[0-9]{10}$/.test(phone)||
     body.consent!==true||body.version!==VERSION)return response(400,false,"invalid");
@@ -49,7 +53,7 @@ Deno.serve(async(request:Request)=>{
   const [dedupe,limit]=await Promise.all([tag("qualtia:dedupe:"+name.normalize("NFKC").toLocaleLowerCase("es-MX")+"|"+phone),
     tag("qualtia:limit:"+remote.slice(0,100))]);
   const result=await fetch(url+"/rest/v1/rpc/cl360_qualtia_intake_receive",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},signal:AbortSignal.timeout(8500),
-   body:JSON.stringify({p_request:body.requestId,p_name:name,p_phone:phone,p_consent:true,p_version:VERSION,p_dedupe:dedupe,p_limit_key:limit})});
+   body:JSON.stringify({p_request:body.requestId,p_name:name,p_phone:phone,p_consent:true,p_version:VERSION,p_dedupe:dedupe,p_limit_key:limit,p_screening:{traslado:screening.traslado,experiencia:screening.experiencia,disponibilidad:screening.disponibilidad}})});
   const returned=await result.json().catch(()=>null);
   if(result.ok&&returned===true)return response(202,true);
   if(returned?.code==="54000")return response(429,false,"try_later");

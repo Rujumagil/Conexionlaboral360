@@ -32,6 +32,9 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
  await page.getByText('Borrador de aviso.',{exact:false}).waitFor();
  enabled=true;await page.goto(site+base);
  await page.getByText('Comparte solo los datos que se solicitan.',{exact:true}).waitFor();
+ await page.getByLabel(/Puedes trasladarte/).selectOption('revisar');
+ await page.getByLabel(/Has trabajado/).selectOption('no');
+ await page.getByLabel(/Qué disponibilidad/).selectOption('confirmar');
  await page.getByLabel('Nombre y apellido').fill('Persona ficticia');
  await page.getByLabel('Teléfono de contacto en México').fill('5500000000');
  await button.click();
@@ -43,7 +46,8 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
  assert.equal(posts.length,2);
  assert.deepEqual(posts[0],posts[1]);
  assert.equal(posts[0].consent,true);
- assert.deepEqual(Object.keys(posts[0]).sort(),['consent','name','phone','requestId','version','website']);
+ assert.deepEqual(posts[0].screening,{traslado:'revisar',experiencia:'no',disponibilidad:'confirmar'});
+ assert.deepEqual(Object.keys(posts[0]).sort(),['consent','name','phone','requestId','screening','version','website']);
  assert.equal(await button.isDisabled(),true);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
  }finally{await browser.close();}

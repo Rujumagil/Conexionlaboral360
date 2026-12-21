@@ -14,7 +14,7 @@ function fixture({enabled=true,code=202}={}){
   calls.push({url,opt});
   return new Response(JSON.stringify(code===202?true:{code:'54000'}),{status:code});
  }});
- const form=(extras={},origin=site)=>new Request('https://fixture.example',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'198.51.100.9'},body:JSON.stringify({requestId:'11beb35a-fa55-4ea9-8bca-09dd8484e883',name:'Persona ficticia',phone:'+52 5500000000',consent:true,version:'qual-intake-v1',...extras})});
+ const form=(extras={},origin=site)=>new Request('https://fixture.example',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'198.51.100.9'},body:JSON.stringify({requestId:'11beb35a-fa55-4ea9-8bca-09dd8484e883',name:'Persona ficticia',phone:'+52 5500000000',consent:true,version:'qual-intake-v2',screening:{traslado:'revisar',experiencia:'no',disponibilidad:'confirmar'},...extras})});
  return {handler,calls,form};
 }
 test('no writes until edge is enabled and no tenant override',async()=>{
@@ -23,7 +23,7 @@ test('no writes until edge is enabled and no tenant override',async()=>{
  assert.equal(closed.calls.length,0);
  const opened=fixture();
  assert.equal((await opened.handler(opened.form({},'https://wrong.example'))).status,403);
- for(const input of [{workspace:'g-and-c'},{consent:false},{name:'a'.repeat(3000)},{version:'old'},{phone:'111'}]){
+ for(const input of [{workspace:'g-and-c'},{consent:false},{name:'a'.repeat(3000)},{version:'old'},{phone:'111'},{screening:{traslado:'otra',experiencia:'no',disponibilidad:'confirmar'}}]){
   assert.equal((await opened.handler(opened.form(input))).status,400);
  }
  assert.equal(opened.calls.length,0);
@@ -34,7 +34,7 @@ test('no writes until edge is enabled and no tenant override',async()=>{
  assert.deepEqual(await response.json(),{ok:true});
  assert.equal(opened.calls[0].url,'https://fixture.example/rest/v1/rpc/cl360_qualtia_intake_receive');
  const body=JSON.parse(opened.calls[0].opt.body);
- assert.equal(body.p_phone,'5500000000');assert.equal(body.p_consent,true);
+ assert.equal(body.p_phone,'5500000000');assert.equal(body.p_consent,true);assert.deepEqual(body.p_screening,{traslado:'revisar',experiencia:'no',disponibilidad:'confirmar'});
  assert.match(body.p_dedupe,/^[0-9a-f]{64}$/);assert.doesNotMatch(opened.calls[0].opt.body,/198\.51\.100\.9|workspace|vacancy_id/);
  assert.equal((await opened.handler(opened.form({name:'    Persona ficticia',phone:'5500000000'}))).status,202);
  assert.equal(JSON.parse(opened.calls[1].opt.body).p_dedupe,body.p_dedupe);

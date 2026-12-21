@@ -1,6 +1,6 @@
 const SERVICE="https://qwxydjotwhniahaovrff.supabase.co";
 const KEY="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
-const VERSION="qual-intake-v1";
+const VERSION="qual-intake-v2";
 const form=document.getElementById("qual-form"), fields=document.getElementById("qual-fields");
 const status=document.getElementById("qual-status"), button=document.getElementById("qual-send");
 let ready=false,busy=false,retryId;
@@ -22,10 +22,10 @@ form.addEventListener("submit",async e=>{
  try{
   const response=await fetch(SERVICE+"/functions/v1/cl360-qual-intake",{method:"POST",credentials:"omit",cache:"no-store",
    headers:{apikey:KEY,"Content-Type":"application/json"},signal:AbortSignal.timeout(12000),
-   body:JSON.stringify({requestId:retryId,name:f.get("name"),phone:f.get("phone"),website:f.get("website"),consent:f.get("consent")==="on",version:VERSION})});
+   body:JSON.stringify({requestId:retryId,name:f.get("name"),phone:f.get("phone"),website:f.get("website"),consent:f.get("consent")==="on",version:VERSION,screening:{traslado:f.get("traslado"),experiencia:f.get("experiencia"),disponibilidad:f.get("disponibilidad")}})});
   const result=await response.json().catch(()=>null);
   if(response.ok&&result?.ok===true){ready=false;form.reset();fields.disabled=true;status.textContent="Tu postulación fue recibida. El equipo de Eterni la revisará.";return;}
-  status.textContent=response.status===400?"Revisa el nombre, el teléfono y la autorización.":response.status===429?"Se alcanzó temporalmente el límite de recepción. Intenta más tarde.":"No se pudo confirmar el envío. Intenta de nuevo más tarde.";
+  status.textContent=response.status===400?"Revisa las respuestas, el nombre, el teléfono y la autorización.":response.status===429?"Se alcanzó temporalmente el límite de recepción. Intenta más tarde.":"No se pudo confirmar el envío. Intenta de nuevo más tarde.";
  }catch{status.textContent="No se pudo confirmar el envío. Intenta de nuevo con los mismos datos.";}
  finally{busy=false;button.disabled=!ready;}
 });

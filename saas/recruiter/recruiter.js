@@ -89,9 +89,9 @@ async function loadQualQueue(n,ws,uid,vacancy){
   if(!valid())return;
   if(error||!Array.isArray(data)||data.length>40)throw Error('queue');
   for(const row of data){
-   if(typeof row.name!=='string'||typeof row.id!=='string')throw Error('payload');
+   if(typeof row.id!=='string'||typeof row.taken!=='boolean'||typeof row.name!=='string')throw Error('payload');
    const li=document.createElement('li'),name=document.createElement('strong'),take=document.createElement('button');
-   name.textContent=row.name;take.type='button';take.textContent='Tomar postulación';
+   name.textContent=row.name+(row.taken?' · Ya en Candidatos':'');take.type='button';take.textContent='Tomar postulación';
    take.onclick=async()=>{
     if(!valid()||take.disabled)return;take.disabled=true;
     try{
@@ -101,9 +101,17 @@ async function loadQualQueue(n,ws,uid,vacancy){
      await snapshot();if(ws===workspace&&uid===user)msg('Postulación agregada a Candidatos. No se envió ningún mensaje.');
     }catch{if(valid()){take.disabled=false;notice.textContent='No se pudo tomar la postulación. Actualiza e inténtalo de nuevo.';}}
    };
-   li.append(name,take);list.append(li);
+   const summary=document.createElement('details'),label=document.createElement('summary');
+   label.textContent='Resumen de entrevista THAY';summary.append(label);
+   const answers=[
+    ['Traslado',row.screening?.traslado==='si'?'Puede trasladarse':'Necesita revisar el traslado'],
+    ['Experiencia',({si:'Tiene experiencia',no:'No tiene experiencia',comentar:'Prefiere comentarlo'})[row.screening?.experiencia]||'Por confirmar'],
+    ['Disponibilidad',row.screening?.disponibilidad==='disponible'?'Puede revisar horarios':'Necesita confirmar horario']
+   ];
+   for(const [key,value] of answers){const line=document.createElement('p');line.textContent=key+': '+value;summary.append(line);}
+   li.append(name,summary);if(!row.taken)li.append(take);list.append(li);
   }
-  notice.textContent=data.length?'Toma una postulación para revisar su ficha en Candidatos.':'No hay nuevas postulaciones web de Qualtia por tomar.';
+  notice.textContent=data.length?'Revisa el resumen de THAY y toma las postulaciones pendientes para darles seguimiento.':'No hay nuevas postulaciones web de Qualtia por tomar.';
  }catch{if(valid()){list.replaceChildren();notice.textContent='No se pudo verificar la bandeja web.';}}
 }
 

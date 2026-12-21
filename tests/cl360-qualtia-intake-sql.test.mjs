@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
+import {runInNewContext} from 'node:vm';
+import {stripTypeScriptTypes} from 'node:module';
+import {webcrypto} from 'node:crypto';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [ws,job,eterni,gc,other,org]=[1,2,3,4,5,6].map(id);
 test('disabled by default, routed only to the assigned Eterni recruiter, consented receipt and transactional claim',async()=>{
@@ -20,10 +23,12 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
  create table public.cl360_saas_vacancy_recruiters(workspace_id uuid,vacancy_id uuid,user_id uuid,active boolean);
  create table public.cl360_saas_workspaces(workspace_id uuid,status text);
  create table public.cl360_saas_memberships(workspace_id uuid,user_id uuid,role text,status text);
- create table public.cl360_saas_applications(workspace_id uuid,id uuid,actor uuid,vacancy_id uuid,primary key(workspace_id,id));
+ create table public.cl360_saas_people(workspace_id uuid,id uuid,full_name text);
+ create table public.cl360_saas_applications(workspace_id uuid,id uuid,actor uuid,vacancy_id uuid,assigned_user_id uuid,person_id uuid,primary key(workspace_id,id));
  create function public.cl360_saas_create_linked_application(p_workspace uuid,p_request uuid,p_name text,p_phone text,p_vacancy_id uuid)
  returns jsonb language sql security definer as $$
- insert into public.cl360_saas_applications values(p_workspace,p_request,auth.uid(),p_vacancy_id) returning jsonb_build_object('id',id)
+ with person as (insert into public.cl360_saas_people values(p_workspace,p_request,p_name) returning id)
+ insert into public.cl360_saas_applications select p_workspace,p_request,auth.uid(),p_vacancy_id,auth.uid(),id from person returning jsonb_build_object('id',id)
  $$;
  `);
  await db.query("insert into auth.users values($1,'somos.eterni.mx@gmail.com',now()),($2,'gc@example.invalid',now())",[eterni,gc]);
@@ -44,7 +49,7 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
    try {return (await db.query(q,args)).rows;} finally{await db.exec('reset role');}
  }
  const ready=async()=> (await as('anon',null,'select cl360_qualtia_intake_ready() x'))[0].x;
- const receive=(i,{consent=true,dedupe='a'.repeat(64),key='c'.repeat(64),version='qual-intake-v1',role='service_role'}={})=>as(role,null,"select cl360_qualtia_intake_receive($1,'Persona Ficticia','5500000000',$2,$3,$4,$5) x",[id(i),consent,version,dedupe,key]);
+ const receive=(i,{consent=true,dedupe='a'.repeat(64),key='c'.repeat(64),version='qual-intake-v2',role='service_role',screening={traslado:'revisar',experiencia:'no',disponibilidad:'confirmar'}}={})=>as(role,null,"select cl360_qualtia_intake_receive($1,'Persona Ficticia','5500000000',$2,$3,$4,$5,$6) x",[id(i),consent,version,dedupe,key,screening]);
  const list=(actor,space=ws)=>as('authenticated',actor,'select * from cl360_qualtia_intake_my($1,$2)',[space,job]);
  const take=(actor,space,i)=>as('authenticated',actor,'select cl360_qualtia_intake_take($1,$2,$3) x',[space,job,id(i)]);
  assert.equal(await ready(),false);
@@ -54,23 +59,38 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
  await assert.rejects(receive(11,{consent:false}),e=>e.code==='22023');
  await assert.rejects(receive(11,{version:'g-and-c'}),e=>e.code==='22023');
  await assert.rejects(receive(11,{role:'anon'}),e=>e.code==='42501');
- assert.equal((await receive(11))[0].x,true);
- await receive(11);
- await receive(12);
+ await assert.rejects(receive(11,{screening:{traslado:'invalid'}}),e=>e.code==='22023');
+ let handler;
+ const env={SUPABASE_URL:'https://fixture.example',SUPABASE_SERVICE_ROLE_KEY:'fixture-service-role',CL360_QUAL_INTAKE_HASH_SECRET:'x'.repeat(32),CL360_QUAL_INTAKE_ACCEPTING:'true'};
+ const edgeSource=stripTypeScriptTypes(readFileSync(new URL('../supabase/functions/cl360-qual-intake/index.ts',import.meta.url),'utf8'),{mode:'strip'});
+ runInNewContext(edgeSource,{Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},Request,Response,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,fetch:async(url,opt)=>{
+  assert.equal(url,'https://fixture.example/rest/v1/rpc/cl360_qualtia_intake_receive');
+  const x=JSON.parse(opt.body);
+  try{
+   const out=await as('service_role',null,'select cl360_qualtia_intake_receive($1,$2,$3,$4,$5,$6,$7,$8) x',[x.p_request,x.p_name,x.p_phone,x.p_consent,x.p_version,x.p_dedupe,x.p_limit_key,x.p_screening]);
+   return new Response(JSON.stringify(out[0].x),{status:200});
+  }catch(e){return new Response(JSON.stringify({code:e.code}),{status:400});}
+ }});
+ const payload={requestId:id(11),name:'Persona Ficticia',phone:'5500000000',consent:true,version:'qual-intake-v2',screening:{traslado:'revisar',experiencia:'no',disponibilidad:'confirmar'}};
+ const post=()=>new Request('https://fixture.example',{method:'POST',headers:{origin:'https://conexionlaboral360.app','content-type':'application/json'},body:JSON.stringify(payload)});
+ assert.equal((await handler(post())).status,202);
+ assert.equal((await handler(post())).status,202);
  assert.deepEqual(await list(gc),[]);
  assert.deepEqual(await list(eterni,other),[]);
  const got=await list(eterni);
  assert.equal(got.length,1); assert.equal(got[0].id,id(11));
  assert.equal('phone' in got[0],false);
+ assert.deepEqual(got[0].screening,{traslado:'revisar',experiencia:'no',disponibilidad:'confirmar'});
  await assert.rejects(take(gc,ws,11),e=>e.code==='42501');
  await assert.rejects(take(eterni,other,11),e=>e.code==='42501');
  await take(eterni,ws,11); await take(eterni,ws,11);
- assert.deepEqual(await list(eterni),[]);
+ assert.equal((await list(eterni))[0].taken,true);
+ assert.equal((await list(eterni))[0].name,'Persona Ficticia');
  const apps=(await db.query('select actor,workspace_id,vacancy_id from cl360_saas_applications')).rows;
  assert.deepEqual(apps,[{actor:eterni,workspace_id:ws,vacancy_id:job}]);
  const consent=(await db.query('select name,phone,notice_version,application_id from cl360_saas_private.qual_intake_queue')).rows;
- assert.deepEqual(consent,[{name:null,phone:null,notice_version:'qual-intake-v1',application_id:id(11)}]);
- for(let i=1;i<=5;i++)await receive(20+i,{dedupe:String(i).repeat(64)});
+ assert.deepEqual(consent,[{name:null,phone:null,notice_version:'qual-intake-v2',application_id:id(11)}]);
+ for(let i=1;i<=6;i++)await receive(20+i,{dedupe:String(i).repeat(64)});
  await assert.rejects(receive(30,{dedupe:'9'.repeat(64)}),e=>e.code==='54000');
  await db.query("update cl360_saas_trial_access set expires_at=now() where workspace_id=$1",[ws]);
  assert.equal(await ready(),false);assert.deepEqual(await list(eterni),[]);
