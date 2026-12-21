@@ -1,0 +1,22 @@
+# Referencia THAY: publicar futuras vacantes de SaaS
+
+**Borrador probado en una base ficticia. No desplegar los borradores #142 ni este SQL tal cual.** No hay configuración real, rutas sembradas, frontend nuevo, endpoint, ingestión de candidatos ni grants a PostgREST. Las seis vacantes y la bolsa viva no cambian.
+
+## Qué se conserva del borrador #142 y qué cambia
+
+El borrador #142 ofrece un panel de publicaciones por workspace, revisión optimista, retiro y un UUID público. Su versión actual no verifica una ruta THAY operativa ni el aviso particular antes de publicar o listar. No activar sus permisos públicamente porque eso permitiría una vacante sin destino/aviso validado. Esta referencia conserva control por vacante, retiro, revisiones y proyección pública mínima, pero usa una única identidad: el UUID opaco de la ruta THAY. No copiar o relinkear publicaciones antiguas silenciosamente; requerir migración por revisión.
+
+## Condiciones de preparación y permisos
+
+1. **Ruta**: la configuración privada del servidor define el workspace, la vacante, un reclutador exacto, el canal web de THAY, período de publicación y vigencia comercial comprobada. El resolver de `docs/cl360-intake-route-policy.sql` verifica la vacante, el usuario confirmado, su asignación y plan vigentes. La persona reclutadora no puede apuntar la vacante a otra cuenta por esta acción. No se equipara un permiso de plataforma con la propiedad de un expediente.
+2. **Aviso**: un operador autorizado revisa el aviso de **esa** vacante, por versión + digest del contenido. Verifica responsable y domicilio corporativo, datos y finalidad, contacto para derechos/cambios, retención y proceso de entrega. Es un control operativo, no una certificación legal automática. Cualquier modificación del documento invalida el visto bueno anterior. No copiar el aviso de otro cliente. La conservación del chat sigue siendo opt-in, distinta del permiso para presentar el resumen.
+3. **Destino probado**: además se confirma la fecha hasta la que se comprobó el recorrido web exacto con un entorno aislado y datos ficticios. En esta referencia esa fecha verifica un control de liberación manual; el código **no** prueba un endpoint desplegado, no recibe candidaturas y no envía mensajes reales.
+4. **Campos de ficha**: nombre público de empresa, cargo y municipio/estado revisados por operaciones. No se reutiliza el campo interno de ubicación. La función privada sólo cambia visibilidad, no recibe contenido, dirección, correo de acceso, instrucciones, identidad de reclutador ni copia de avisos del navegador empleado.
+5. **Publicación**: en la prueba sólo el reclutador activo y confirmado exactamente asignado a esta vacante puede cambiar su visibilidad. Un colega de la misma empresa o de otra no puede hacerlo. El endpoint futuro debe obtener `auth.uid()` de una sesión realmente autenticada, no de la URL. Operaciones valida previamente la revisión privada, y puede suspender por revocación o pausa. No introducir permisos de supervisores sin prueba diferente.
+6. **UUID y lectura**: la ficha usa el UUID opaco de la ruta THAY. Retirar/republicar no cambia el identificador. La lectura vuelve a validar requisitos en cada solicitud; un estado anterior `visible` no mantiene una ficha publicada si se venció la prueba, desactivó el reclutador, cambió el aviso o expiró la verificación. La tarjeta únicamente devuelve UUID, empresa/cargo y municipio/estado, nunca IDs internos, pie de aviso privado ni datos personales.
+
+## Prueba y siguientes cambios
+
+El test usa dos empresas y dos vacantes del mismo equipo para comprobar la frontera. Verifica bloqueo por falta de aviso completo, asignación inactiva o identidad no confirmada, IDs revelables limitados, conflictos de revisión, retiro y republicación con UUID estable y revocación en lectura sin afectar a la otra empresa. No se han cambiado reglas de producción ni la base de datos de usuarios.
+
+Antes de activar algo real: revisar dos equipos reales de prueba, definir el administrador del aviso y el operador de verificación, ejecutar el recorrido aislado desde clic hasta bandeja correcta, negociar soporte y retención, y después implementar wrappers mínimos y un publicador que lea este control. Los endpoints del borrador #142 no deben quedar en paralelo si permiten saltarse el control. El flujo THAY de postulación/mensajes también debe volver a verificar asignación y aviso al recibir datos, no fiarse del estado de la tarjeta. El chat sigue separado del resumen y no se activa por publicar.
