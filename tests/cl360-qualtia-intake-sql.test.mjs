@@ -26,12 +26,14 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
  create table public.cl360_saas_vacancy_recruiters(workspace_id uuid,vacancy_id uuid,user_id uuid,active boolean);
  create table public.cl360_saas_workspaces(workspace_id uuid,status text);
  create table public.cl360_saas_memberships(workspace_id uuid,user_id uuid,role text,status text);
- create table public.cl360_saas_people(workspace_id uuid,id uuid,full_name text);
- create table public.cl360_saas_applications(workspace_id uuid,id uuid,actor uuid,vacancy_id uuid,assigned_user_id uuid,person_id uuid,primary key(workspace_id,id));
+ create table public.cl360_saas_people(workspace_id uuid,id uuid,full_name text,created_by uuid,created_at timestamptz default now());
+ create table public.cl360_saas_applications(workspace_id uuid,id uuid,actor uuid,vacancy_id uuid,assigned_user_id uuid,person_id uuid,request_id uuid,created_by uuid,created_at timestamptz default now(),stage text default 'new',version int default 1,primary key(workspace_id,id));
+ create table public.cl360_saas_application_events(workspace_id uuid,application_id uuid,version integer,before_stage text,after_stage text,occurred_at timestamptz);
  create function public.cl360_saas_create_linked_application(p_workspace uuid,p_request uuid,p_name text,p_phone text,p_vacancy_id uuid)
  returns jsonb language sql security definer as $$
- with person as (insert into public.cl360_saas_people values(p_workspace,p_request,p_name) returning id)
- insert into public.cl360_saas_applications select p_workspace,p_request,auth.uid(),p_vacancy_id,auth.uid(),id from person returning jsonb_build_object('id',id)
+ with person as (insert into public.cl360_saas_people(workspace_id,id,full_name,created_by) values(p_workspace,p_request,p_name,auth.uid()) returning id)
+ insert into public.cl360_saas_applications(workspace_id,id,actor,vacancy_id,assigned_user_id,person_id,request_id,created_by)
+ select p_workspace,p_request,auth.uid(),p_vacancy_id,auth.uid(),id,p_request,auth.uid() from person returning jsonb_build_object('id',id,'created',true)
  $$;
  `);
  await db.query("insert into auth.users values($1,'somos.eterni.mx@gmail.com',now()),($2,'gc@example.invalid',now())",[eterni,gc]);
@@ -44,6 +46,7 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
  await db.query("insert into cl360_saas_workspaces values($1,'active')",[ws]);
  await db.query("insert into cl360_saas_memberships values($1,$2,'recruiter','active'),($1,$3,'recruiter','active')",[ws,eterni,gc]);
  await db.exec(readFileSync(new URL('../docs/cl360-qualtia-intake.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../docs/cl360-qualtia-retention.sql',import.meta.url),'utf8'));
  const roles=new Set(['anon','authenticated','service_role']);
  async function as(role,actor,q,args=[]){
    assert.ok(roles.has(role));
@@ -91,6 +94,7 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
  await take(eterni,ws,11); await take(eterni,ws,11);
  assert.equal((await list(eterni))[0].taken,true);
  assert.equal((await list(eterni))[0].name,'Persona Ficticia');
+ assert.equal((await db.query('select retention_person_id from cl360_saas_private.qual_intake_queue where id=$1',[id(11)])).rows[0].retention_person_id,id(11));
  const apps=(await db.query('select actor,workspace_id,vacancy_id from cl360_saas_applications')).rows;
  assert.deepEqual(apps,[{actor:eterni,workspace_id:ws,vacancy_id:job}]);
  const consent=(await db.query('select name,phone,notice_version,application_id from cl360_saas_private.qual_intake_queue')).rows;

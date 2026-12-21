@@ -158,10 +158,11 @@ begin
  -- active exact assigned vacancy and owns application creation/audit; we never change JWT.
  saved:=public.cl360_saas_create_linked_application(q.workspace_id,q.id,q.name,q.phone,q.vacancy_id);
  created_id:=(saved->>'id')::uuid;
- if created_id is null then raise exception 'intake_unavailable' using errcode='42501'; end if;
+ if created_id is null or (saved->>'created')::boolean is distinct from true then raise exception 'intake_unavailable' using errcode='42501'; end if;
  update cl360_saas_private.qual_intake_queue
  set application_id=created_id,taken_at=now(),name=null,phone=null
  where id=q.id;
+ perform cl360_saas_private.qual_retention_mark(q.id,created_id);
  return true;
 end
 $qual$;
