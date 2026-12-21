@@ -199,7 +199,7 @@ test("demo requires no registration and existing RH access remains separate",()=
  assert.match(section,/30 días desde que activamos tu acceso/);
  assert.match(section,/Sin tarjeta/);
  assert.match(section,/Sin cobros automáticos/);
- assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["demo-tableros/","crm/"]);
+ assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["demo-tableros/","saas/alta/","crm/"]);
  assert.match(section,/Probar la demo sin registro/);
  assert.match(read("demo-tableros/index.html"),/ENTORNO DEMO · DATOS FICTICIOS/);
  assert.doesNotMatch(section,/diagnóstico|stripe|checkout|<form|supabase|Acceso inmediato/i);
