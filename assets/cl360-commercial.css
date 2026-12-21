@@ -230,12 +230,22 @@ footer{background:#f5f8fd}.footer{padding-block:25px;display:flex;justify-conten
 .cl360-trial{scroll-margin-top:16px}.cl360-trial-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:clamp(16px,4vw,48px);align-items:center;padding:clamp(17px,4.5vw,46px);border:1px solid var(--line);border-radius:22px;background:radial-gradient(ellipse at 0% 0%,#e4f0ff,var(--soft) 66%);box-shadow:0 12px 25px #1225450c}.cl360-trial-card .label{color:#285a87;margin-bottom:7px}.cl360-trial-card h2{font-size:clamp(1.6rem,3.8vw,2.65rem);line-height:1.12;letter-spacing:-.045em;margin-bottom:10px}.cl360-trial-card p{color:var(--muted)}.cl360-trial-terms{display:flex;flex-wrap:wrap;gap:7px;list-style:none;margin:14px 0 0;padding:0}.cl360-trial-terms li{padding:4px 9px;background:white;border:1px solid var(--line);border-radius:7px;color:#24486e;font-size:.78rem;font-weight:720}.cl360-trial-next{padding:clamp(14px,2.8vw,24px);border:1px solid var(--line);border-radius:14px;background:white}.cl360-trial-next h3{font-size:1.06rem;line-height:1.2;margin-bottom:7px}.cl360-trial-next p{font-size:.9rem;margin-bottom:13px}.cl360-trial-next .button{width:100%}
 @media(max-width:720px){.cl360-trial-card{grid-template-columns:1fr}}
 
-/* Dedicated entry for applicants without competing with the sales demo. */
-.job-entry{background:#eaf5f2;border-bottom:1px solid #cadfd8}
-.job-entry-inner{display:flex;align-items:center;justify-content:space-between;gap:12px 25px;padding-block:15px}
-.job-entry-kicker{color:#166856;font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
-.job-entry h2{font-size:clamp(1.2rem,2.5vw,1.6rem);line-height:1.2;letter-spacing:-.03em;margin:2px 0 3px;color:var(--navy)}
+
+/* Applicant search stays visually distinct from the sales hero. */
+.job-entry{background:radial-gradient(ellipse at 3% 15%,#edf8f3 0,#f1f7fb 74%);border-bottom:1px solid #cddfe5}
+.job-entry-inner{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);align-items:center;gap:clamp(14px,2.8vw,34px);padding-block:clamp(18px,2.7vw,32px)}
+.job-entry-kicker{color:#176653;font-size:.72rem;font-weight:800;letter-spacing:.065em;text-transform:uppercase}
+.job-entry h2{max-width:18ch;font-size:clamp(1.42rem,2.5vw,1.97rem);line-height:1.09;letter-spacing:-.04em;margin:4px 0 6px;color:var(--navy);text-wrap:balance}
 .job-entry-description{font-size:.88rem;color:#3a5162}
-.job-entry-action{flex-shrink:0;background:#166856;color:#fff}
+.job-entry-controls{min-width:0;padding:12px;border:1px solid #cfdee7;border-radius:15px;background:#ffffffd9;box-shadow:0 7px 21px #1425390e}
+.job-entry-search{display:grid;grid-template-columns:1.12fr 1fr auto;align-items:end;gap:8px}
+.job-entry-search label{min-width:0;display:grid;gap:3px;color:var(--navy);font-size:.78rem;font-weight:750}
+.job-entry-search input{font:400 1rem/1.25 system-ui,sans-serif;min-width:0;width:100%;height:46px;padding:8px 10px;border-radius:9px;border:1px solid #b5c8d6;color:var(--ink);background:#fff}
+.job-entry-search input:focus-visible,.job-entry-action:focus-visible{outline:3px solid #287dc7;outline-offset:2px}
+.job-entry-action{background:#166856;color:#fff;border:1px solid transparent;min-height:46px;cursor:pointer;white-space:nowrap}
 .job-entry-action:hover{background:#105447}
-@media(max-width:540px){.job-entry-inner{align-items:stretch;flex-direction:column}.job-entry-action{align-self:flex-start}}
+.job-entry-shortcuts{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:7px 0 0;color:#405768;font-size:.78rem}
+.job-entry-shortcuts a{display:inline-flex;align-items:center;min-height:34px;padding:3px 9px;border-radius:999px;border:1px solid #d0e2db;background:#edf6f1;color:#14584b;text-decoration:none;font-weight:750}
+.job-entry-shortcuts a:hover{background:#ddecdf;text-decoration:underline}
+@media(max-width:800px){.job-entry-inner{grid-template-columns:1fr}.job-entry h2{max-width:none}}
+@media(max-width:570px){.job-entry-search{grid-template-columns:minmax(0,1fr)}.job-entry-action{width:100%}.job-entry-shortcuts{gap:3px 6px}.job-entry-shortcuts>span{flex-basis:100%}}

@@ -1,12 +1,21 @@
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
-import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor} from "./cl360-public-jobs.mjs?v=lvp1";
+import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch} from "./cl360-public-jobs.mjs?v=portada-busqueda1";
 import {fetchLegacyJobs,fetchGcThayReady} from "./cl360-board-legacy.mjs?v=thay-routing1";
 import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=qual-facts1";
 const $=id=>document.getElementById(id);
 const board=$("board"), list=$("job-grid"), detail=$("job-detail"), status=$("job-status");
 const form=$("job-filters"), keyword=$("job-search"), locationField=$("job-location"), area=$("job-area");
 let jobs=[], ready=false;
-let selected=new URL(window.location.href).searchParams.get("vacante")??"";
+let selected="";
+function restoreSearch(){
+ const url=new URL(window.location.href);
+ selected=url.searchParams.get("vacante")??"";
+ const filters=boardSearchFromURL(url);
+ keyword.value=filters.query;
+ locationField.value=filters.location;
+ if(ready)area.value=[...area.options].some(o=>o.value===filters.area)?filters.area:"";
+}
+restoreSearch();
 function make(tag,cls,value){
  const el=document.createElement(tag);
  if(cls)el.className=cls;
@@ -26,8 +35,11 @@ function focusDetail(){
  detail.scrollIntoView({block:"nearest"});
 }
 function changeFilters(){
- if(!ready)return;
- setSelection("");render();
+ const url=writeBoardSearch(window.location.href,{query:keyword.value,location:locationField.value,area:area.value});
+ url.searchParams.delete("vacante");
+ selected="";
+ if(url.href!==window.location.href)history.replaceState(null,"",url);
+ if(ready)render();
 }
 form.addEventListener("submit",event=>{
  event.preventDefault();changeFilters();if(ready)$("vacantes").scrollIntoView({block:"start"});
@@ -35,7 +47,7 @@ form.addEventListener("submit",event=>{
 area.addEventListener("change",changeFilters);
 $("job-reset").addEventListener("click",()=>{form.reset();area.value="";changeFilters();});
 window.addEventListener("popstate",()=>{
- selected=new URL(window.location.href).searchParams.get("vacante")??"";
+ restoreSearch();
  if(ready)render();
 });
 function renderDetail(job,{offerSelection=false}={}){
@@ -158,7 +170,7 @@ try{
  for(const value of [...new Set(jobs.map(j=>j.area).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es-MX"))){
   const option=make("option","",value);option.value=value;area.append(option);
  }
- ready=true;render();
+ ready=true;restoreSearch();render();
 }catch{
  status.textContent="No pudimos consultar las vacantes. Intenta de nuevo más tarde.";
 }finally{board.removeAttribute("aria-busy");}

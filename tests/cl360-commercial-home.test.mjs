@@ -10,7 +10,8 @@ const redirect = read("assets/cl360-commercial.js");
 test("commercial homepage is for businesses, without application forms or candidate contact", () => {
   assert.match(home, /Plataforma para empresas y agencias/);
   assert.match(home, /Diagnóstico|diagnóstico empresarial/);
-  assert.doesNotMatch(home, /<form\b|type="tel"|tel:|wa\.me|supabase\.co|cl360_jobs|Astrid/);
+  assert.doesNotMatch(home, /type="tel"|tel:|wa\.me|supabase\.co|cl360_jobs|Astrid/);
+  assert.equal((home.match(/<form\b/g)||[]).length,1);
   assert.match(home, /datos ficticios/);
   assert.match(home, /Las decisiones siguen en manos de las personas/);
 });
@@ -215,7 +216,10 @@ test("applicants see the job board before the sales hero and reach visible filte
   assert.ok(entry);
   assert.ok(home.indexOf(entry) < home.indexOf('class="hero"'));
   assert.match(entry, /Encuentra vacantes abiertas/);
-  assert.match(entry, /href="vacantes\/">Ver vacantes/);
+ assert.match(entry, /role="search"[^>]+action="vacantes\/#vacantes" method="get"/);
+ assert.deepEqual([...entry.matchAll(/<input[^>]+name="([^"]+)"/g)].map(x=>x[1]),["q","ubicacion"]);
+ assert.match(entry,/type="submit"[^>]+>Buscar vacantes/);
+ for(const area of ["Seguridad","Log%C3%ADstica","Producci%C3%B3n"]) assert.ok(entry.includes("vacantes/?area="+area+"#vacantes"));
   assert.doesNotMatch(entry, /#prueba|diagnostico|#vacantes/);
   assert.match(vacancies, /id="job-filters"/);
   assert.match(home, /href="#prueba">Solicitar demo guiada/);

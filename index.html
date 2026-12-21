@@ -11,7 +11,7 @@
   <meta property="og:url" content="https://conexionlaboral360.app/">
   <link rel="canonical" href="https://conexionlaboral360.app/">
   <link rel="icon" href="assets/logo-oficial.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/cl360-commercial.css?v=vacantes-visible-v1">
+  <link rel="stylesheet" href="assets/cl360-commercial.css?v=buscador-portada-v1">
   <script src="assets/cl360-commercial.js" defer></script>
   <script src="assets/cl360-agentic-flow.js" defer></script>
   <title>Software de reclutamiento para empresas | Conexión Laboral 360</title>
@@ -34,12 +34,24 @@
 <main id="contenido">
   <section id="bolsa" class="job-entry" aria-labelledby="bolsa-titulo">
     <div class="wrap job-entry-inner">
-      <div>
-        <p class="job-entry-kicker">¿Buscas trabajo?</p>
-        <h2 id="bolsa-titulo">Encuentra vacantes abiertas</h2>
-        <p class="job-entry-description">Busca por puesto, empresa o zona y postúlate a la vacante que te interese.</p>
+      <div class="job-entry-copy">
+        <p class="job-entry-kicker">Bolsa de empleo</p>
+        <h2 id="bolsa-titulo">Encuentra tu próximo empleo</h2>
+        <p class="job-entry-description">Consulta vacantes abiertas y postúlate en línea.</p>
       </div>
-      <a class="button job-entry-action" href="vacantes/">Ver vacantes <span aria-hidden="true">→</span></a>
+      <div class="job-entry-controls">
+        <form id="buscador-portada" class="job-entry-search" role="search" aria-label="Buscar vacantes" action="vacantes/#vacantes" method="get">
+          <label for="portada-puesto">Puesto o empresa<input id="portada-puesto" type="search" name="q" maxlength="120" placeholder="Ej. auxiliar de almacén"></label>
+          <label for="portada-ubicacion">Ciudad o zona<input id="portada-ubicacion" type="search" name="ubicacion" maxlength="120" placeholder="Ej. Zapopan"></label>
+          <button type="submit" class="button job-entry-action">Buscar vacantes <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="job-entry-shortcuts" aria-label="Búsquedas por área">
+          <span>Explora por área:</span>
+          <a href="vacantes/?area=Seguridad#vacantes">Seguridad</a>
+          <a href="vacantes/?area=Log%C3%ADstica#vacantes">Logística</a>
+          <a href="vacantes/?area=Producci%C3%B3n#vacantes">Producción</a>
+        </div>
+      </div>
     </div>
   </section>
   <section class="hero" id="inicio" aria-labelledby="titulo">
