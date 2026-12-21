@@ -48,6 +48,16 @@ async function open(uid){const page=await browser.newPage({viewport:{width:1280,
  assert.match(uid,/^[0-9a-f-]{36}$/);await page.addInitScript({content:`(()=>{const session={user:{id:${JSON.stringify(uid)}}};window.qaAuthCalls=0;window.supabase={createClient:()=>({auth:{onAuthStateChange:()=>{},getSession:async()=>{window.qaAuthCalls++;return {data:{session},error:null};},signOut:async()=>({error:null})},rpc:(name,p={})=>window.qaRpc(name,p)})};})();`});
  const diagnostics=[];page.on('pageerror',e=>diagnostics.push('pageerror: '+e.message));page.on('console',m=>{if(m.type()==='error')diagnostics.push('console: '+m.text());});await page.goto(pathToFileURL(path.join(root,'saas/recruiter/index.html')).href);try{await page.getByText('Información autorizada actualizada.').waitFor();}catch(e){console.error('Initial recruiter load:',await page.locator('#status').textContent(),diagnostics,await page.evaluate(()=>({authCalls:window.qaAuthCalls??null,bridge:typeof window.qaRpc})));throw e;}return page;}
 const page=await open(actor(2));
+await page.getByRole('navigation',{name:'Menú de reclutamiento',exact:true}).waitFor();
+assert.equal(await page.locator('#workbench-vacancy-count').textContent(),'1');
+await page.locator('#workbench-vacancies-list').getByRole('link',{name:'Registrar candidato'}).click();
+assert.equal(await page.locator('#vacancy').inputValue(),vac);
+await page.waitForFunction(()=>document.querySelector('.rail-nav a[href="#candidatos"]').getAttribute('aria-current')==='location');
+await page.setViewportSize({width:390,height:844});
+await page.getByRole('navigation',{name:'Menú de reclutamiento móvil'}).waitFor();
+assert.equal(await page.locator('.rail-nav').isVisible(),false);
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile horizontal overflow');
+await page.setViewportSize({width:1280,height:850});
 await page.locator('#person').fill('Persona A QA integrada');await page.locator('#vacancy').selectOption(vac);await page.getByRole('button',{name:'Registrar',exact:true}).click();await page.locator('#applications').getByText('Persona A QA integrada',{exact:true}).waitFor();const app=(await rpc(actor(2),'cl360_saas_recruiter_snapshot',{p_workspace:A})).data.applications[0].id;
 assert.equal(await page.locator('#executive-pipeline button').count(),6);
 assert.equal(await page.locator('#counts .executive-changed').count(),2);
