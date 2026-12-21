@@ -20,7 +20,7 @@ test('structured consent, exact G&C assignment, no duplicate or fake contact, co
  await db.query("insert into auth.users values($1,'astrid@conexionlaboral360.app',now()),($2,'other@example.test',now())",[astrid,b]);
  await db.query("insert into workspace_members values($1,$2,'active','sales'),($3,$2,'active','sales'),($1,$4,'active','sales')",[w,astrid,other,b]);
  await db.query("insert into cl360_jobs values($1,'coto-la-cima','active','QA'),($1,'closed','closed','QA'),($2,'foreign','active','QA')",[w,other]);
- const submit=async (phone,job='coto-la-cima',consent=true,flow='thay_web_v1')=>(await db.query("select cl360_submit_screened_application('Prueba autorizada',$1,$2,'QA',jsonb_build_object('experience_level','no','availability','consultar','intake_flow',$4::text),$3,repeat('a',64)) id",[phone,job,consent,flow])).rows[0].id;
+ const submit=async (phone,job='coto-la-cima',consent=true,flow='thay_web_v1')=>(await db.query("select cl360_submit_screened_application('Prueba autorizada',$1,$2,'QA',jsonb_build_object('experience_level','no','availability','consultar','intake_flow',$4::text),$3,repeat(md5($1::text),2)) id",[phone,job,consent,flow])).rows[0].id;
  const read=async id=>(await db.query('select assigned_user_id, stage, last_contact_at from cl360_candidates where id=$1',[id])).rows[0];
  await assert.rejects(submit('5550000100','coto-la-cima',false),/invalid_application/);
  await assert.rejects(submit('5550000100','foreign'),/job_not_available/);
