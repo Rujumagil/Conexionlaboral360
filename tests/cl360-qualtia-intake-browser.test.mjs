@@ -17,6 +17,7 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
   if(url.origin===site&&url.pathname===base+'postulacion.mjs')return route.fulfill({body:read('postulacion.mjs'),contentType:'text/javascript'});
   if(url.origin===site&&url.pathname===base+'entrevista.mjs')return route.fulfill({body:read('entrevista.mjs'),contentType:'text/javascript'});
   if(url.origin===site&&url.pathname===base+'entrevista.css')return route.fulfill({body:read('entrevista.css'),contentType:'text/css'});
+  if(url.origin===site&&url.pathname==='/assets/cl360-qualtia-facts.mjs')return route.fulfill({body:readFileSync(new URL('../assets/cl360-qualtia-facts.mjs',import.meta.url),'utf8'),contentType:'text/javascript'});
   if(url.origin===site&&url.pathname===base+'aviso.html')return route.fulfill({body:read('aviso.html'),contentType:'text/html'});
   if(url.origin!=='https://qwxydjotwhniahaovrff.supabase.co')return route.abort();
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
@@ -39,7 +40,9 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
  assert.equal(await page.getByLabel('Nombre y apellido').isVisible(),false);
  const input=page.getByRole('textbox',{name:'Tu respuesta para THAY'});const reply=page.getByRole('button',{name:'Responder',exact:true});
  await input.fill('¿Cuánto pagan?');await reply.click();
- await page.getByText(/Eterni no ha publicado el sueldo/).waitFor();
+ await page.locator('#thay-history').getByText(/\$2,730 MXN semanales antes de impuestos/).waitFor();
+ await input.fill('¿Dónde me bajo de la ruta 041?');await reply.click();
+ await page.locator('#thay-history').getByText(/Av\. Conductores.*Petro Seven y Banregio/).waitFor();
  assert.equal(await page.getByText('Pregunta 1 de 3',{exact:true}).isVisible(),true);
  await input.fill('Texto de muestra no reconocible 8818888888');await reply.click();
  await page.getByText(/No quiero interpretar mal/).waitFor();

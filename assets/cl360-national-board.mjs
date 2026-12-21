@@ -1,6 +1,6 @@
 import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor} from "./cl360-public-jobs.mjs?v=thay-routing1";
 import {fetchLegacyJobs,fetchGcThayReady} from "./cl360-board-legacy.mjs?v=thay-routing1";
-import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=thay-routing1";
+import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=qual-facts1";
 const $=id=>document.getElementById(id);
 const board=$("board"), list=$("job-grid"), detail=$("job-detail"), status=$("job-status");
 const form=$("job-filters"), keyword=$("job-search"), locationField=$("job-location"), area=$("job-area");
@@ -74,7 +74,8 @@ function renderDetail(job,{offerSelection=false}={}){
  for(const [label,value] of [
   ["Turno",job.confirmedShift||"Por confirmar con reclutamiento"],
   ["Sueldo",job.confirmedSalary||(job.infoOnly?"No publicado":"Astrid te confirma el sueldo")],
-  ["Pago y prestaciones",job.confirmedBenefits||(job.infoOnly?"No publicados":"Consulta las condiciones de esta vacante")]
+  ["Pago y prestaciones",job.confirmedBenefits||(job.infoOnly?"No publicados":"Consulta las condiciones de esta vacante")],
+  ...(job.confirmedRequirements?[["Requisitos",job.confirmedRequirements]]:[])
  ]){
   const term=make("div","detail-term");
   term.append(make("dt","",label),make("dd","",value));terms.append(term);

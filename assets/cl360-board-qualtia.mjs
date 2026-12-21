@@ -1,3 +1,4 @@
+import {qualtiaFacts} from "./cl360-qualtia-facts.mjs?v=1";
 // Only a literal true enables the single approved informational card.
 const api="https://qwxydjotwhniahaovrff.supabase.co/rest/v1/rpc/cl360_qualtia_board_visible";
 const publicKey="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
@@ -12,6 +13,6 @@ export async function fetchQualtiaListing(){
  try{
   const r=await fetch(api,{headers:{apikey:publicKey},cache:"no-store",signal:AbortSignal.timeout(3500)});
   if(!r.ok||await r.json()!==true)return [];
-  return [{slug:"qualtia-operario-produccion",name:"Operario de producción / Ayudante general",employer:"Qualtia",municipality:"San Nicolás de los Garza",state:"Nuevo León",area:"Producción",source:"eterni-qualtia",infoOnly:true,accepts:await intakeAccepting()}];
+  return [{slug:"qualtia-operario-produccion",name:"Operario de producción / Ayudante general",employer:"Qualtia",municipality:"San Nicolás de los Garza",state:"Nuevo León",area:"Producción",source:"eterni-qualtia",infoOnly:true,confirmedSalary:qualtiaFacts.salary,confirmedBenefits:qualtiaFacts.benefits,confirmedShift:qualtiaFacts.shift,confirmedRequirements:qualtiaFacts.schooling+" Transporte de empresa con 9 rutas; consulta tu ruta con THAY o Eterni.",activities:["Apoyar en la línea de producción.","Seguir las normas de seguridad y calidad.","Mantener el orden en el área de trabajo."],accepts:await intakeAccepting()}];
  }catch{return [];}
 }
