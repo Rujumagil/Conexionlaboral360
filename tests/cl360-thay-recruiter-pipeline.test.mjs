@@ -1,0 +1,54 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+test('THAY pipeline keeps one candidate, denies other actors, audits human actions and avoids orphan appointments',async()=>{
+ const db=new PGlite();
+ const w='c7ab2a78-08e0-4a29-8a3b-fadaf244002f', other='10000000-0000-4000-8000-000000000009', a='10000000-0000-4000-8000-000000000001', b='10000000-0000-4000-8000-000000000002', c='30000000-0000-4000-8000-000000000001', x='30000000-0000-4000-8000-000000000002';
+ try{
+ await db.exec(`
+ create role anon;create role authenticated;create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+ create table public.workspace_members(workspace_id uuid,user_id uuid,status text,role text);
+ create table public.cl360_candidates(id uuid primary key,workspace_id uuid,full_name text,job_slug text,assigned_user_id uuid,consent_at timestamptz,screening_data jsonb,stage text,created_at timestamptz default now(),updated_at timestamptz,last_contact_at timestamptz);
+ create table public.cl360_jobs(workspace_id uuid,slug text,title text);
+ create table public.cl360_events(workspace_id uuid,candidate_id uuid,kind text,origin text,actor_user_id uuid,note text);
+ create table public.cl360_followups(id uuid default gen_random_uuid(),workspace_id uuid,candidate_id uuid,title text,due_at timestamptz,status text,assigned_user_id uuid,created_by uuid,updated_at timestamptz);
+ `);
+ await db.exec(readFileSync(new URL('../docs/cl360-thay-recruiter-pipeline.sql',import.meta.url),'utf8'));
+ await db.query("insert into workspace_members values($1,$2,'active','manager'),($1,$3,'active','manager'),($4,$2,'active','manager')",[w,a,b,other]);
+ await db.query("insert into cl360_jobs values($1,'qa','Vacante QA'),($2,'qa','Vacante ajena')",[w,other]);
+ await db.query("insert into cl360_candidates(id,workspace_id,full_name,job_slug,assigned_user_id,consent_at,screening_data,stage) values($1,$2,'Prueba A','qa',$3,now(),'{\"first_intake_agent\":\"thay\"}','new'),($4,$5,'Ajena','qa',$3,now(),'{\"first_intake_agent\":\"thay\"}','new')",[c,w,a,x,other]);
+ const as=async(actor,q,params=[])=>{await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor]);await db.exec('set role authenticated');try{return (await db.query(q,params)).rows;}finally{await db.exec('reset role');}};
+ const go=async(n,action,date=null,who=a,id=c)=>(await as(who,'select cl360_thay_advance($1,$2,$3,$4) n',[id,n,action,date]))[0].n;
+ const list=async who=>as(who,'select * from cl360_thay_my_pipeline()');
+ const when=new Date(Date.now()+3600000).toISOString(), later=new Date(Date.now()+7200000).toISOString();
+ assert.equal((await list(a))[0].flow_state,'online');assert.deepEqual(await list(b),[]);
+ assert.equal((await list(a)).length,1);
+ await assert.rejects(go(0,'take',null,b),e=>e.code==='42501');
+ await assert.rejects(go(0,'take',null,a,x),e=>e.code==='42501');
+ await assert.rejects(go(0,'contact'),e=>e.code==='22023');
+ assert.equal(await go(0,'take'),1);
+ assert.equal((await db.query('select last_contact_at from cl360_candidates where id=$1',[c])).rows[0].last_contact_at,null);
+ await assert.rejects(go(0,'take'),e=>e.code==='40001');
+ assert.equal(await go(1,'contact'),2);
+ assert.ok((await db.query('select last_contact_at from cl360_candidates where id=$1',[c])).rows[0].last_contact_at);
+ assert.equal(await go(2,'schedule',when),3);
+ assert.equal(await go(3,'schedule',later),4);
+ await assert.rejects(go(4,'attended'),e=>e.code==='22023');
+ const qs=()=>db.query("select status from cl360_followups order by due_at");
+ assert.deepEqual((await qs()).rows.map(y=>y.status),['cancelled','pending']);
+ await db.query("update cl360_messages_private.thay_recruiter_flow set interview_at=now()-interval '1 hour' where candidate_id=$1",[c]);
+ assert.equal(await go(4,'no_show'),5);
+ assert.equal(await go(5,'schedule',later),6);
+ await db.query("update cl360_messages_private.thay_recruiter_flow set interview_at=now()-interval '1 hour' where candidate_id=$1",[c]);
+ assert.equal(await go(6,'attended'),7);
+ assert.equal(await go(7,'hire'),8);
+ assert.equal((await list(a))[0].flow_state,'hired');
+ assert.equal((await db.query('select stage from cl360_candidates where id=$1',[c])).rows[0].stage,'hired');
+ assert.equal((await db.query('select count(*)::int n from cl360_candidates where workspace_id=$1',[w])).rows[0].n,1);
+ assert.equal((await db.query("select has_function_privilege('anon','public.cl360_thay_my_pipeline()','EXECUTE') y")).rows[0].y,false);
+ await db.query("update workspace_members set status='inactive' where workspace_id=$1 and user_id=$2",[w,a]);
+ assert.deepEqual(await list(a),[]);
+ }finally{await db.close();}
+});
