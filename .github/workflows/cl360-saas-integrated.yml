@@ -5,6 +5,7 @@ on:
       - 'docs/cl360-saas-*.sql'
       - 'saas/recruiter/**'
       - 'tests/cl360-saas-integrated-browser.cjs'
+      - 'tests/fixtures/cl360-thay-journey.cjs'
       - 'tests/cl360-saas-vacancies.sql'
       - '.github/workflows/cl360-saas-integrated.yml'
 permissions:
