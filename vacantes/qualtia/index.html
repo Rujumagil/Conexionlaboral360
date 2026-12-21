@@ -3,26 +3,31 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Postulación de Qualtia | Conexión Laboral 360</title>
 <style>body{font:1.03rem/1.55 system-ui,sans-serif;background:#f3f7fb;color:#122a44;margin:0}main{max-width:41rem;margin:2rem auto;padding:clamp(1rem,4vw,2rem);background:white;border-radius:1rem}fieldset{border:0;padding:0;margin:0}label:not(.consent){display:block;margin:1rem 0}input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;font:inherit}button{font:inherit;padding:.65rem 1.2rem}.trap{position:absolute;left:-10000px}.status{min-height:1.55em}</style>
-<script src="./postulacion.mjs" type="module"></script></head>
+<link rel="stylesheet" href="./entrevista.css?v=1"><script src="./postulacion.mjs?v=chat1" type="module"></script></head>
 <body><main><a href="../?vacante=qualtia-operario-produccion#vacantes">Volver a la vacante</a>
 <h1>Operario de producción / Ayudante general</h1>
 <p>Qualtia · San Nicolás de los Garza, Nuevo León. Gestiona el equipo de Eterni.</p>
-<p>Hola, soy THAY. Te haré tres preguntas breves sobre esta vacante. Después, el equipo de Eterni revisará tu caso. Ninguna respuesta te descarta automáticamente.</p>
+<p>Habla con THAY para empezar tu postulación. Eterni revisa el resumen y decide los siguientes pasos.</p>
+<p><a href="./aviso.html">Aviso de privacidad de esta postulación</a></p>
 <p id="qual-status" class="status" role="status" aria-live="polite">Las postulaciones aún no están habilitadas.</p>
-<form id="qual-form"><fieldset id="qual-fields" disabled>
-<legend>Primera entrevista con THAY</legend>
-<label>¿Puedes trasladarte a San Nicolás de los Garza, Nuevo León?
-<select name="traslado" required><option value="">Elige una respuesta</option><option value="si">Sí, puedo trasladarme</option><option value="revisar">Necesito revisar el traslado</option></select></label>
-<label>¿Has trabajado en producción o como ayudante general?
-<select name="experiencia" required><option value="">Elige una respuesta</option><option value="si">Sí, tengo experiencia</option><option value="no">Aún no tengo experiencia</option><option value="comentar">Prefiero comentarlo con reclutamiento</option></select></label>
-<label>¿Qué disponibilidad quieres que revise Eterni?
-<select name="disponibilidad" required><option value="">Elige una respuesta</option><option value="disponible">Puedo revisar opciones de horario</option><option value="confirmar">Necesito confirmar el horario</option></select></label>
+<section id="thay-chat" aria-labelledby="thay-chat-title" hidden>
+<header class="thay-chat-header"><span class="thay-avatar" aria-hidden="true">T</span><div><h2 id="thay-chat-title">THAY · Reclutamiento</h2><p id="thay-progress" aria-live="polite"></p></div></header>
+<ol id="thay-history" class="thay-history" aria-label="Conversación con THAY" role="log"></ol>
+<div id="thay-options" class="thay-options" aria-label="Respuestas sugeridas"></div>
+<form id="thay-composer" class="thay-composer"><label for="thay-answer" class="thay-visually-hidden">Tu respuesta para THAY</label>
+<input id="thay-answer" name="thay-answer" maxlength="160" autocomplete="off" placeholder="Escribe tu respuesta o elige una opción" aria-describedby="thay-privacy-tip">
+<button type="submit">Responder</button></form>
+<p id="thay-privacy-tip" class="thay-tip">No escribas aquí tu nombre, teléfono ni documentos. A Eterni solo se le envía el resumen, si al final decides postularte.</p>
+</section>
+<form id="qual-form" hidden><fieldset id="qual-fields" disabled>
+<legend id="qual-contact-title" tabindex="-1">Envía tu postulación a Eterni</legend>
+<p>THAY ya tiene el resumen. Deja tus datos de contacto y confirma el envío si quieres que Eterni revise tu postulación.</p>
+<button id="thay-revise" type="button" class="thay-revise">Volver a responder la entrevista</button>
 <p>El turno exacto no está publicado. Enviar esta postulación no garantiza entrevista ni contratación.</p>
 <label>Nombre y apellido<input name="name" required minlength="3" maxlength="120" autocomplete="name"></label>
 <label>Teléfono de contacto en México<input name="phone" type="tel" required maxlength="24" inputmode="tel" autocomplete="tel" aria-describedby="qual-help"></label>
 <p id="qual-help">10 dígitos o +52 seguido de 10 dígitos. No incluyas documentos ni otros datos.</p>
 <label class="trap" aria-hidden="true">Dejar en blanco<input name="website" tabindex="-1" autocomplete="off"></label>
-<p><a href="./aviso.html">Aviso de privacidad de esta postulación</a></p>
 <label class="consent"><input name="consent" type="checkbox" required> Autorizo que el equipo de Eterni reciba estos datos para revisar esta postulación de Qualtia y, en su caso, contactarme sobre ella.</label>
 <p><button id="qual-send" type="submit">Enviar postulación</button></p></fieldset></form>
 <noscript>Para enviar una postulación, tienes que habilitar JavaScript. La ficha de la vacante se puede consultar sin JavaScript.</noscript>

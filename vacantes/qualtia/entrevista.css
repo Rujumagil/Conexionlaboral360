@@ -1,0 +1,18 @@
+[hidden]{display:none!important}
+#thay-chat{border:1px solid #ccdcea;border-radius:1rem;overflow:hidden;margin:1rem 0;background:linear-gradient(150deg,#f3f8ff,#fcfcff)}
+.thay-chat-header{display:flex;gap:.65rem;align-items:center;padding:.8rem 1.1rem;background:#0d2d4b;color:#fff}
+.thay-chat-header h2,.thay-chat-header p{margin:0;font:inherit}
+.thay-chat-header h2{font-weight:700}.thay-chat-header p{color:#d4e6f6;font-size:.87rem}
+.thay-avatar{display:grid;place-items:center;width:2.25rem;height:2.25rem;border-radius:100%;background:#d2f3eb;color:#073650;font-weight:750;flex-shrink:0}
+.thay-history{margin:0;padding:.9rem;list-style:none;display:grid;gap:.55rem;max-height:19rem;overflow:auto}
+.thay-turn{padding:.62rem .85rem;border-radius:.85rem;background:white;color:#122a44;max-width:85%;box-shadow:0 1px 4px #10365116;overflow-wrap:anywhere}
+.thay-turn--candidate{justify-self:end;background:#dceefb}.thay-role{display:block;font-size:.76rem;font-weight:700;margin-bottom:.17rem}
+.thay-options{display:flex;flex-wrap:wrap;gap:.35rem;padding:0 .9rem .65rem}
+.thay-options button,.thay-revise{border:1px solid #aac6d9;border-radius:.65rem;background:white;color:#143b59;min-height:42px;padding:.34rem .6rem}
+.thay-composer{display:flex;align-items:stretch;gap:.35rem;padding:0 .9rem}
+.thay-composer input{flex:1;min-width:0;padding:.55rem;border:1px solid #aabfd3;border-radius:.55rem;background:#fff;color:#102b44}
+.thay-composer button,#qual-send{border:0;background:#0d3557;color:#fff;border-radius:.6rem;min-height:44px;font-weight:700}
+.thay-tip{margin:.45rem .9rem .9rem;font-size:.84rem;color:#47627a}
+.thay-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#qual-contact-title{font-size:1.15rem;font-weight:700}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #1b72d1;outline-offset:2px}
+@media(max-width:450px){.thay-composer{display:grid;grid-template-columns:minmax(0,1fr) auto}.thay-options button{max-width:100%}.thay-chat-header{padding:.75rem}.thay-turn{max-width:90%}.thay-composer button{padding-inline:.6rem}}
