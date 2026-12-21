@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {selectJobs,shareURL,publicPlace,legacyBoardJobs} from "../assets/cl360-public-jobs.mjs";
+import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor} from "../assets/cl360-public-jobs.mjs";
 const jobs=[{name:"Guardia",slug:"guardia-zapopan",area:"Seguridad",zone:"Zapopan",shift:"12x36"},{name:"Analista de Nómina",slug:"analista",area:"Administración",zone:"Tlaquepaque",shift:"Matutino"}];
 test("search ignores case and accents and combines area and zone",()=>{
  assert.deepEqual(selectJobs(jobs,{query:"nomina",area:"Administración",zone:"Tlaquepaque"}),[jobs[1]]);
@@ -23,7 +23,7 @@ test("commercial gateway stays distinct from the catalog and the application",()
  assert.doesNotMatch(h,/supabase\.co|cl360_jobs/);
  const gateway=read("assets/cl360-board-legacy.mjs"), ui=read("assets/cl360-national-board.mjs");
  assert.match(gateway,/cl360_jobs\?select=slug,title,area&workspace_id=eq\.[\da-f-]+&status=eq\.active/);
- assert.match(ui,/href="\.\.\/asistente\/\?vacante=/);
+ assert.match(ui,/thayApplicationFor\(job,jobs\)/);
  assert.match(ui,/navigator\.clipboard\.writeText\(link\.href\)/);
 });
 test("national search combines different fields without guessing municipality",()=>{
@@ -73,4 +73,18 @@ test("THAY uses a fail-closed exact, safe public vacancy projection",async()=>{
  assert.equal(resolveThayJob(jobs,["obra-sutaj"]).title,"Prueba B");
  assert.equal(resolveThayJob(jobs,["coto-la-cima","obra-sutaj"]),null);
  assert.equal(resolveThayJob(jobs,["desconocida"]),null);
+});
+
+test("only the active publication's own THAY route gets Postularme",()=>{
+ const slugs=["coto-la-cima","obra-sutaj","coto-magnolias","coto-montero","servicio-colon"];
+ const known=legacyBoardJobs(slugs.map(slug=>({slug,title:slug,area:"Seguridad"})));
+ for(const row of known)assert.deepEqual(thayApplicationFor(row,known),{href:"../asistente/?vacante="+row.slug+"&asistente=thay",team:"G&C"});
+ const [notReady]=legacyBoardJobs([{slug:"nueva-vacante",title:"Nueva",area:"Seguridad"}]);
+ assert.equal(thayApplicationFor(notReady,[...known,notReady]),null);
+ assert.equal(thayApplicationFor(known[0],[...known,{...known[0]}]),null);
+ const eterni={source:"eterni-qualtia",slug:"qualtia-operario-produccion",accepts:true};
+ assert.deepEqual(thayApplicationFor(eterni,[...known,eterni]),{href:"./qualtia/",team:"Eterni"});
+ assert.equal(thayApplicationFor({...eterni},[eterni]),null);
+ for(const rejected of [{...eterni,accepts:false},{...eterni,accepts:'true'},{...eterni,slug:"otro"},{...eterni,source:"ajeno"}])
+  assert.equal(thayApplicationFor(rejected,[rejected]),null);
 });

@@ -12,6 +12,6 @@ export async function fetchQualtiaListing(){
  try{
   const r=await fetch(api,{headers:{apikey:publicKey},cache:"no-store",signal:AbortSignal.timeout(3500)});
   if(!r.ok||await r.json()!==true)return [];
-  return [{slug:"qualtia-operario-produccion",name:"Operario de producción / Ayudante general",employer:"Qualtia",municipality:"San Nicolás de los Garza",state:"Nuevo León",area:"Producción",infoOnly:true,accepts:await intakeAccepting()}];
+  return [{slug:"qualtia-operario-produccion",name:"Operario de producción / Ayudante general",employer:"Qualtia",municipality:"San Nicolás de los Garza",state:"Nuevo León",area:"Producción",source:"eterni-qualtia",infoOnly:true,accepts:await intakeAccepting()}];
  }catch{return [];}
 }
