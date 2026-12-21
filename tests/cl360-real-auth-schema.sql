@@ -31,3 +31,4 @@ create table public.cl360_weekly_work_records(id text primary key, legacy_note t
 insert into public.cl360_weekly_work_records values('legacy-sentinel','unchanged fixture');
 
 \ir ../docs/cl360-saas-trial-intake.sql
+\ir ../docs/cl360-saas-trial-preparation.sql

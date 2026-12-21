@@ -58,4 +58,40 @@ do $$ begin
  if (select count(*) from public.workspaces)<>0
  or (select count(*) from public.workspace_members)<>0 then raise exception 'onboarding provisioned access'; end if;
  end $$;
+
+insert into public.cl360_saas_platform_operators(user_id,active)
+values('00000000-0000-4000-8000-000000000703',true);
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000703","aal":"aal1"}',true);
+do $ begin
+ begin
+ perform public.cl360_saas_prepare_trial('00000000-0000-4000-8000-000000000701');
+ raise exception 'operator without MFA succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000702","aal":"aal2"}',true);
+do $ begin
+ begin
+ perform public.cl360_saas_prepare_trial('00000000-0000-4000-8000-000000000701');
+ raise exception 'non-operator succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000703","aal":"aal2"}',true);
+do $ declare first jsonb; second jsonb; begin
+ first:=public.cl360_saas_prepare_trial('00000000-0000-4000-8000-000000000701');
+ second:=public.cl360_saas_prepare_trial('00000000-0000-4000-8000-000000000701');
+ if first->>'created'<>'true' or second->>'created'<>'false' or first->>'workspace_id'<>second->>'workspace_id'
+ then raise exception 'preparation is not idempotent'; end if;
+end $;
+reset role;
+do $ begin
+ if (select count(*) from public.workspaces where status='inactive')<>1
+ or (select count(*) from public.cl360_saas_workspaces where status='pending')<>1
+ or (select count(*) from public.cl360_saas_trial_preparation)<>1
+ or (select count(*) from public.workspace_members)<>0
+ or (select count(*) from public.cl360_saas_memberships)<>0
+ then raise exception 'preparation leaked access or created duplicates'; end if;
+end $;
 rollback;
