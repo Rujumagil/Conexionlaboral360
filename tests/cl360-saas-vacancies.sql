@@ -108,3 +108,64 @@ do $$ begin
  begin perform public.cl360_saas_set_vacancy_status('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,'active'); raise exception 'supervisor allowed mutation'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+
+
+\ir ../docs/cl360-saas-job-board.sql
+\ir ../docs/cl360-saas-job-board.sql
+
+-- Publishing is a distinct, off-by-default step in a disposable two-company fixture.
+set role anon;
+select public.test_expect((select count(*)=0 from public.cl360_saas_list_published_jobs()),'board empty until explicitly published');
+select public.test_expect(not has_function_privilege(current_user,'public.cl360_saas_set_job_publication(uuid,uuid,integer,boolean,text,text,text)','EXECUTE'),'anon cannot publish');
+select public.test_expect(not has_table_privilege(current_user,'public.cl360_saas_job_publications','SELECT'),'anon cannot read source tables');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+select public.cl360_saas_set_vacancy_status('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,'active');
+select public.test_expect(not (public.cl360_saas_job_board_snapshot('00000000-0000-0000-0000-00000000000a')->>'enabled')::boolean,'open job still private and board disabled');
+do $$ begin
+ begin perform public.cl360_saas_set_job_publication('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,0,true,'Empresa demostración','Guardia ficticia','Zona Centro'); raise exception 'disabled board allowed publication'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+insert into public.cl360_saas_job_board_settings(workspace_id,enabled,allow_assigned_recruiters) values ('00000000-0000-0000-0000-00000000000a',true,false),('00000000-0000-0000-0000-00000000000b',true,false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+select public.test_expect(not (public.cl360_saas_job_board_snapshot('00000000-0000-0000-0000-00000000000a')->>'enabled')::boolean,'assigned recruiter still requires enabled delegation');
+do $$ begin
+ begin perform public.cl360_saas_set_job_publication('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,0,true,'Empresa demostración','Guardia ficticia','Zona Centro'); raise exception 'unapproved recruiter allowed publication'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+do $$ begin
+ begin perform public.cl360_saas_set_job_publication('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,0,true,'Empresa demostración','Guardia ficticia','Zona Centro'); raise exception 'supervisor allowed publication'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+select set_config('test.board_other',public.cl360_saas_create_vacancy('00000000-0000-0000-0000-00000000000b','B01','Interna B','Zona B',1)::text,false);
+do $$ begin
+ begin perform public.cl360_saas_set_job_publication('00000000-0000-0000-0000-00000000000b',current_setting('test.vacancy')::uuid,0,true,'Empresa demostración','Guardia ficticia','Zona Centro'); raise exception 'another workspace allowed publication'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+update public.cl360_saas_job_board_settings set allow_assigned_recruiters=true where workspace_id='00000000-0000-0000-0000-00000000000a';
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+select public.test_expect(jsonb_array_length(public.cl360_saas_job_board_snapshot('00000000-0000-0000-0000-00000000000a')->'vacancies')=1,'enabled recruiter sees only assigned vacancies');
+select public.test_expect((public.cl360_saas_set_job_publication('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,0,true,'Empresa demostración','Guardia ficticia','Zona Centro')->>'published')::boolean,'authorized assigned recruiter published explicit public fields');
+do $$ begin
+ begin perform public.cl360_saas_set_job_publication('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,0,true,'Empresa demostración','Guardia ficticia','Zona Centro'); raise exception 'stale publish accepted'; exception when serialization_failure then null; end;
+end $$;
+reset role;
+set role anon;
+select public.test_expect((select count(*)=1 from public.cl360_saas_list_published_jobs()),'only explicitly published vacancy is visible; private company B listing excluded');
+select public.test_expect((select (to_jsonb(j)-array['public_id','company_name','title','zone'])='{}'::jsonb
+ from public.cl360_saas_list_published_jobs() j),'public projection contains no workspace, internal IDs, notes or applicant data');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+select public.test_expect(not (public.cl360_saas_set_job_publication('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,1,false,null,null,null)->>'published')::boolean,'authorized manual withdrawal');
+select public.test_expect((public.cl360_saas_set_job_publication('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,2,true,'Empresa demostración','Guardia ficticia','Zona Centro')->>'published')::boolean,'explicit republish');
+select public.test_expect(public.cl360_saas_set_vacancy_status('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,'closed'),'closing withdraws the listing');
+select public.test_expect(public.cl360_saas_set_vacancy_status('00000000-0000-0000-0000-00000000000a',current_setting('test.vacancy')::uuid,'active'),'reopening does not republish');
+reset role;
+set role anon;
+select public.test_expect((select count(*)=0 from public.cl360_saas_list_published_jobs()),'no implicit republication on reopening');
+reset role;
+select public.test_expect((select count(*)=4 from public.cl360_saas_job_publication_audit),'publication actions and closure audited');
