@@ -17,35 +17,34 @@ const src=fs.readFileSync(require('node:path').join(__dirname,'../assets/cl360-g
 const base='https://conexionlaboral360.app',service='https://example.supabase.co',goodCode='sample-code-12345';
 function build({path='/crm/',suffix='?piloto-google=1',host=base,on=true,shared=new Map(),oauth,exchange,noStorage=false}={}){
  const current=new URL(host+path+suffix),calls=[],elements=[],msgs=[];
- const g={URL,location:{href:current.href,origin:current.origin,pathname:current.pathname,assign:u=>calls.push(['navigate',u])},
+ const g={URL,location:{href:current.href,origin:current.origin,pathname:current.pathname,assign:u=>calls.push(['navigate',u]),replace:u=>calls.push(['return',u])},
   history:{replaceState:(_s,_u,to)=>calls.push(['cleanup',to])},sessionStorage:{getItem:k=>shared.get(k),removeItem:k=>shared.delete(k),setItem:(k,v)=>{if(noStorage)throw Error();shared.set(k,v);}},
   document:{createElement:()=>({style:{},addEventListener(t,f){this[t]=f;}})},
   fetch:async(u,o)=>{calls.push(['settings',u.href,o.cache]);return {ok:true,json:async()=>({external:{google:on}})};}};
- const client={auth:{signInWithOAuth:async p=>{calls.push(['start',p]);return oauth??{data:{url:service+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(base+path)}};},
+ const client={auth:{signInWithOAuth:async p=>{calls.push(['start',p]);return oauth??{data:{url:service+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(base+'/crm/')}};},
   exchangeCodeForSession:async c=>{calls.push(['exchange',c]);return exchange??{data:{session:{user:{id:'fixture'}}}};}}};
  vm.runInNewContext(src,g);const api=g.cl360GoogleAuth.mount({client,serviceUrl:service,publicKey:'test-public',form:{append:b=>elements.push(b)},message:t=>msgs.push(t)});
  return {api,calls,msgs,button:elements[0],shared,settle:()=>new Promise(r=>setImmediate(r))};
 }
 test('only enabled provider is displayed; no redirect on tests, alternate host or unauthorised route',async()=>{
  for(const x of [{host:'https://preview.example'},{path:'/crm/vacantes/'},{path:'/recuperar-contrasena/'}])assert.equal(build(x).api,null);
- for(const suffix of ['', '?piloto-google=0', '?piloto-google=1&piloto-google=1']){
-  const unlisted=build({path:'/saas/recruiter/',suffix});await unlisted.api.check();unlisted.button.click();await unlisted.settle();assert.equal(unlisted.button.hidden,true);assert.equal(unlisted.calls.length,0);
- }
+ const disabled=build({path:'/saas/recruiter/',suffix:'',on:false});await disabled.api.check();disabled.button.click();await disabled.settle();assert.equal(disabled.button.hidden,true);assert.equal(disabled.calls.length,1);
  const s=build({on:false});await s.api.check();s.button.click();await s.settle();assert.equal(s.button.hidden,true);assert.equal(s.calls.length,1);
 });
-test('regular CRM shows Google without the pilot link, while SaaS remains opt-in',async()=>{
+test('CRM and recruiter show Google on the normal route when the provider is enabled',async()=>{
  const live=build({suffix:''});await live.api.check();assert.equal(live.button.hidden,false);
  const fallback=build({suffix:'',on:false});await fallback.api.check();assert.equal(fallback.button.hidden,true);
- const saas=build({path:'/saas/recruiter/',suffix:''});await saas.api.check();assert.equal(saas.button.hidden,true);assert.equal(saas.calls.length,0);
+ const saas=build({path:'/saas/recruiter/',suffix:''});await saas.api.check();assert.equal(saas.button.hidden,false);assert.equal(saas.calls.length,1);
 });
 test('Google uses the configured project, exact return path, PKCE code exchange once and account picker',async()=>{
  for(const path of ['/crm/','/saas/recruiter/']){
   const a=build({path});await a.api.check();assert.equal(a.button.hidden,false);a.button.click();await a.settle();
-  const opts=a.calls.find(x=>x[0]==='start')[1];assert.equal(opts.provider,'google');assert.equal(opts.options.redirectTo,base+path);assert.equal(opts.options.queryParams.prompt,'select_account');assert.equal(opts.options.skipBrowserRedirect,true);
+  const opts=a.calls.find(x=>x[0]==='start')[1];assert.equal(opts.provider,'google');assert.equal(opts.options.redirectTo,base+'/crm/');assert.equal(opts.options.queryParams.prompt,'select_account');assert.equal(opts.options.skipBrowserRedirect,true);
   assert.equal(a.calls.filter(x=>x[0]==='navigate').length,1);
-  const b=build({path,shared:a.shared,suffix:'?code='+goodCode+'&vista=revision'});
-  assert.equal(await b.api.finish(),true);assert.equal(await b.api.finish(),false);
-  assert.deepEqual(b.calls[0],['cleanup',path+'?vista=revision']);assert.equal(b.calls.filter(x=>x[0]==='exchange').length,1);
+  const b=build({path:'/crm/',shared:a.shared,suffix:'?code='+goodCode+'&vista=revision'});
+  assert.equal(await b.api.finish(),path==='/crm/'?true:'recruiter');assert.equal(await b.api.finish(),false);
+  assert.deepEqual(b.calls[0],['cleanup','/crm/?vista=revision']);assert.equal(b.calls.filter(x=>x[0]==='exchange').length,1);
+  assert.deepEqual(b.calls.filter(x=>x[0]==='return'),path==='/crm/'?[]:[['return',base+'/saas/recruiter/#vacantes']]);
  }
 });
 test('reject unexpected return, duplicate code, replay, explicit error, legacy token and missing browser session',async()=>{
@@ -63,7 +62,7 @@ test('do not navigate to another OAuth project, login path, or redirect; leave p
 test('web clients are configured for PKCE and still call their existing access controls',()=>{
  const crm=fs.readFileSync('crm/app.js','utf8'),saas=fs.readFileSync('saas/recruiter/recruiter.js','utf8');
  for(const s of [crm,saas]){assert.match(s,/flowType:['"]pkce['"]/);assert.match(s,/detectSessionInUrl:false/);assert.match(s,/signInWithPassword/);}
- assert.match(crm,/if\(\(await googleAuth\?\.finish\(\)\)==='trial'\)return;await checkAuth\(\)/);
+ assert.match(crm,/oauthReturn==='trial'\|\|oauthReturn==='recruiter'\)return;await checkAuth\(\)/);
  assert.match(crm,/cl360_recruiter_profiles/);assert.match(saas,/cl360_saas_my_workspaces/);assert.doesNotMatch(src,/signUp|linkIdentity/);
 });
 

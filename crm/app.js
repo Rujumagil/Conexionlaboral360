@@ -838,6 +838,16 @@ async function checkAuth(){
       const [pending,profile]=await Promise.all([db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",activeUser.id).maybeSingle(),db.from("cl360_recruiter_profiles").select("user_id,display_name,status,team_id").eq("workspace_id",WS).eq("user_id",activeUser.id).maybeSingle()]);
       if(!pending.error&&!profile.error&&pending.data?.role==="viewer"&&pending.data?.status==="inactive"&&profile.data?.status==="active"&&profile.data?.team_id){await mountTeamPilot(activeUser,profile.data);return;}
     }
+    if(!error){
+      // Only redirect verified SaaS staff; this never grants the older CRM's membership.
+      try{
+        const {data:spaces,error:spacesError}=await db.rpc("cl360_saas_my_workspaces");
+        if(!spacesError&&Array.isArray(spaces)&&spaces.some(s=>s&&(s.role==="recruiter"||s.role==="supervisor"))){
+          location.replace(new window.URL("/saas/recruiter/#vacantes",location.origin).href);
+          return;
+        }
+      }catch{/* Keep the CRM denial if SaaS access cannot be verified. */}
+    }
     await db.auth.signOut();authScreen(true);$("login-error").textContent="Tu cuenta todavía no tiene acceso a este CRM.";return;
   }
   user=activeUser;staffRole=membership.role;canLoad=true;await loadPersonalProfile(activeUser.id,staffRole);document.querySelector('[data-nav="equipo"]')?.classList.toggle("hide",!teamAdmin());syncRecruitmentShortcuts();document.querySelector('[data-nav="expedientes"]')?.classList.toggle("hide",!dossiersAllowed());$("dossier-mobile-link")?.classList.toggle("hide",!dossiersAllowed());navigate(viewFromLocation(),null,true);void checkFlyAvailability();$("signed").textContent=activeUser.email||"";authScreen(false);await load();void pollExecutiveNotifications();
@@ -4017,5 +4027,5 @@ setupCrmInstall();
 alertTimer=window.setInterval(async()=>{if(!canLoad||document.hidden)return;await pollDueTasks();await loadConversations();await pollExecutiveNotifications();},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&canLoad){void pollDueTasks();void loadConversations();}});
 void googleAuth?.check();
-(async()=>{if((await googleAuth?.finish())==='trial')return;await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
+(async()=>{const oauthReturn=await googleAuth?.finish();if(oauthReturn==='trial'||oauthReturn==='recruiter')return;await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
 })();
