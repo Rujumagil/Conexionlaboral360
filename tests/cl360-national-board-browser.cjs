@@ -42,6 +42,8 @@ const jobs = [
    assert.equal(await page.locator('#job-grid .job').count(),5);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
    assert.equal(await page.locator('#job-detail').isVisible(),width>=720);
+   assert.equal(await page.getByRole('link',{name:'Postularme',exact:true}).count(),0);
+   assert.equal(await page.getByText('Ver detalles',{exact:true}).count(),5);
    assert.equal(await page.locator('header .brand img').getAttribute('src'),'../assets/logo-oficial.svg');
    assert.equal(await page.locator('#job-grid .detail-employer-logo').count(),0);
    await page.getByLabel('¿Qué trabajo buscas?').fill('guardia G&C');
@@ -49,9 +51,12 @@ const jobs = [
    await page.getByRole('button',{name:'Buscar empleos'}).click();
    await page.getByText('1 vacante disponible.',{exact:true}).waitFor();
    assert.equal(await page.locator('#job-grid .job').count(),1);
-   await page.locator('.job-link').click();
+   await page.getByText('Ver detalles',{exact:true}).click();
    const apply=page.getByRole('link',{name:'Postularme',exact:true});
    await apply.waitFor();
+   for(const name of ['Condiciones','Qué harás','Cómo postularte']){
+    await page.getByRole('heading',{name,exact:true}).waitFor();
+   }
    const logo=page.locator('#job-detail img.detail-employer-logo');
    await logo.waitFor({state:'visible'});
    assert.equal(await logo.getAttribute('src'),'../assets/cl360-employers/gc-seguridad-privada.webp');
@@ -62,12 +67,14 @@ const jobs = [
    assert.match(await page.locator('#job-detail').innerText(),/San Pedro Tlaquepaque, Jalisco/);
    assert.equal(await page.getByText('Calle privada 1234',{exact:false}).count(),0);
    assert.match(page.url(),/utm_source=prueba.*vacante=coto-la-cima/);
-   await page.getByRole('button',{name:'Copiar enlace'}).click();
+   await page.getByRole('button',{name:'Compartir vacante'}).click();
    await page.getByText('Enlace copiado.',{exact:true}).waitFor();
    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/\?vacante=coto-la-cima#vacantes$/);
    if(width<720){
     await page.getByRole('button',{name:'Volver a resultados'}).click();
-    await page.locator('.job-link').waitFor();
+    await page.getByText('Ver detalles',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('¿Dónde?').inputValue(),'Tlaquepaque Miravalle');
+    assert.equal(await page.locator('#job-grid .job').count(),1);
    }
    await page.getByRole('button',{name:'Limpiar filtros'}).click();
    await page.getByText('5 vacantes disponibles.',{exact:true}).waitFor();

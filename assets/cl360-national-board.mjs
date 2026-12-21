@@ -36,10 +36,13 @@ window.addEventListener("popstate",()=>{
  selected=new URL(window.location.href).searchParams.get("vacante")??"";
  if(ready)render();
 });
-function renderDetail(job){
+function renderDetail(job,{offerSelection=false}={}){
  detail.replaceChildren();
- detail.hidden=!job;
- if(!job)return;
+ detail.hidden=!job&&!offerSelection;
+ if(!job){
+  if(offerSelection)detail.append(make("h2","detail-placeholder","Selecciona una vacante"),make("p","muted","Abre Ver detalles para conocer el puesto antes de postularte."));
+  return;
+ }
  const back=make("button","quiet detail-back","Volver a resultados");
  back.type="button";
  back.onclick=()=>{
@@ -62,23 +65,47 @@ function renderDetail(job){
  meta.append(make("h3","","Sobre la vacante"));
  if(job.siteLabel)meta.append(make("p","","Servicio: "+job.siteLabel));
  if(job.zone && publicPlace(job)!==job.zone)meta.append(make("p","","Zona: "+job.zone));
- meta.append(make("p","muted","Confirma el turno, sueldo y requisitos con el equipo de reclutamiento."));
+
+ const conditions=make("div","detail-section");
+ conditions.append(make("h3","","Condiciones"));
+ const terms=make("dl","detail-terms");
+ for(const [label,value] of [
+  ["Turno",job.confirmedShift||"Por confirmar con reclutamiento"],
+  ["Sueldo",job.confirmedSalary||"Astrid te confirma el sueldo"],
+  ["Pago y prestaciones",job.confirmedBenefits||"Consulta las condiciones de esta vacante"]
+ ]){
+  const term=make("div","detail-term");
+  term.append(make("dt","",label),make("dd","",value));terms.append(term);
+ }
+ conditions.append(terms);
+ const activities=make("div","detail-section");
+ if(job.activities?.length){
+  activities.append(make("h3","","Qué harás"));
+  const duties=make("ul","detail-duties");
+  for(const duty of job.activities)duties.append(make("li","",duty));
+  activities.append(duties);
+ }
+ const next=make("div","detail-section");
+ next.append(make("h3","","Cómo postularte"),make("p","","Responde una preentrevista breve. Después, el equipo de G&C revisará tu postulación y te confirmará los requisitos del servicio."));
  const actions=make("div","detail-actions");
  const apply=make("a","button apply","Postularme");
  apply.href="../asistente/?vacante="+encodeURIComponent(job.slug);
- const link=make("a","quiet","Enlace de vacante");
+ const link=make("a","quiet","Abrir enlace para compartir");
  link.href=shareURL(window.location.href,job.slug).href;
  actions.append(apply,link);
  const announcement=make("p","detail-note");
  announcement.setAttribute("role","status");
  if(navigator.clipboard){
-  const button=make("button","quiet","Copiar enlace");button.type="button";
+  link.hidden=true;
+  const button=make("button","quiet","Compartir vacante");button.type="button";
   button.onclick=async()=>{
    try{await navigator.clipboard.writeText(link.href);announcement.textContent="Enlace copiado.";}
-   catch{announcement.textContent="Abre el enlace para copiar la dirección de esta vacante.";}
+   catch{link.hidden=false;announcement.textContent="Abre el enlace para compartir esta vacante."; }
   };actions.append(button);
  }
- detail.append(meta,actions,make("p","detail-note","Primero haces una preentrevista. Después, el equipo de G&C da seguimiento."),announcement);
+ detail.append(meta,conditions);
+ if(job.activities?.length)detail.append(activities);
+ detail.append(next,actions,announcement);
 }
 function render(){
  const criteria={query:keyword.value,location:locationField.value,area:area.value};
@@ -94,17 +121,20 @@ function render(){
   const card=make("article","job"), link=make("a","job-link");
   link.href=shareURL(window.location.href,job.slug).href;
   link.dataset.slug=job.slug;
-  if((linked||visible[0])===job)link.setAttribute("aria-current","true");
+  if(linked===job)link.setAttribute("aria-current","true");
   link.append(make("h3","",job.name),make("p","",[job.employer,publicPlace(job),job.municipality?job.zone:null].filter(Boolean).join(" · ")));
   if(job.siteLabel)link.append(make("p","",job.siteLabel));
-  if(job.area)link.append(make("span","chip",job.area));
+  const bottom=make("span","job-link-footer");
+  if(job.area)bottom.append(make("span","chip",job.area));
+  bottom.append(make("span","job-detail-label","Ver detalles"));
+  link.append(bottom);
   link.onclick=event=>{
    if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
    event.preventDefault();setSelection(job.slug,{push:true});render();focusDetail();
   };
   card.append(link);list.append(card);
  }
- renderDetail(selected&&!linked?null:linked||visible[0]);
+ renderDetail(linked,{offerSelection:!selected&&visible.length>0});
 }
 try{
  jobs=legacyBoardJobs(await fetchLegacyJobs());
