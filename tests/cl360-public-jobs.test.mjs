@@ -22,7 +22,7 @@ test("commercial gateway stays distinct from the catalog and the application",()
  assert.match(h,/href="vacantes\/#vacantes">Ver todas las vacantes/);
  assert.doesNotMatch(h,/supabase\.co|cl360_jobs/);
  const gateway=read("assets/cl360-board-legacy.mjs"), ui=read("assets/cl360-national-board.mjs");
- assert.match(gateway,/cl360_jobs\?select=slug,title,area,location&workspace_id=eq\.[\da-f-]+&status=eq\.active/);
+ assert.match(gateway,/cl360_jobs\?select=slug,title,area&workspace_id=eq\.[\da-f-]+&status=eq\.active/);
  assert.match(ui,/href="\.\.\/asistente\/\?vacante=/);
  assert.match(ui,/navigator\.clipboard\.writeText\(link\.href\)/);
 });
@@ -30,10 +30,16 @@ test("national search combines different fields without guessing municipality",(
  const a={name:"Analista de compras",employer:"Empresa Demo",municipality:"Monterrey",state:"Nuevo León"};
  const b={...a,municipality:"Zapopan",state:"Jalisco"};
  assert.deepEqual(selectJobs([a,b],{query:"analista demo",location:"monterrey nuevo leon"}),[a]);
- const legacy=legacyBoardJobs([{slug:"vigente",title:"Coto La Cima",area:"Seguridad",location:"Terraalta / Miravalle",shift:"24 hrs",details:["Preferencia mujer"]}])[0];
+ const legacy=legacyBoardJobs([{slug:"coto-la-cima",title:"Coto La Cima",area:"Seguridad",location:"Av. Privada 1234",shift:"24 hrs",details:["Preferencia mujer"]}])[0];
  assert.equal(legacy.name,"Guardia de seguridad");
- assert.equal(publicPlace(legacy),"Terraalta / Miravalle");
+ assert.equal(publicPlace(legacy),"San Pedro Tlaquepaque, Jalisco");
+ assert.equal(legacy.zone,"Miravalle");
+ assert.deepEqual(selectJobs([legacy],{location:"Tlaquepaque Miravalle"}),[legacy]);
+ assert.deepEqual(selectJobs([legacy],{location:"1234"}),[]);
  assert.equal(legacy.shift,undefined);
  assert.equal(legacy.details,undefined);
- assert.equal(legacy.state,undefined);
+ assert.equal(legacy.state,"Jalisco");
+ const unknown=legacyBoardJobs([{slug:"nueva",title:"Nueva",area:"Seguridad",location:"Calle no pública 999"}])[0];
+ assert.equal(publicPlace(unknown),"Ubicación por confirmar");
+ assert.equal(unknown.zone,undefined);
 });
