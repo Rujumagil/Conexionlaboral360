@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'docs/cl360-saas-*.sql'
+      - 'docs/cl360-web-personal-inbox.sql'
+      - 'tests/cl360-web-personal-inbox.test.mjs'
       - 'saas/recruiter/**'
       - 'tests/cl360-saas-integrated-browser.cjs'
       - 'tests/cl360-saas-vacancies.sql'
@@ -22,4 +24,5 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 @electric-sql/pglite@0.6.1
       - run: node tests/cl360-messenger-personal-center.cjs
+      - run: node --test tests/cl360-web-personal-inbox.test.mjs
       - run: node tests/cl360-saas-integrated-browser.cjs

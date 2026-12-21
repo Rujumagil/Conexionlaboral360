@@ -90,7 +90,7 @@ if(new URLSearchParams(location.search).get("embed")==="1"||new URLSearchParams(
 const delay=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches?0:480;
 let jobs=[],selected=null,pendingIntroJob=null,phase="loading",version=0,busy=false;
 let flyReady=false,flySession=crypto.randomUUID(),flyHistory=[],flyQuestionBusy=false,flyUsedWithConsent=false,chatInputBusy=false;
-const browserTranscript=[];
+const browserTranscript=[],thayWebTranscript=[];
 const answers={experience_level:"",experience:"",availability:"",preferred_zone:"",name:"",phone:"",consent:false,liveChatConsent:false,website:""};
 let liveChatReady=false,liveChatSeen=new Set(),liveChatTimer=null,liveChatStartedAt=0,liveChatPolling=false;
 const labels={si:"Sí",no:"No",prefiero_comentarlo:"Prefiero comentarlo con Astrid",consultar:"Necesito consultarlo"};
@@ -100,10 +100,16 @@ function bubble(text,who="assistant"){
  if(!thayMode&&phase!=="done"&&(who==="assistant"||who==="candidate")&&typeof text==="string"&&text.trim()&&browserTranscript.length<40){
   browserTranscript.push({role:who==="assistant"?"fly":"candidate",body:text.trim().slice(0,750)});
  }
+ if(thayMode&&who==="assistant")captureThayTurn("fly",text);
  const label=document.createElement("span");label.className="who";label.textContent=who==="assistant"?assistantName:"Tú";
  el.append(label,document.createTextNode(text));$("messages").append(el);scrollChat();return el;
 }
-function say(text){if(!thayMode)bubble(text,"candidate");}
+function captureThayTurn(role,text){
+ if(!thayMode||!["choose","experience","details","availability","zone"].includes(phase)||typeof text!=="string"||!text.trim()||thayWebTranscript.length>=16)return;
+ const body=text.trim().slice(0,380).replace(/\b[^\s@]+@[^\s@]+\.[^\s@]+\b/g,"[correo omitido]").replace(/\+?\d[\d .()-]{6,}\d/g,"[número omitido]");
+ thayWebTranscript.push({role,body});
+}
+function say(text){if(thayMode)captureThayTurn("candidate",text);else bubble(text,"candidate");}
 function setPhase(stage){
  phase=stage;version++;$("controls").replaceChildren();if(thayMode)$("messages").replaceChildren();
  const progress={loading:0,introName:0,introPhone:0,choose:0,experience:15,details:30,availability:45,zone:60,contact:75,review:90,done:100};
@@ -199,7 +205,7 @@ function isSkipIntro(text){
 }
 async function fetchThayJob(){
  setPhase("loading");$("controls").textContent="Consultando la vacante elegida…";
- selected=null;jobs=[];thayConsent=false;
+ selected=null;jobs=[];thayConsent=false;thayWebTranscript.length=0;
  try{
   const {resolveThayJob}=await import("../assets/cl360-thay-public.mjs?v=vacante1");
   const {fetchLegacyJobs}=await import("../assets/cl360-board-legacy.mjs");
@@ -361,7 +367,11 @@ async function askReview(){
  if(thayMode){
   await stage("review","¿Quieres enviar tu postulación para "+selected.title+"?",()=>{
    const error=errorLine();error.id="send-error";
-   option("Sí, enviar mi postulación",submit,"gold");
+   option("Sí, enviar mi postulación",()=>{answers.liveChatConsent=false;answers.historyConsent=false;return submit();},"gold");
+   const chatNote=document.createElement("p");chatNote.className="footnote";
+   chatNote.textContent="Opcional: si eliges seguir por aquí, autorizas guardar la preentrevista y los nuevos mensajes para que tu reclutador pueda tomar la conversación. Mantén abierta esta página para recibir respuestas.";
+   $("controls").append(chatNote);
+   option("Enviar y seguir por chat",()=>{answers.liveChatConsent=true;answers.historyConsent=thayWebTranscript.length>0;return submit();});
    option("Quiero corregir mis datos",askContact);
   });
   return;
@@ -387,7 +397,7 @@ async function submit(){
    method:"POST",headers:{"content-type":"application/json",apikey:KEY},
    body:JSON.stringify({name:answers.name,phone:answers.phone,job:selected.slug,experience:answers.experience,
     consent:answers.consent,website:answers.website||"",attribution:campaignAttribution,
-    flyConsent:flyUsedWithConsent,liveChatConsent:answers.liveChatConsent,historyConsent:answers.historyConsent===true,transcript:answers.historyConsent===true?browserTranscript.slice(0,40):[],flySessionId:(flyUsedWithConsent||answers.liveChatConsent||answers.historyConsent)?flySession:null,
+    flyConsent:flyUsedWithConsent,liveChatConsent:answers.liveChatConsent,historyConsent:answers.historyConsent===true,transcript:answers.historyConsent===true?(thayMode?thayWebTranscript:browserTranscript).slice(0,40):[],flySessionId:(flyUsedWithConsent||answers.liveChatConsent||answers.historyConsent)?flySession:null,
     screening:{experience_level:answers.experience_level,availability:answers.availability,preferred_zone:answers.preferred_zone}})
   });
   const data=await response.json().catch(()=>({}));
@@ -398,8 +408,10 @@ async function submit(){
   }
   setPhase("done");
   if(thayMode){
-   $("question-form").style.display="none";
+   $("question-form").style.display=answers.liveChatConsent&&data.liveChatReady?"":"none";
    await reply("Recibimos tu postulación para "+selected.title+". El reclutador asignado revisará tu información y podrá contactarte para el siguiente paso.");
+   if(answers.liveChatConsent&&data.liveChatReady)startLiveChat();
+   else if(answers.liveChatConsent)await reply("No se pudo abrir el chat web. Tu postulación sí quedó registrada.");
    option("Ver más vacantes",showJobs,"gold");
    return;
   }

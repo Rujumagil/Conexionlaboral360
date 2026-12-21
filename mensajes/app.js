@@ -19,8 +19,10 @@ function canUsePilotComposer(t){
   t.id===qaReadyThread&&!!user?.id&&t.handler_id===user.id&&t.status!=="closed";
 }
 const staffInboxRoles=new Set(["owner","admin","manager","sales","support"]);
-let personalMessenger=personalRequested,authVersion=0,authChanging=false,personalInboxFailed=false;
+let personalMessenger=personalRequested,authVersion=0,authChanging=false,personalInboxFailed=false,webInboxUnavailable=false,inboxChannel='all';
 function setInboxMode(personal){
+ inboxChannel='all';webInboxUnavailable=false;
+ document.querySelectorAll('[data-inbox-channel]').forEach(b=>{const active=b.dataset.inboxChannel==='all';b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
  personalMessenger=personal;personalInboxFailed=false;
  $("inbox-title").textContent=personal?"Mis conversaciones":"Conversaciones";
  $("inbox-subtitle").textContent=personal?"Messenger · conversaciones asignadas a tu cuenta":"Atención de candidatos";
@@ -163,6 +165,17 @@ async function refreshPersonalMessenger(actor,silent,initial){
    candidates.push({id,full_name:x.display_name||"Contacto de Facebook",job_slug:"Facebook Messenger"});
    if(x.last_message_preview)previews.push({conversation_id:id,source:"candidate",visibility:"candidate",body:x.last_message_preview});
   }
+  try{
+   const web=await db.rpc("cl360_web_my_threads");
+   if(user?.id!==actor||version!==authVersion)return;
+   webInboxUnavailable=!!web.error||!Array.isArray(web.data)||!web.data.every(x=>x?.assigned_user_id===actor&&typeof x.id==="string"&&(!x.handler_id||x.handler_id===actor));
+   if(!webInboxUnavailable)for(const x of web.data){
+    const id="web:"+x.id;
+    threads.push({id,externalId:x.id,channel:"web",candidate_id:id,status:x.status,handler_id:x.handler_id,last_message_at:x.last_message_at,webLive:true});
+    candidates.push({id,full_name:x.full_name,job_slug:x.job_title||x.job_slug||"Bolsa web"});
+    if(x.last_message_preview)previews.push({conversation_id:id,source:"candidate",visibility:"candidate",body:x.last_message_preview});
+   }
+  }catch{if(user?.id!==actor||version!==authVersion)return;webInboxUnavailable=true;}
   renderThreads();
   if(activeId&&threads.some(t=>t.id===activeId))await openConversation(activeId,false,true);
   else if(activeId)clearPersonalMessenger();
@@ -221,24 +234,26 @@ function renderThreads(){
  const q=$("search").value.trim(),personalQuery=personalMessenger?normalized(q):"",teamQuery=q.toLocaleLowerCase("es-MX"),digits=q.replace(/\D/g,""),filter=$("filter").value;
  const matches=(t,type)=>type==="all"||(type==="review"?Boolean(t.andyHandoffReason):type==="active"?t.status!=="closed":type==="human"?t.status==="human"&&t.handler_id===user?.id:t.status===type);
  const priority=t=>personalMessenger?(t.andyHandoffReason?0:t.status==="closed"?2:1):(t.status==="waiting"?0:t.status==="human"&&t.handler_id===user?.id?1:t.status==="bot"?2:t.status==="human"?3:4);
+ const selectedChannel=t=>!personalMessenger||inboxChannel==="all"||t.channel===inboxChannel;
  const filtered=threads.filter(t=>{
+  if(!selectedChannel(t))return false;
   const c=candidate(t.candidate_id);
   const name=String(c?.full_name||"");
   return matches(t,filter)&&(!q||(personalMessenger?normalized(name).includes(personalQuery):name.toLocaleLowerCase("es-MX").includes(teamQuery)||job(c?.job_slug).toLocaleLowerCase("es-MX").includes(teamQuery)||(digits.length>=3&&String(c?.phone||"").replace(/\D/g,"").includes(digits))));
  }).sort((a,b)=>priority(a)-priority(b)||new Date(b.last_message_at||0)-new Date(a.last_message_at||0));
  const failed=personalMessenger&&personalInboxFailed;
- $("count").textContent=failed?"No se pudo verificar tu bandeja personal. No mostramos conversaciones anteriores.":filtered.length+" "+(filtered.length===1?"conversación":"conversaciones")+(messengerReadError?" · Messenger no disponible":"");
+ $("count").textContent=failed?"No se pudo verificar tu bandeja personal. No mostramos conversaciones anteriores.":filtered.length+" "+(filtered.length===1?"conversación":"conversaciones")+(messengerReadError?" · Messenger no disponible":"")+(personalMessenger&&webInboxUnavailable&&inboxChannel!=="messenger"?" · Web no disponible":"");
  const waiting=threads.filter(t=>matches(t,personalMessenger?"review":"waiting")).length;
  const labels={all:"Todos",review:"Por revisar",active:"Abiertas",waiting:"Pendientes",human:"Mis chats",bot:"Andy",closed:personalMessenger?"Cerradas":"Cerrados"};
- document.querySelectorAll("[data-filter]").forEach(button=>{const type=button.dataset.filter;button.textContent=labels[type]+(failed?"":" ("+threads.filter(t=>matches(t,type)).length+")");});
+ document.querySelectorAll("[data-filter]").forEach(button=>{const type=button.dataset.filter;button.textContent=labels[type]+(failed?"":" ("+threads.filter(t=>selectedChannel(t)&&matches(t,type)).length+")");});
  $("inbox-badge").hidden=!waiting;$("inbox-badge").textContent=String(waiting);
  const limit=personalMessenger&&threads.length>=300;$("personal-list-limit").hidden=!limit;$("personal-list-limit").classList.toggle("hidden",!limit);
- $("inbox-subtitle").textContent=personalMessenger?(waiting?waiting+(waiting===1?" conversación derivada por Andy":" conversaciones derivadas por Andy"):"Messenger · solo tus conversaciones asignadas"):(waiting?waiting+" pendiente"+(waiting===1?"":"s")+" de atención":"Atención a candidatos");
+ $("inbox-subtitle").textContent=personalMessenger?(waiting?waiting+(waiting===1?" conversación derivada por Andy":" conversaciones derivadas por Andy"):"Messenger y Web · solo tus conversaciones asignadas"):(waiting?waiting+" pendiente"+(waiting===1?"":"s")+" de atención":"Atención a candidatos");
  const list=$("thread-list");list.replaceChildren();
  if(failed)return;
  if(!filtered.length){
   const p=document.createElement("p");p.className="empty";
-  p.textContent=q?"No hay conversaciones con esa búsqueda.":filter==="review"?"No hay conversaciones derivadas por Andy en esta lista.":filter==="all"?(personalMessenger?"No tienes conversaciones de Messenger asignadas.":"Aún no hay conversaciones vinculadas a postulaciones."):"No hay conversaciones en esta sección.";list.append(p);
+  p.textContent=q?"No hay conversaciones con esa búsqueda.":filter==="review"?"No hay conversaciones derivadas por Andy en esta lista.":filter==="all"?(personalMessenger?"No tienes conversaciones asignadas en este canal.":"Aún no hay conversaciones vinculadas a postulaciones."):"No hay conversaciones en esta sección.";list.append(p);
  }
  filtered.forEach(t=>{
   const c=candidate(t.candidate_id),button=document.createElement("button");button.type="button";
@@ -291,7 +306,8 @@ async function sendFacebook(t,body){
 }
 function updateComposer(){
  const t=threads.find(x=>x.id===activeId),c=t&&candidate(t.candidate_id);
- const permitted=canUsePilotComposer(t);
+ const personalWeb=personalMessenger&&t?.channel==="web"&&t.webLive===true;
+ const permitted=canUsePilotComposer(t)||personalWeb;
  if(personalMessenger){
   $("composer").hidden=!permitted;$("composer").classList.toggle("hidden",!permitted);
   if(!permitted){$("reply").disabled=true;$("send-inapp").disabled=true;return;}
@@ -305,13 +321,13 @@ function updateComposer(){
   $("channel-state").textContent=permitted?"· Prueba de Messenger":"· Facebook Messenger";$("reply-hint").textContent=permitted&&qaCompleted.has(t.id)?"La prueba ya se envió. No envíes otra respuesta.":blocked?"Conversación cerrada o asignada a otra persona.":pending?"Envío sin confirmar. Verifica en Meta antes de repetirlo.":messengerSending?"Enviando a Messenger…":"La respuesta se enviará a Facebook Messenger.";return;
  }
  const owner=t?.status==="human"&&t.handler_id===user?.id;
- const direct=!!owner&&!!t.fly_session_hash&&t.live_chat_enabled===true;
+ const direct=!!owner&&(personalWeb||!!t.fly_session_hash&&t.live_chat_enabled===true);
  const whatsApp=!!owner&&!!c?.phone;
  const reply=$("reply").value.trim(),wa=$("send-whatsapp");
  $("reply").disabled=!(direct||whatsApp);
  $("copy").disabled=!(direct||whatsApp)||!reply;
  $("send-inapp").disabled=!direct||!reply;
- wa.hidden=false;$("copy").hidden=false;wa.removeAttribute("href");wa.classList.add("disabled-link");wa.setAttribute("aria-disabled","true");
+ wa.hidden=personalWeb;$("copy").hidden=personalWeb;wa.removeAttribute("href");wa.classList.add("disabled-link");wa.setAttribute("aria-disabled","true");
  if(whatsApp&&reply){wa.href="https://wa.me/"+phone(c.phone)+"?text="+encodeURIComponent(reply);wa.classList.remove("disabled-link");wa.setAttribute("aria-disabled","false");}
  $("channel-state").textContent=!owner?"· Esperando toma humana":direct?"· Chat interno habilitado":whatsApp?"· Solo WhatsApp":"· Sin canal activo";
  $("reply-hint").textContent=!owner?"Toma primero el control de la conversación.":
@@ -319,7 +335,7 @@ function updateComposer(){
   direct?"Enviar aquí entrega la respuesta al chat vinculado del candidato. WhatsApp abre otra aplicación y debes pulsar Enviar allí.":"No hay un canal de respuesta habilitado.";
 }
 async function openConversation(id,changeLayout=true,preserveDraft=false){
- const t=threads.find(x=>x.id===id);if(!t||(personalMessenger&&(t.channel!=="messenger"||t.handler_id!==user?.id)))return;
+ const t=threads.find(x=>x.id===id);if(!t||(personalMessenger&&(t.channel==="web"?!t.webLive||(t.handler_id&&t.handler_id!==user?.id):t.channel!=="messenger"||t.handler_id!==user?.id)))return;
  const openedBy=user?.id,version=authVersion;
  const draft=preserveDraft?$("reply").value:"";
  const oldScroll=preserveDraft?$("timeline").scrollTop:0;
@@ -337,7 +353,7 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  $("reply").value=draft;resizeReply();updateComposer();
  if(changeLayout){$("conversation-section").classList.remove("hidden-mobile");$("inbox-section").classList.add("hidden-mobile");}
  const [response,live]=await Promise.all([
- t.channel==="messenger"?db.rpc(personalMessenger?"cl360_messenger_my_inbox":"cl360_messenger_inbox",{p_conversation:t.externalId}):db.from("cl360_chat_messages").select("id,source,visibility,body,created_at").eq("workspace_id",WS).eq("conversation_id",id).order("created_at",{ascending:true}).limit(150),
+ t.channel==="messenger"?db.rpc(personalMessenger?"cl360_messenger_my_inbox":"cl360_messenger_inbox",{p_conversation:t.externalId}):t.channel==="web"?db.rpc("cl360_web_my_history",{p_conversation:t.externalId}):db.from("cl360_chat_messages").select("id,source,visibility,body,created_at").eq("workspace_id",WS).eq("conversation_id",id).order("created_at",{ascending:true}).limit(150),
  t.channel==="messenger"&&!personalMessenger?db.rpc("cl360_messenger_live_intake",{p_conversation:t.externalId}):Promise.resolve({data:null})
  ]);
  const error=response.error||!Array.isArray(response.data);
@@ -355,7 +371,7 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
   const bubble=document.createElement("div");bubble.className="bubble "+(m.source==="fly"?"andy":m.source==="candidate"?"candidate":m.source==="staff"?"staff":"system");
   if(m.source==="candidate"&&typeof m.id==="string"){bubble.dataset.evidenceMessage=m.id;bubble.tabIndex=-1;}
   if(m.source==="staff"&&m.visibility==="internal")bubble.classList.add("internal-note");
-  const author=document.createElement("b");author.textContent=({fly:"Andy",candidate:"Candidato",staff:m.visibility==="candidate"?(t.channel==="messenger"?"Página · "+({sent:"Enviado",delivered:"Entregado",read:"Leído",failed:"Fallido"}[m.status]||m.status||""):"Astrid · enviado en el chat"):"Nota interna",system:"Sistema"})[m.source]||"Mensaje";
+  const author=document.createElement("b");author.textContent=({fly:t.channel==="web"?"Asistente web":"Andy",candidate:"Candidato",staff:m.visibility==="candidate"?(t.channel==="messenger"?"Página · "+({sent:"Enviado",delivered:"Entregado",read:"Leído",failed:"Fallido"}[m.status]||m.status||""):"Astrid · enviado en el chat"):"Nota interna",system:"Sistema"})[m.source]||"Mensaje";
   const text=document.createElement("p");text.textContent=m.body;
   const date=document.createElement("small");date.textContent=fmt(m.created_at);
   bubble.append(author,text,date);timeline.append(bubble);
@@ -363,6 +379,24 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  if(preserveDraft&&oldHeight>0&&oldHeight-oldScroll>timeline.clientHeight+75)timeline.scrollTop=oldScroll;
  else timeline.scrollTop=timeline.scrollHeight;
  if(personalMessenger){
+  if(t.channel==="web"){
+   const wrap=$("human-controls");wrap.replaceChildren();
+   if(error){
+    t.webLive=false;updateComposer();return;
+   }
+   if((t.status==="waiting"||t.status==="bot")&&!t.handler_id){
+    const button=document.createElement("button");button.type="button";button.className="subtle";button.textContent="Tomar conversación web";
+    button.onclick=async()=>{
+     if(button.disabled||activeId!==id||authVersion!==version)return;
+     button.disabled=true;const result=await db.rpc("cl360_web_act_on_my_thread",{p_conversation:t.externalId,p_action:"take",p_body:null});
+     if(authVersion!==version||activeId!==id)return;
+     if(result.error){button.textContent="No se pudo tomar. Actualiza la bandeja.";return;}
+     await refresh(true);
+    };
+    wrap.append(button);
+   }
+   updateComposer();return;
+  }
   const latestIncoming=error?null:[...response.data].reverse().find(m=>m?.direction==="incoming");
   qaReadyThread=t.externalId===qaRequestedId&&typeof latestIncoming?.body==="string"&&latestIncoming.body.trim()===qaMarker?t.id:null;
   updateComposer();
@@ -757,6 +791,13 @@ db?.auth.onAuthStateChange?.((event,session)=>{
 window.addEventListener("pageshow",event=>{if(event.persisted&&!authChanging)void authenticate();});
 $("refresh").addEventListener("click",refresh);
 $("filter").addEventListener("change",()=>setFilter($("filter").value));
+document.querySelectorAll("[data-inbox-channel]").forEach(btn=>btn.addEventListener("click",()=>{
+ const next=btn.dataset.inboxChannel;if(!personalMessenger||!["all","messenger","web"].includes(next))return;
+ inboxChannel=next;
+ document.querySelectorAll("[data-inbox-channel]").forEach(b=>{const active=b===btn;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
+ if(activeId&&next!=="all"&&!threads.some(t=>t.id===activeId&&t.channel===next)){clearPersonalMessenger();$("reply").value="";}
+ setFilter("all");
+}));
 document.querySelectorAll("[data-filter]").forEach(btn=>btn.addEventListener("click",()=>setFilter(btn.dataset.filter)));
 document.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>setFilter(btn.dataset.tab)));
 $("menu-toggle").addEventListener("click",()=>{
@@ -798,11 +839,12 @@ $("reply").addEventListener("keydown",event=>{
 });
 $("send-inapp").addEventListener("click",async()=>{
  const t=threads.find(x=>x.id===activeId),body=$("reply").value.trim();
- if(personalMessenger&&!canUsePilotComposer(t))return;
+ const personalWeb=personalMessenger&&t?.channel==="web"&&t.webLive===true;
+ if(personalMessenger&&!personalWeb&&!canUsePilotComposer(t))return;
  if(t?.channel==="messenger"){if(body)await sendFacebook(t,body);return;}
- if(!t||t.status!=="human"||t.handler_id!==user?.id||!t.fly_session_hash||t.live_chat_enabled!==true||!body)return;
+ if(!t||t.status!=="human"||t.handler_id!==user?.id||!body||(!personalWeb&&(!t.fly_session_hash||t.live_chat_enabled!==true)))return;
  const button=$("send-inapp");button.disabled=true;
- const {error}=await db.rpc("cl360_staff_send_candidate_message",{p_conversation:t.id,p_body:body});
+ const {error}=await (personalWeb?db.rpc("cl360_web_act_on_my_thread",{p_conversation:t.externalId,p_action:"send",p_body:body}):db.rpc("cl360_staff_send_candidate_message",{p_conversation:t.id,p_body:body}));
  if(error){$("reply-hint").textContent=error.message?.includes("candidate_channel")?"La sesión del candidato está caducada o no vinculada; utiliza WhatsApp.":"No pude enviar el mensaje. Intenta nuevamente.";button.disabled=false;return;}
  $("reply").value="";resizeReply();
  await refresh();

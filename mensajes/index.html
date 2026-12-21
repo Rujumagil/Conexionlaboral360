@@ -50,7 +50,7 @@
   <section class="inbox" id="inbox-section" aria-label="Bandeja de mensajes">
    <div class="inbox-top">
     <div class="inbox-heading"><div><h2 id="inbox-title">Conversaciones</h2><p id="inbox-subtitle">Atención de candidatos</p></div><span id="inbox-badge" class="inbox-badge" hidden>0</span></div>
-    <div id="inbox-personal-channels" hidden class="filter-chips hidden" aria-label="Canales de mis conversaciones"><span class="filter-chip active" aria-current="true">Messenger</span><button type="button" class="filter-chip" disabled>WhatsApp · Próximamente</button></div>
+    <div id="inbox-personal-channels" hidden class="filter-chips hidden" aria-label="Canales de mis conversaciones"><button type="button" class="filter-chip active" data-inbox-channel="all" aria-pressed="true">Todos</button><button type="button" class="filter-chip" data-inbox-channel="messenger" aria-pressed="false">Messenger</button><button type="button" class="filter-chip" data-inbox-channel="web" aria-pressed="false">Web</button><button type="button" class="filter-chip" disabled>WhatsApp · Próximamente</button></div>
     <label class="search-wrap" for="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar candidato o vacante" autocomplete="off"></label>
     <div id="filter-chips" class="filter-chips" role="group" aria-label="Filtrar conversaciones">
       <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true">Todos</button>
@@ -113,5 +113,5 @@
 
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="../assets/cl360-alerts.js" defer></script><script src="../assets/cl360-sound.js" defer></script><script src="../assets/cl360-push-client.js" defer></script><script src="./app.js?v=envio-manual-qa" defer></script>
+<script src="../assets/cl360-alerts.js" defer></script><script src="../assets/cl360-sound.js" defer></script><script src="../assets/cl360-push-client.js" defer></script><script src="./app.js?v=web-bandeja1" defer></script>
 </body></html>
