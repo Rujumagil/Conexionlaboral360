@@ -26,7 +26,7 @@ test('trial redirects via the existing exact callback and returns only to the in
  assert.equal(await finish.helper.finish(),'trial');
  assert.deepEqual(finish.assigned,[base+'/saas/alta/']);
  assert.deepEqual(finish.redeemed,['fixture-code']);
- assert.match(read('crm/app.js'),/finish\(\)\)==='trial'\)return;await checkAuth\(\)/);
+ assert.match(read('crm/app.js'),/oauthReturn==='trial'\|\|oauthReturn==='recruiter'\)return;await checkAuth\(\)/);
  const replay=mount('/crm/?code=fixture-code',memory);
  assert.equal(await replay.helper.finish(),false);
  assert.deepEqual(replay.redeemed,[]);
@@ -55,4 +55,22 @@ test('intake stores only its private request and never activates a role or uses 
  assert.match(sql,/user_id=\(select auth.uid\(\)\)/);
  assert.deepEqual([...js.matchAll(/\.rpc\('([^']+)'/g)].map(m=>m[1]),['cl360_saas_my_trial','cl360_saas_start_my_trial']);
  assert.doesNotMatch(js,/checkout|stripe|workspace_members|activate_trial|prepare_trial/);
+});
+
+test('the recruiter can start Google from the normal route and returns to private Vacantes',async()=>{
+ const memory=new Map();
+ const start=mount('/saas/recruiter/#vacantes',memory);await start.helper.check();await start.click();
+ assert.equal(start.authCalls[0].options.redirectTo,base+'/crm/');
+ const cb=mount('/crm/?code=fixture-reclutador',memory);
+ assert.equal(await cb.helper.finish(),'recruiter');
+ assert.deepEqual(cb.assigned,[base+'/saas/recruiter/#vacantes']);
+ assert.deepEqual(cb.redeemed,['fixture-reclutador']);
+ assert.match(read('crm/app.js'),/rpc\("cl360_saas_my_workspaces"\)/);
+});
+test('failed recruiter return goes back to recruiter login without granting CRM access',async()=>{
+ const memory=new Map();const start=mount('/saas/recruiter/',memory);await start.helper.check();await start.click();
+ const cb=mount('/crm/?error=access_denied',memory);
+ assert.equal(await cb.helper.finish(),'recruiter');
+ assert.deepEqual(cb.assigned,[base+'/saas/recruiter/?inicio=fallido']);
+ assert.deepEqual(cb.redeemed,[]);
 });

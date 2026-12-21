@@ -378,7 +378,7 @@ $('history-close').addEventListener('click',hideHistory);$('search').addEventLis
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();if(!client)return;const b=e.target.querySelector('button');b.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)throw Error();session(data.session);}catch{msg('No se pudo iniciar sesión.',true);}finally{$('password').value='';b.disabled=false;}});
 $('logout').addEventListener('click',async()=>{resetAuth();try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw Error();msg('Sesión cerrada.');}catch{msg('No se pudo confirmar cierre de sesión; cierra esta pestaña.',true);}});
 if(!client){msg('Autenticación no disponible.',true);return;}
-let googleMessage='';const googleAuth=window.cl360GoogleAuth?.mount({client,serviceUrl,publicKey,form:$('login-form'),message:t=>{googleMessage=t;msg(t,Boolean(t));}});
+let googleMessage=new URL(location.href).searchParams.get('inicio')==='fallido'?'No se completó el acceso con Google. Vuelve a intentarlo.':'';const googleAuth=window.cl360GoogleAuth?.mount({client,serviceUrl,publicKey,form:$('login-form'),message:t=>{googleMessage=t;msg(t,Boolean(t));}});
 void googleAuth?.check();
 (async()=>{await googleAuth?.finish();client.auth.onAuthStateChange((event,s)=>{if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(event))setTimeout(()=>session(s),0);});const {data,error}=await client.auth.getSession();if(error)throw Error();session(data.session);if(!data.session&&googleMessage)msg(googleMessage,true);})().catch(()=>{resetAuth();msg('Sesión no verificable.',true);});
 })();
