@@ -7,6 +7,7 @@ test('structured consent, exact G&C assignment, no duplicate or fake contact, co
  try{
  const w='c7ab2a78-08e0-4a29-8a3b-fadaf244002f', other='10000000-0000-4000-8000-000000000009', astrid='10000000-0000-4000-8000-000000000001', b='10000000-0000-4000-8000-000000000002';
  await db.exec(`
+ create role anon;create role authenticated;create role service_role;
  create schema auth;
  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  create table auth.users(id uuid,email text,email_confirmed_at timestamptz);
@@ -17,6 +18,7 @@ test('structured consent, exact G&C assignment, no duplicate or fake contact, co
  create table cl360_events(workspace_id uuid,candidate_id uuid,kind text,origin text,actor_user_id uuid,note text);
  `);
  await db.exec(readFileSync(new URL('../docs/cl360-thay-gc-assignment.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../docs/cl360-thay-gc-ready.sql',import.meta.url),'utf8'));
  await db.query("insert into auth.users values($1,'astrid@conexionlaboral360.app',now()),($2,'other@example.test',now())",[astrid,b]);
  await db.query("insert into workspace_members values($1,$2,'active','sales'),($3,$2,'active','sales'),($1,$4,'active','sales')",[w,astrid,other,b]);
  await db.query("insert into cl360_jobs values($1,'coto-la-cima','active','QA'),($1,'closed','closed','QA'),($2,'foreign','active','QA')",[w,other]);
@@ -25,6 +27,7 @@ test('structured consent, exact G&C assignment, no duplicate or fake contact, co
  await assert.rejects(submit('5550000100','coto-la-cima',false),/invalid_application/);
  await assert.rejects(submit('5550000100','foreign'),/job_not_available/);
  await assert.rejects(submit('5550000100','closed'),/job_not_available/);
+ assert.equal((await db.query('select public.cl360_gc_thay_ready() yes')).rows[0].yes,true);
  const id=await submit('5550000101');
  assert.deepEqual(await read(id),{assigned_user_id:astrid,stage:'new',last_contact_at:null});
  assert.equal(await submit('5550000101','coto-la-cima',true,'guided_web'),id);
@@ -39,7 +42,8 @@ test('structured consent, exact G&C assignment, no duplicate or fake contact, co
  await db.query("select cl360_set_stage($1,'contacted')",[id2]);
  assert.ok((await read(id2)).last_contact_at);
  await db.query("update workspace_members set status='inactive' where workspace_id=$1 and user_id=$2",[w,astrid]);
- const id3=await submit('5550000103');
- assert.deepEqual(await read(id3),{assigned_user_id:null,stage:'new',last_contact_at:null});
+ assert.equal((await db.query('select public.cl360_gc_thay_ready() yes')).rows[0].yes,false);
+ await assert.rejects(submit('5550000103'),/job_not_available/);
+ assert.equal((await db.query("select count(*)::int n from cl360_candidates where phone='5550000103'")).rows[0].n,0);
  } finally {await db.close();}
 });

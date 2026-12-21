@@ -5,6 +5,7 @@ on:
       - 'docs/cl360-saas-*.sql'
       - 'docs/cl360-web-personal-inbox.sql'
       - 'docs/cl360-thay-gc-assignment.sql'
+      - 'docs/cl360-thay-gc-ready.sql'
       - 'docs/cl360-thay-recruiter-pipeline.sql'
       - 'tests/cl360-thay-recruiter-pipeline.test.mjs'
       - 'tests/cl360-thay-gc-assignment.test.mjs'

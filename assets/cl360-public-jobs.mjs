@@ -58,7 +58,7 @@ export function isLegacyThayEntry(job){
 // An unknown/duplicate listing is never sent to a default recruiting team.
 export function thayApplicationFor(job,catalog){
  if(!job||!Array.isArray(catalog)||!catalog.includes(job)||catalog.filter(row=>row?.slug===job.slug).length!==1)return null;
- if(isLegacyThayEntry(job))return {href:"../asistente/?vacante="+encodeURIComponent(job.slug)+"&asistente=thay",team:"G&C"};
+ if(isLegacyThayEntry(job)&&job.intakeReady===true)return {href:"../asistente/?vacante="+encodeURIComponent(job.slug)+"&asistente=thay",team:"G&C"};
  if(job.source==="eterni-qualtia"&&job.slug==="qualtia-operario-produccion"&&job.accepts===true)return {href:"./qualtia/",team:"Eterni"};
  return null;
 }

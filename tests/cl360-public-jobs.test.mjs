@@ -77,11 +77,12 @@ test("THAY uses a fail-closed exact, safe public vacancy projection",async()=>{
 
 test("only the active publication's own THAY route gets Postularme",()=>{
  const slugs=["coto-la-cima","obra-sutaj","coto-magnolias","coto-montero","servicio-colon"];
- const known=legacyBoardJobs(slugs.map(slug=>({slug,title:slug,area:"Seguridad"})));
+ const known=legacyBoardJobs(slugs.map(slug=>({slug,title:slug,area:"Seguridad"}))).map(job=>({...job,intakeReady:true}));
  for(const row of known)assert.deepEqual(thayApplicationFor(row,known),{href:"../asistente/?vacante="+row.slug+"&asistente=thay",team:"G&C"});
  const [notReady]=legacyBoardJobs([{slug:"nueva-vacante",title:"Nueva",area:"Seguridad"}]);
  assert.equal(thayApplicationFor(notReady,[...known,notReady]),null);
  assert.equal(thayApplicationFor(known[0],[...known,{...known[0]}]),null);
+ const notAssigned={...known[0],intakeReady:false};assert.equal(thayApplicationFor(notAssigned,[notAssigned]),null);
  const eterni={source:"eterni-qualtia",slug:"qualtia-operario-produccion",accepts:true};
  assert.deepEqual(thayApplicationFor(eterni,[...known,eterni]),{href:"./qualtia/",team:"Eterni"});
  assert.equal(thayApplicationFor({...eterni},[eterni]),null);

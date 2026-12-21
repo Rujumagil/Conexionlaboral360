@@ -6,3 +6,11 @@ const response=await fetch(url,{headers:{"apikey":"sb_publishable_17NekbDHp_ssL_
  if(!Array.isArray(result)) throw new Error("invalid catalog");
  return result;
 }
+
+export async function fetchGcThayReady(){
+ const url="https://qwxydjotwhniahaovrff.supabase.co/rest/v1/rpc/cl360_gc_thay_ready";
+ try{
+  const response=await fetch(url,{headers:{apikey:"sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3"},cache:"no-store",signal:AbortSignal.timeout(3000)});
+  return response.ok&&await response.json()===true;
+ }catch{return false;}
+}

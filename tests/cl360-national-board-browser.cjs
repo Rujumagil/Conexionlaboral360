@@ -36,6 +36,7 @@ const jobs = [
       receivedApplication=route.request().postDataJSON();
       return route.fulfill({json:{ok:true}});
     }
+    if(u.pathname==='/rest/v1/rpc/cl360_gc_thay_ready')return route.fulfill({json:true});
     if(u.pathname==='/rest/v1/rpc/cl360_qualtia_board_visible')return route.fulfill({json:qualtiaVisible});
     if(u.pathname==='/rest/v1/rpc/cl360_qualtia_intake_ready')return route.fulfill({json:qualtiaAccepts});
     if(u.pathname!=='/rest/v1/cl360_jobs')return route.abort();
