@@ -29,3 +29,9 @@ grant select,insert,update on public.organizations,public.workspaces,public.work
 \ir ../docs/cl360-saas-support.sql
 create table public.cl360_weekly_work_records(id text primary key, legacy_note text);
 insert into public.cl360_weekly_work_records values('legacy-sentinel','unchanged fixture');
+
+\ir ../docs/cl360-saas-trial-intake.sql
+\ir ../docs/cl360-saas-trial-preparation.sql
+\ir ../docs/cl360-saas-trial-activation.sql
+\ir ../docs/cl360-saas-trial-review.sql
+\ir ../docs/cl360-saas-trial-auto-activation.sql
