@@ -98,13 +98,10 @@ const jobs = [
    assert.match(await page.locator('#job-detail').innerText(),/Reclutamiento gestionado por Eterni/);
    assert.equal(await apply.count(),0);
    assert.equal(await page.locator('#job-detail a[href^="tel:"]').count(),0);
-   qualtiaVisible={unsafe:"private content"};
-   await page.reload();
-   await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
-   assert.equal(await page.locator('#job-grid .job').count(),5);
-   if(width===1280){
     const demo=page.getByRole('link',{name:'Probar entrevista de THAY',exact:true});
     assert.equal(await demo.count(),1);
+    assert.equal(await demo.getAttribute('href'),'../demo-thay/qualtia/');
+    if(width===1280){
     await page.goto(origin+'/demo-thay/qualtia/index.html');
     await page.getByRole('heading',{name:'Entrevista de muestra con THAY',exact:true}).waitFor();
     await page.getByRole('button',{name:'Necesito revisar el traslado',exact:true}).click();
@@ -114,6 +111,14 @@ const jobs = [
     await page.getByText('Revisión humana por Eterni',{exact:true}).waitFor();
     assert.equal(await page.locator('form,input,textarea').count(),0);
     assert.match((await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')), /connect-src 'none'/);
+    }
+    await page.goto(url+'?vacante=qualtia-operario-produccion#vacantes');
+    await page.getByRole('heading',{name:'Postulaciones en preparación',exact:true}).waitFor();
+   qualtiaVisible={unsafe:"private content"};
+   await page.reload();
+   await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
+   assert.equal(await page.locator('#job-grid .job').count(),5);
+   if(width===1280){
     await page.goto(url+'?vacante=coto-la-cima#vacantes');
     await apply.click();
     await page.getByText(/Elegiste Coto ficticio A en Miravalle/).waitFor();
