@@ -134,7 +134,7 @@ const jobs = [
    assert.match(await page.locator('#job-detail').innerText(),/10,400 MXN/);
    liverpoolAccepts=false;
    await page.goto(url+'?vacante=liverpool-ayudante-chofer#vacantes');
-   await page.locator('#job-status').getByText(/ya no está publicada/).waitFor();
+   await page.getByText('Esa vacante ya no está publicada. Puedes explorar otras opciones.',{exact:true}).waitFor();
    qualtiaVisible={unsafe:"private content"};
    await page.reload();
    await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
