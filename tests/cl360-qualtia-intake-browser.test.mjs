@@ -37,6 +37,7 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
  enabled=true;await page.goto(site+base);
  await page.getByText('La entrevista está disponible.',{exact:true}).waitFor();
  await page.getByRole('heading',{name:'THAY · Reclutamiento'}).waitFor();
+ await page.locator('#thay-history').getByText("Hola, soy THAY. Te acompaño en tu postulación para Qualtia, de Ruben Martinez. ¿Puedes trasladarte a San Nicolás de los Garza, Nuevo León, o necesitas revisar el trayecto?",{exact:true}).waitFor();
  assert.equal(await page.getByLabel('Nombre y apellido').isVisible(),false);
  const input=page.getByRole('textbox',{name:'Tu respuesta para THAY'});const reply=page.getByRole('button',{name:'Responder',exact:true});
  await input.fill('¿Cuánto pagan?');await reply.click();
