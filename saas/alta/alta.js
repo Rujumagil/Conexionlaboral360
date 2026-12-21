@@ -18,7 +18,7 @@ async function encodeLogo(file){
  let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));
  return 'data:image/'+(png?'png':'jpeg')+';base64,'+btoa(s);
 }
-async function load(){
+async function load(continueAfterSubmit=false){
  reset();const n=seq;
  if(!auth){message('No se pudo abrir el acceso.');return;}
  const {data,error}=await client.auth.getUser();
@@ -33,9 +33,12 @@ async function load(){
  person=u.id;
  if(rv.data){
   pending();
-  const state=await client.rpc('cl360_saas_my_trial');
+  let state=await client.rpc('cl360_saas_my_trial');
+  if(n!==seq)return;
+  if(!state.error&&!state.data)state=await client.rpc('cl360_saas_start_my_trial');
   if(n!==seq)return;
   if(state.data?.state==='active'){
+   if(continueAfterSubmit){location.assign('../recruiter/');return;}
    const expiry=new Date(state.data.expires_at);
    if(Number.isFinite(expiry.getTime())){
     message('Tu prueba ya está activa. Termina el '+new Intl.DateTimeFormat('es-MX',{dateStyle:'long',timeStyle:'short',timeZone:'America/Mexico_City'}).format(expiry)+'. ');
@@ -57,9 +60,9 @@ form.addEventListener('submit',async ev=>{
   const uploaded=await encodeLogo(logo.files?.[0]);if(n!==seq)return;
   const {error}=await client.from(table).insert({user_id:uid,company_name:val('company'),industry:val('industry'),job_title:val('job'),city:val('city'),region:val('region'),shift:val('shift'),job_description:val('description'),brand_logo:uploaded,consent_version:'cl360-trial-v1'});
   if(n!==seq)return;
-  if(error?.code==='23505'){await load();return;}
+  if(error?.code==='23505'){await load(true);return;}
   if(error)throw error;
-  pending();
+  await load(true);
  }catch(e){if(n===seq)message(e?.message==='logo'?'Elige un PNG o JPG válido.':'No se confirmó el envío. Revisa la conexión e intenta de nuevo.');}
  finally{busy=false;b.disabled=false;}
 });

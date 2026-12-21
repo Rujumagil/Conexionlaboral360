@@ -174,4 +174,57 @@ do $$ declare w uuid:=current_setting('cl360.qa_workspace')::uuid; begin
  exception when insufficient_privilege then null;
  end;
 end $$;
+
+reset role;
+insert into auth.users(id,email,email_confirmed_at) values
+ ('00000000-0000-4000-8000-000000000704','trial-cap@example.test',now());
+insert into auth.identities(provider_id,user_id,identity_data,provider) values
+ ('fixture-google-cap','00000000-0000-4000-8000-000000000704','{}','google');
+insert into public.profiles(id,display_name) values
+ ('00000000-0000-4000-8000-000000000704','Límite ficticio');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000702","aal":"aal1"}',true);
+do $$ begin
+ begin
+ perform public.cl360_saas_start_my_trial();
+ raise exception 'trial started without a request';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+ update cl360_saas_private.trial_auto_config set enabled=true;
+ raise exception 'applicant could change admission controls';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+insert into public.cl360_saas_trial_intake(user_id,company_name,job_title,city,region,consent_version)
+values('00000000-0000-4000-8000-000000000702','Empresa demo de autoalta','Operario','Zapopan','Jalisco','cl360-trial-v1');
+do $$ begin
+ if public.cl360_saas_start_my_trial()->>'state' is distinct from 'pending' then raise exception 'trial activated before switch'; end if;
+end $$;
+reset role;
+update cl360_saas_private.trial_auto_config set enabled=true,daily_limit=1 where singleton;
+set local role authenticated;
+do $$ declare one jsonb; two jsonb; begin
+ one:=public.cl360_saas_start_my_trial();
+ two:=public.cl360_saas_start_my_trial();
+ if one->>'state' is distinct from 'active' or one<>two or jsonb_array_length(public.cl360_saas_my_workspaces())<>1
+ then raise exception 'automatic trial not idempotent or missing access'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000704","aal":"aal1"}',true);
+insert into public.cl360_saas_trial_intake(user_id,company_name,job_title,city,region,consent_version)
+values('00000000-0000-4000-8000-000000000704','Empresa demo de límite','Operario','Zapopan','Jalisco','cl360-trial-v1');
+do $$ begin
+ if public.cl360_saas_start_my_trial()->>'state' is distinct from 'pending' or jsonb_array_length(public.cl360_saas_my_workspaces())<>0
+ then raise exception 'daily cap failed'; end if;
+end $$;
+reset role;
+do $$ begin
+ if (select count(*) from public.cl360_saas_trial_access where source='automatic')<>1
+ or (select count(*) from public.cl360_saas_trial_preparation where source='automatic')<>1
+ or (select count(*) from public.workspace_members where status='active')<>0
+ or (select count(*) from public.workspaces where status='active')<>0
+ or (select count(*) from public.cl360_saas_vacancies)<>2
+ or (select count(*) from public.cl360_saas_invitations)<>0
+ then raise exception 'automatic trial duplicated or escaped CL360'; end if;
+end $$;
 rollback;

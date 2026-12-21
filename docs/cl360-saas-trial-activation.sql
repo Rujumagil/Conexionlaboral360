@@ -8,6 +8,7 @@ create table public.cl360_saas_trial_access (
  activated_at timestamptz not null,
  expires_at timestamptz not null check(expires_at=activated_at+interval '720 hours'),
  revoked_at timestamptz,
+ source text not null check(source in ('operator','automatic')),
  foreign key(workspace_id,vacancy_id) references public.cl360_saas_vacancies(workspace_id,id)
 );
 alter table public.cl360_saas_trial_access enable row level security;
@@ -83,16 +84,13 @@ begin
  return jsonb_build_object('workspace_id',p_workspace,'recruiter_id',v_actor,'enabled',v_new.enabled,'version',v_new.version,'recorded',true);
 end $$;
 
-create function public.cl360_saas_activate_trial(p_applicant uuid) returns jsonb
+create function cl360_saas_private.activate_trial(p_applicant uuid,a uuid,p_source text) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare a uuid:=auth.uid(); w_id uuid; v uuid; t public.cl360_saas_trial_access%rowtype;
+declare w_id uuid; v uuid; t public.cl360_saas_trial_access%rowtype;
  job public.cl360_saas_trial_intake%rowtype; start_at timestamptz;
 begin
- if coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'aal','') <> 'aal2'
- or a is null or a=p_applicant
- then raise exception 'trial_operator_required' using errcode='42501'; end if;
- perform 1 from public.cl360_saas_platform_operators where user_id=a and active for share;
- if not found then raise exception 'trial_operator_required' using errcode='42501'; end if;
+ if a is null or p_source not in ('operator','automatic') or (p_source='automatic' and a is distinct from p_applicant)
+ then raise exception 'trial_identity_invalid' using errcode='42501'; end if;
  select p.workspace_id into w_id from public.cl360_saas_trial_preparation p where p.user_id=p_applicant for update;
  if not found then raise exception 'trial_not_prepared' using errcode='42501'; end if;
  select * into t from public.cl360_saas_trial_access where workspace_id=w_id;
@@ -121,15 +119,28 @@ begin
  insert into public.cl360_saas_vacancy_recruiters(workspace_id,vacancy_id,user_id,assigned_by)
  values(w_id,v,p_applicant,a);
  insert into public.cl360_saas_vacancy_audit(workspace_id,vacancy_id,actor_user_id,action,details)
- values(w_id,v,a,'created',jsonb_build_object('origin','private_trial'));
+ values(w_id,v,a,'created',jsonb_build_object('origin','private_trial','authorization',p_source));
  start_at:=clock_timestamp();
- insert into public.cl360_saas_trial_access(workspace_id,user_id,vacancy_id,activated_by,activated_at,expires_at)
- values(w_id,p_applicant,v,a,start_at,start_at+interval '720 hours');
+ insert into public.cl360_saas_trial_access(workspace_id,user_id,vacancy_id,activated_by,activated_at,expires_at,source)
+ values(w_id,p_applicant,v,a,start_at,start_at+interval '720 hours',p_source);
  update public.cl360_saas_workspaces set status='active' where workspace_id=w_id;
  if not exists(select 1 from public.workspace_members where workspace_id=w_id and user_id=p_applicant and status='inactive')
  or not exists(select 1 from public.workspaces where id=w_id and status='inactive')
  then raise exception 'trial_shared_access_must_remain_inactive' using errcode='23514'; end if;
  return jsonb_build_object('workspace_id',w_id,'activated',true,'expires_at',start_at+interval '720 hours');
+end $;
+revoke all on function cl360_saas_private.activate_trial(uuid,uuid,text) from public,anon,authenticated,service_role;
+
+create function public.cl360_saas_activate_trial(p_applicant uuid) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare a uuid:=auth.uid();
+begin
+ if coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'aal','') <> 'aal2'
+ or a is null or a=p_applicant
+ then raise exception 'trial_operator_required' using errcode='42501'; end if;
+ perform 1 from public.cl360_saas_platform_operators where user_id=a and active for share;
+ if not found then raise exception 'trial_operator_required' using errcode='42501'; end if;
+ return cl360_saas_private.activate_trial(p_applicant,a,'operator');
 end $$;
 revoke all on function public.cl360_saas_activate_trial(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.cl360_saas_activate_trial(uuid) to authenticated;
