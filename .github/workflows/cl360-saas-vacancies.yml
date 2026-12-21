@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'docs/cl360-saas-vacancies.sql'
+      - 'docs/cl360-saas-job-board.sql'
       - 'tests/cl360-saas-vacanc*'
       - 'saas/vacancies/**'
       - 'saas/recruiter/**'
