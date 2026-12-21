@@ -30,4 +30,5 @@ jobs:
       - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1 playwright-core@1.56.1
       - run: node --check saas/recruiter/recruiter.js
       - run: node --check vacantes/qualtia/postulacion.mjs
+      - run: node --check vacantes/qualtia/entrevista.mjs
       - run: node --test tests/cl360-qualtia-intake-*.test.mjs tests/cl360-intake-route-policy.test.mjs tests/cl360-qualtia-retention.test.mjs
