@@ -186,11 +186,20 @@ test("product mockups preserve original artwork in laptops and tablets", () => {
 test("agent section distinguishes internal support, applicant guidance and simulated availability",()=>{
   const section=home.match(/<section[^>]+id="agentes"[\s\S]+?<\/section>/)?.[0]??"";
   assert.match(section,/ANDY <span>Apoyo general de reclutamiento/);
-  assert.match(section,/ADRE <span>Agente de reclutamiento/);
+  assert.match(section,/THAY <span>Agente de reclutamiento/);
   assert.match(section,/Para candidatos <small>Vista previa/);
   assert.match(section,/Tu equipo decide quién avanza/);
   assert.match(section,/datos ficticios/);
   assert.match(section,/no se activa ningún chat ni se envían mensajes/);
   assert.equal((section.match(/<details\b/g)??[]).length,2);
   assert.doesNotMatch(section,/<form\b|<input\b|<script\b|<iframe\b|href="https?:/i);
+});
+
+test("Thay in marketing links only to a clearly labelled demo",()=>{
+  const demo=read("demo-thay/index.html");
+  assert.match(home,/href="demo-thay\//);
+  assert.match(demo,/Vacante ficticia/);
+  assert.match(demo,/No se envían mensajes ni se registra una postulación/);
+  assert.match(demo,/connect-src 'none'/);
+  assert.doesNotMatch(demo,/<form\b|<textarea\b|<input\b|https?:\/\//i);
 });
