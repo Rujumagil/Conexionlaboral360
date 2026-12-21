@@ -24,7 +24,7 @@ async function load(){
  const {data,error}=await client.auth.getUser();
  if(n!==seq)return;
  const u=data?.user;
- if(error||!u){login.hidden=false;message('Continúa con Google para preparar tu solicitud.');await auth.check();return;}
+ if(error||!u){login.hidden=false;message(new URL(location.href).searchParams.get('inicio')==='fallido'?'No se completó el inicio con Google. Puedes intentar otra vez.':'Continúa con Google para preparar tu solicitud.');await auth.check();return;}
  logout.hidden=false;
  if(!u.email_confirmed_at||!u.identities?.some(i=>i.provider==='google')){message('Usa una cuenta verificada de Google para solicitar la prueba.');return;}
  const rv=await client.from(table).select('user_id').eq('user_id',u.id).maybeSingle();
@@ -46,7 +46,7 @@ async function load(){
   }
   return;
  }
- message('');form.hidden=false;
+ message('Cuenta: '+u.email);form.hidden=false;
 }
 form.addEventListener('submit',async ev=>{
  ev.preventDefault();if(!person||busy||!q('consent').checked)return;

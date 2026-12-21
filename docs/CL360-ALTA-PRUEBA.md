@@ -6,3 +6,8 @@ El ensayo de preparación reutiliza el registro atómico existente y exige opera
 
 ## Activación en laboratorio
 La autorización de CL360 dura 720 horas a partir de la activación y no se renueva al reintentar. Los permisos compartidos de Compás One y el espacio general quedan inactivos; la persona solo recibe el rol de reclutador en su espacio CL360. Se crea una vacante interna, no pública, y se bloquea habilitar los recordatorios del agente. El giro, logo, turno y descripción se conservan en la solicitud privada para revisión; no se publican. Falta revisar en un ambiente remoto separado la verificación real de Google y los efectos de los servicios compartidos antes de cualquier cambio productivo.
+
+## Vigencia del código publicado
+La recepción privada de solicitudes (PR #151) está en Main y su migración de admisión ya se aplicó. No volver a ejecutar esa migración al desplegar la preparación o activación. El retorno con Google conserva el callback existente y solo un intento iniciado desde el registro vuelve al formulario. El borrador no cambia ese retorno ni abre el CRM anterior.
+
+Para la revisión, el operador autorizado con segundo factor puede consultar la cola. Conserva giro, turno y descripción en la solicitud, y distingue recibida, preparada, activada, vencida y cerrada; no retorna el logo original, correo ni información de candidatos. La pantalla para el operador y la copia de datos opcionales al tablero siguen pendientes.

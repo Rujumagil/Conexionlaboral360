@@ -15,7 +15,7 @@ create function public.cl360_saas_prepare_trial(p_applicant uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare a uuid:=auth.uid(); company text; prior uuid; ticket uuid; ws uuid; envelope jsonb;
 begin
- if coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'aal','') <> 'aal2'
+ if coalesce(current_setting('request.jwt.claims',true)::jsonb->>'aal','') <> 'aal2'
  or a is null or a=p_applicant
  then raise exception 'trial_operator_required' using errcode='42501'; end if;
  perform 1 from public.cl360_saas_platform_operators where user_id=a and active for share;

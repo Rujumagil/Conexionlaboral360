@@ -3912,5 +3912,5 @@ setupCrmInstall();
 alertTimer=window.setInterval(async()=>{if(!canLoad||document.hidden)return;await pollDueTasks();await loadConversations();await pollExecutiveNotifications();},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&canLoad){void pollDueTasks();void loadConversations();}});
 void googleAuth?.check();
-(async()=>{await googleAuth?.finish();await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
+(async()=>{if((await googleAuth?.finish())==='trial')return;await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
 })();

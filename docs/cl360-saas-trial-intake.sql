@@ -1,4 +1,4 @@
--- Prerehearsal only. No memberships, billing or vacancy writes.
+-- Intake only. No memberships, billing or vacancy writes.
 begin;
 create function public.cl360_saas_trial_google_user() returns boolean
 language sql stable security definer set search_path = '' as $$

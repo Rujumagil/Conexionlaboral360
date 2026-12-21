@@ -33,3 +33,4 @@ insert into public.cl360_weekly_work_records values('legacy-sentinel','unchanged
 \ir ../docs/cl360-saas-trial-intake.sql
 \ir ../docs/cl360-saas-trial-preparation.sql
 \ir ../docs/cl360-saas-trial-activation.sql
+\ir ../docs/cl360-saas-trial-review.sql

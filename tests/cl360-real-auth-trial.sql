@@ -95,6 +95,22 @@ do $$ begin
  then raise exception 'preparation leaked access or created duplicates'; end if;
 end $$;
 
+
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000702","aal":"aal2"}',true);
+do $$ begin
+ begin
+ perform public.cl360_saas_trial_review_queue();
+ raise exception 'non-operator trial review succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000703","aal":"aal2"}',true);
+do $$ declare entries jsonb:=public.cl360_saas_trial_review_queue(); begin
+ if jsonb_array_length(entries)<>1 or entries->0->>'state'<>'prepared'
+ or entries->0 ? 'brand_logo' then raise exception 'incorrect trial receipt'; end if;
+end $$;
+reset role;
 insert into public.profiles(id,display_name) values
  ('00000000-0000-4000-8000-000000000701','Reclutador ficticio'),
  ('00000000-0000-4000-8000-000000000702','Otra persona ficticia');

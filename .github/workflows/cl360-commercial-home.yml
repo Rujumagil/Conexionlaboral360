@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - index.html
+      - crm/app.js
+      - assets/cl360-google-auth.js
+      - 'saas/alta/**'
+      - tests/cl360-trial-oauth.test.mjs
       - assets/cl360-commercial.*
       - assets/cl360-agentic-flow.js
       - vacantes/index.html
@@ -25,4 +29,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test tests/cl360-commercial-home.test.mjs tests/cl360-thay-demo.test.mjs tests/cl360-public-jobs.test.mjs
+      - run: node --test tests/cl360-commercial-home.test.mjs tests/cl360-thay-demo.test.mjs tests/cl360-public-jobs.test.mjs tests/cl360-trial-oauth.test.mjs
