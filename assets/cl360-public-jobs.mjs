@@ -2,11 +2,13 @@ export function normal(value) {
  return String(value??"").normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase("es-MX").trim();
 }
 export function selectJobs(jobs,filters={}) {
- const q=normal(filters.query);
+ const terms=v=>normal(v).split(/[\s,]+/).filter(Boolean);
  const {area,zone,slug}=filters;
  return jobs.filter(job=>{
-  if(slug && job.slug!==slug || area && job.area!==area || zone && job.zone!==zone) return false;
-  return !q || normal([job.name,job.area,job.zone,job.shift].join(" ")).includes(q);
+  if((slug && job.slug!==slug) || (area && job.area!==area) || (zone && job.zone!==zone)) return false;
+  const what=normal([job.name,job.siteLabel,job.employer,job.area,job.zone,job.shift].join(" "));
+  const where=normal([job.municipality,job.state,job.zone,job.modality].join(" "));
+  return terms(filters.query).every(t=>what.includes(t)) && terms(filters.location).every(t=>where.includes(t));
  });
 }
 export function shareURL(page,slug) {
@@ -14,4 +16,18 @@ export function shareURL(page,slug) {
  url.searchParams.set("vacante",slug);
  url.hash="vacantes";
  return url;
+}
+export function publicPlace(job) {
+ return [job.municipality,job.state].filter(Boolean).join(", ") || job.zone || "Ubicación por confirmar";
+}
+// The caller fetches only the existing G&C public workspace. No private details or inferred municipality.
+export function legacyBoardJobs(rows) {
+ return rows.filter(x=>x && typeof x.slug==="string" && x.slug.trim() && typeof x.title==="string" && x.title.trim()).map(x=>({
+  slug:x.slug,
+  name:x.area==="Seguridad"?"Guardia de seguridad":x.title,
+  siteLabel:x.area==="Seguridad"?x.title:"",
+  employer:"G&C Seguridad Privada",
+  area:typeof x.area==="string"?x.area:"",
+  zone:typeof x.location==="string"?x.location:""
+ }));
 }
