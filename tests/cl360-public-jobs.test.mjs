@@ -19,7 +19,7 @@ test("commercial gateway stays distinct from the catalog and the application",()
  const h=read("index.html"),v=read("vacantes/index.html");
  assert.match(h,/href="vacantes\/">Buscar empleo/);
  assert.match(h,/id="bolsa"/);
- assert.match(h,/href="vacantes\/">Ver vacantes/);
+ assert.match(h,/action="vacantes\/#vacantes" method="get"/);
  assert.doesNotMatch(h,/supabase\.co|cl360_jobs/);
  const gateway=read("assets/cl360-board-legacy.mjs"), ui=read("assets/cl360-national-board.mjs");
  assert.match(gateway,/cl360_jobs\?select=slug,title,area&workspace_id=eq\.[\da-f-]+&status=eq\.active/);
@@ -88,4 +88,17 @@ test("only the active publication's own THAY route gets Postularme",()=>{
  assert.equal(thayApplicationFor({...eterni},[eterni]),null);
  for(const rejected of [{...eterni,accepts:false},{...eterni,accepts:'true'},{...eterni,slug:"otro"},{...eterni,source:"ajeno"}])
   assert.equal(thayApplicationFor(rejected,[rejected]),null);
+});
+
+
+test("board entry reads and clears only public search criteria",async()=>{
+ const {boardSearchFromURL,writeBoardSearch}=await import("../assets/cl360-public-jobs.mjs");
+ const page="https://example.test/CL360/vacantes/?utm_source=prueba&q=%20guardia%20&ubicacion=Zapopan&area=Log%C3%ADstica#vacantes";
+ assert.deepEqual(boardSearchFromURL(page),{query:"guardia",location:"Zapopan",area:"Logística"});
+ const empty=writeBoardSearch(page,{query:"",location:"",area:""});
+ assert.deepEqual([...empty.searchParams],[["utm_source","prueba"]]);
+ assert.equal(empty.pathname,"/CL360/vacantes/");
+ assert.equal(empty.hash,"#vacantes");
+ assert.equal(boardSearchFromURL(page.replace("guardia","a".repeat(125))).query.length,120);
+ assert.equal(shareURL(page,"guardia-zapopan").search,"?vacante=guardia-zapopan");
 });

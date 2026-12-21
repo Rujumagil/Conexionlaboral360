@@ -63,3 +63,19 @@ export function thayApplicationFor(job,catalog){
  if(job.source==="eterni-liverpool"&&job.slug==="liverpool-ayudante-chofer"&&job.accepts===true)return {href:"./liverpool/",team:"Eterni"};
  return null;
 }
+
+const searchText=value=>typeof value==="string"?value.replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,120):"";
+const searchFields=[["q","query"],["ubicacion","location"],["area","area"]];
+export function boardSearchFromURL(page) {
+ const url=new URL(page);
+ return Object.fromEntries(searchFields.map(([param,key])=>[key,searchText(url.searchParams.get(param))]));
+}
+export function writeBoardSearch(page,criteria) {
+ const url=new URL(page);
+ for(const [param,key] of searchFields){
+  const value=searchText(criteria[key]);
+  if(value)url.searchParams.set(param,value);
+  else url.searchParams.delete(param);
+ }
+ return url;
+}
