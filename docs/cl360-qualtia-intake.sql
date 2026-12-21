@@ -122,15 +122,17 @@ end
 $qual$;
 
 create or replace function public.cl360_qualtia_intake_my(p_workspace uuid,p_vacancy uuid)
-returns table(id uuid,name text,received_at timestamptz)
+returns table(id uuid,name text,received_at timestamptz,screening jsonb,taken boolean)
 language sql stable security definer set search_path=''
 as $qual$
- select q.id,q.name,q.received_at
+ select q.id,coalesce(q.name,p.full_name),q.received_at,q.screening,q.taken_at is not null
  from cl360_saas_private.qual_intake_queue q
  join cl360_saas_private.qual_intake_route() r on (q.workspace_id,q.vacancy_id,q.recruiter_id)=(r.workspace_id,r.vacancy_id,r.recruiter_id)
+ left join public.cl360_saas_applications a on (a.workspace_id,a.id,a.assigned_user_id)=(q.workspace_id,q.application_id,q.recruiter_id)
+ left join public.cl360_saas_people p on (p.workspace_id,p.id)=(a.workspace_id,a.person_id)
  where q.workspace_id=p_workspace and q.vacancy_id=p_vacancy and q.recruiter_id=auth.uid()
-  and q.taken_at is null and q.received_at>now()-interval '30 days'
- order by q.received_at,q.id limit 40
+  and (q.taken_at is null or p.id is not null) and q.screening is not null and q.received_at>now()-interval '30 days'
+ order by (q.taken_at is null) desc,q.received_at desc,q.id limit 40
 $qual$;
 
 create or replace function public.cl360_qualtia_intake_take(p_workspace uuid,p_vacancy uuid,p_request uuid)
@@ -165,8 +167,8 @@ begin
  delete from cl360_saas_private.qual_intake_queue where taken_at is null and received_at<=now()-interval '30 days';
  -- The accepted application's consent receipt stays linked during its lifetime.
  -- The short-lived duplicate hash is cleared; names and phones were cleared at take.
- update cl360_saas_private.qual_intake_queue set dedupe=null
- where taken_at is not null and dedupe is not null and received_at<=now()-interval '30 days';
+ update cl360_saas_private.qual_intake_queue set dedupe=null,screening=null
+ where taken_at is not null and (dedupe is not null or screening is not null) and received_at<=now()-interval '30 days';
 end
 $qual$;
 
