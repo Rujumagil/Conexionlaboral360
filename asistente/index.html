@@ -233,7 +233,8 @@ async function askThayName(){
  });
 }
 async function askThayPermission(){
- await stage("thayPermission","Gracias, "+firstName()+". ¿Autorizas que el equipo de G&C use tu número para darte seguimiento únicamente sobre "+selected.title+"?",()=>{
+ await stage("thayPermission","Gracias, "+firstName()+". ¿Estás de acuerdo en que compartamos tus datos con el reclutador asignado para que te contacte solo por esta vacante?",()=>{
+  const privacy=document.createElement("a");privacy.href="../aviso-candidatos.html";privacy.target="_blank";privacy.rel="noopener noreferrer";privacy.textContent="Ver aviso de privacidad";privacy.className="action secondary";$("controls").append(privacy);
   option("Sí, autorizo el contacto",()=>{thayConsent=true;return askContact();},"gold");
   option("Prefiero no compartir mi teléfono",()=>{
    thayConsent=false;answers.phone="";
@@ -328,23 +329,26 @@ async function askZone(){
 }
 async function askContact(){
  if(thayMode&&!thayConsent)return askThayPermission();
- await stage("contact",answers.name&&answers.phone?"¡Ya casi terminamos! Vamos a confirmar tu nombre completo y teléfono para registrar tu postulación con tu autorización.":answers.name?"¡Ya casi terminamos, "+firstName()+"! Para que Astrid pueda dar seguimiento, necesito tu número de contacto y que confirmes tu nombre completo. Solo se guardarán si autorizas la postulación.":"Ya casi terminamos. Para que Astrid pueda revisar tu postulación y darle seguimiento, ¿me compartes tu nombre completo y un teléfono de contacto? Solo los guardaremos con tu autorización.",()=>{
+ await stage("contact",thayMode?"¿Cuál es tu teléfono o WhatsApp para dar seguimiento a esta vacante?":answers.name&&answers.phone?"¡Ya casi terminamos! Vamos a confirmar tu nombre completo y teléfono para registrar tu postulación con tu autorización.":answers.name?"¡Ya casi terminamos, "+firstName()+"! Para que Astrid pueda dar seguimiento, necesito tu número de contacto y que confirmes tu nombre completo. Solo se guardarán si autorizas la postulación.":"Ya casi terminamos. Para que Astrid pueda revisar tu postulación y darle seguimiento, ¿me compartes tu nombre completo y un teléfono de contacto? Solo los guardaremos con tu autorización.",()=>{
   const form=document.createElement("form");form.id="intake-form";
   form.innerHTML='<label class="label" for="full-name">Tu nombre completo</label><input id="full-name" class="field" autocomplete="name" maxlength="120" minlength="3" required placeholder="¿Cómo te llamas?">'+
   '<label class="label" for="phone">Tu teléfono o WhatsApp</label><input id="phone" class="field" type="tel" autocomplete="tel" maxlength="25" inputmode="tel" required placeholder="10 dígitos">'+
   '<div class="hidden" aria-hidden="true"><label for="website">Dejar vacío</label><input id="website" autocomplete="off" tabindex="-1"></div>'+
-  '<label class="privacy"><input type="checkbox" id="consent" required><span>Autorizo a Conexión Laboral 360 a utilizar mis datos exclusivamente para gestionar esta postulación y contactarme durante el proceso. Consulté la <a href="../aviso-candidatos.html" target="_blank" rel="noopener noreferrer">información de privacidad</a>.</span></label>'+
+  (thayMode?"":'<label class="privacy"><input type="checkbox" id="consent" required><span>Autorizo a Conexión Laboral 360 a utilizar mis datos exclusivamente para gestionar esta postulación y contactarme durante el proceso. Consulté la <a href="../aviso-candidatos.html" target="_blank" rel="noopener noreferrer">información de privacidad</a>.</span></label>'+
   '<label class="privacy"><input type="checkbox" id="live-chat-consent"><span>También quiero continuar por este chat con Astrid después de postularme. Autorizo que los mensajes nuevos se guarden en mi expediente. Necesitaré mantener abierta esta conversación para recibir respuestas.</span></label>'+
-  '<label class="privacy"><input type="checkbox" id="history-consent"><span>Autorizo guardar en mi expediente una copia de la conversación que tuve con '+assistantName+' en este navegador, para que Astrid pueda revisar mis preguntas y respuestas.</span></label>'+
+  '<label class="privacy"><input type="checkbox" id="history-consent"><span>Autorizo guardar en mi expediente una copia de la conversación que tuve con '+assistantName+' en este navegador, para que Astrid pueda revisar mis preguntas y respuestas.</span></label>')+
   '<p class="error" id="contact-error" role="alert"></p><button type="submit" class="action gold">Continuar</button>';
   $("controls").append(form);$("full-name").value=answers.name;$("phone").value=answers.phone;
   form.addEventListener("submit",e=>{
    e.preventDefault();const name=$("full-name").value.trim().replace(/\s+/g," ");
    const phone=$("phone").value.replace(/[^+0-9]/g,"");
-   if(name.length<3||! /^\+?[0-9]{10,15}$/.test(phone)||!$("consent").checked){
+   const consent=thayMode?thayConsent:$("consent").checked;
+   if(name.length<3||! /^\+?[0-9]{10,15}$/.test(phone)||!consent){
     $("contact-error").textContent="¿Me ayudas a verificar tu nombre, teléfono y autorización?";return;
    }
-   answers.name=name;answers.phone=phone;answers.consent=true;answers.liveChatConsent=$("live-chat-consent").checked;answers.historyConsent=$("history-consent").checked;answers.website=$("website").value;
+   answers.name=name;answers.phone=phone;answers.consent=consent;
+   answers.liveChatConsent=!thayMode&&$("live-chat-consent").checked;
+   answers.historyConsent=!thayMode&&$("history-consent").checked;answers.website=$("website").value;
    say("Soy "+firstName()+". Quiero registrar mi postulación y autorizo el contacto.");askReview();
   });
  });

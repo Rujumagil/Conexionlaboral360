@@ -28,10 +28,14 @@ const jobs = [
   for (const width of [320,390,1280]){
    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<720,hasTouch:width<720,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
    const page=await ctx.newPage();
-   let invalidApiQuery;
+   let invalidApiQuery,receivedApplication=null;
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===origin)return route.continue();
+    if(u.pathname==='/functions/v1/cl360-apply'&&route.request().method()==='POST'){
+      receivedApplication=route.request().postDataJSON();
+      return route.fulfill({json:{ok:true}});
+    }
     if(u.pathname!=='/rest/v1/cl360_jobs')return route.abort();
     if(u.searchParams.get('select')!=='slug,title,area'||u.searchParams.get('status')!=='eq.active')invalidApiQuery=u.search;
     return route.fulfill({json:jobs});
@@ -108,6 +112,18 @@ const jobs = [
     await page.getByRole('button',{name:'Sí, autorizo el contacto',exact:true}).click();
     await page.getByLabel('Tu teléfono o WhatsApp').waitFor();
     assert.equal(await page.getByLabel('Tu nombre completo').inputValue(),'Persona Ficticia');
+    assert.equal(await page.locator('#consent,#live-chat-consent,#history-consent').count(),0);
+    assert.equal(receivedApplication,null);
+    await page.getByLabel('Tu teléfono o WhatsApp').fill('0000000000');
+    await page.locator('#intake-form').getByRole('button',{name:'Continuar',exact:true}).click();
+    await page.getByRole('button',{name:'Sí, enviar mi postulación',exact:true}).click();
+    await page.getByText(/Tu postulación se registró correctamente/).waitFor();
+    assert.equal(receivedApplication.job,'coto-la-cima');
+    assert.equal(receivedApplication.consent,true);
+    assert.equal(receivedApplication.liveChatConsent,false);
+    assert.equal(receivedApplication.historyConsent,false);
+    assert.equal(receivedApplication.flySessionId,null);
+    assert.deepEqual(receivedApplication.transcript,[]);
     await page.goto(origin+'/asistente/?vacante=obra-sutaj&asistente=thay');
     await page.getByText(/Elegiste Servicio ficticio D en Revolución/).waitFor();
     assert.equal(await page.getByText(/Coto ficticio A/).count(),0);
