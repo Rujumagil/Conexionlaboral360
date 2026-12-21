@@ -117,7 +117,11 @@ const jobs = [
     await page.getByLabel('Tu teléfono o WhatsApp').fill('0000000000');
     await page.locator('#intake-form').getByRole('button',{name:'Continuar',exact:true}).click();
     await page.getByRole('button',{name:'Sí, enviar mi postulación',exact:true}).click();
-    await page.getByText(/Tu postulación se registró correctamente/).waitFor();
+    assert.equal(await page.getByText('Candidato ficticio de prueba',{exact:false}).count(),0);
+    assert.equal(await page.getByText('0000000000',{exact:false}).count(),0);
+    await page.getByText(/Recibimos tu postulación para Coto ficticio A/).waitFor();
+    assert.equal(await page.locator('#messages .bubble').count(),1);
+    assert.equal(await page.locator('#question-form').isVisible(),false);
     assert.equal(receivedApplication.job,'coto-la-cima');
     assert.equal(receivedApplication.consent,true);
     assert.equal(receivedApplication.liveChatConsent,false);

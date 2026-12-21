@@ -94,15 +94,15 @@ const labels={si:"Sí",no:"No",prefiero_comentarlo:"Prefiero comentarlo con Astr
 function scrollChat(){const box=$("messages");box.scrollTop=box.scrollHeight;}
 function bubble(text,who="assistant"){
  const el=document.createElement("div");el.className="bubble "+who;
- if(phase!=="done"&&(who==="assistant"||who==="candidate")&&typeof text==="string"&&text.trim()&&browserTranscript.length<40){
+ if(!thayMode&&phase!=="done"&&(who==="assistant"||who==="candidate")&&typeof text==="string"&&text.trim()&&browserTranscript.length<40){
   browserTranscript.push({role:who==="assistant"?"fly":"candidate",body:text.trim().slice(0,750)});
  }
  const label=document.createElement("span");label.className="who";label.textContent=who==="assistant"?assistantName:"Tú";
  el.append(label,document.createTextNode(text));$("messages").append(el);scrollChat();return el;
 }
-function say(text){bubble(text,"candidate");}
+function say(text){if(!thayMode)bubble(text,"candidate");}
 function setPhase(stage){
- phase=stage;version++;$("controls").replaceChildren();
+ phase=stage;version++;$("controls").replaceChildren();if(thayMode)$("messages").replaceChildren();
  const progress={loading:0,introName:0,introPhone:0,choose:0,experience:15,details:30,availability:45,zone:60,contact:75,review:90,done:100};
  const titles={loading:"Bienvenida",introName:"Presentación",introPhone:"Contacto opcional",choose:"Elegir vacante",experience:"Conociéndote",details:"Tu experiencia",availability:"Disponibilidad",zone:"Tu zona",contact:"Datos de contacto",review:"Confirmación",done:"Registro listo"};
  $("progress").style.width=(progress[stage]??0)+"%";$("steps").textContent=titles[stage]||"Conversación";
@@ -355,6 +355,14 @@ async function askContact(){
 }
 async function askReview(){
  const name=firstName();
+ if(thayMode){
+  await stage("review","¿Quieres enviar tu postulación para "+selected.title+"?",()=>{
+   const error=errorLine();error.id="send-error";
+   option("Sí, enviar mi postulación",submit,"gold");
+   option("Quiero corregir mis datos",askContact);
+  });
+  return;
+ }
  await stage("review","¡Gracias, "+name+"! ✨ Ya tengo lo necesario. Te muestro un resumen para que revises que todo esté bien antes de enviarlo al equipo.",()=>{
   const card=document.createElement("div");card.className="completion";card.style.background="#f4f8ff";card.style.borderColor="#c3d8ed";card.style.color="var(--ink)";
   card.style.whiteSpace="pre-wrap";
@@ -386,6 +394,12 @@ async function submit(){
     "No pude guardar tu registro. Inténtalo de nuevo; no lo enviaré dos veces por mi cuenta.");
   }
   setPhase("done");
+  if(thayMode){
+   $("question-form").style.display="none";
+   await reply("Recibimos tu postulación para "+selected.title+". El reclutador asignado revisará tu información y podrá contactarte para el siguiente paso.");
+   option("Ver más vacantes",showJobs,"gold");
+   return;
+  }
   await reply("¡Listo, "+firstName()+"! 🎉 Tu postulación se registró correctamente. Gracias por platicar conmigo.");
   if(flyUsedWithConsent&&!data.flyHistoryLinked)await reply("Tu registro se guardó. No pude adjuntar las preguntas libres; Astrid sí podrá consultar el resumen de tu preentrevista.");
   if(answers.historyConsent&&!data.flyHistoryCount&&!data.browserTranscriptCount)await reply("El registro está guardado, pero no pude adjuntar la copia de esta conversación. Astrid sí podrá consultar los datos de tu postulación.");
