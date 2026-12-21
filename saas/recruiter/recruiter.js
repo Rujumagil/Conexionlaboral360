@@ -73,12 +73,55 @@ async function readWorkbenchToday(n,ws,uid,data){
  }catch{/* Keep unavailable values distinct from verified zero. */}
 }
 let thaySeq=0;
-function resetThay(){thaySeq++;$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
+const qualVacancyCode='QUALTIA-PROD';
+const qualQueue=document.createElement('section');
+qualQueue.hidden=true;
+$('thay-queue').after(qualQueue);
+async function loadQualQueue(n,ws,uid,vacancy){
+ const valid=()=>n===thaySeq&&ws===workspace&&uid===user&&$('thay-vacancy').value===vacancy;
+ if(!valid()||!vacancies.some(v=>v.id===vacancy&&v.code===qualVacancyCode))return;
+ const title=document.createElement('h3'),notice=document.createElement('p'),list=document.createElement('ol');
+ title.textContent='Bandeja web de Qualtia'; notice.setAttribute('role','status');
+ notice.textContent='Consultando postulaciones recibidas…';list.className='workbench-vacancies';
+ qualQueue.replaceChildren(title,notice,list);qualQueue.hidden=false;
+ try{
+  const {data,error}=await client.rpc('cl360_qualtia_intake_my',{p_workspace:ws,p_vacancy:vacancy});
+  if(!valid())return;
+  if(error||!Array.isArray(data)||data.length>40)throw Error('queue');
+  for(const row of data){
+   if(typeof row.id!=='string'||typeof row.taken!=='boolean'||typeof row.name!=='string')throw Error('payload');
+   const li=document.createElement('li'),name=document.createElement('strong'),take=document.createElement('button');
+   name.textContent=row.name+(row.taken?' · Ya en Candidatos':'');take.type='button';take.textContent='Tomar postulación';
+   take.onclick=async()=>{
+    if(!valid()||take.disabled)return;take.disabled=true;
+    try{
+     const saved=await client.rpc('cl360_qualtia_intake_take',{p_workspace:ws,p_vacancy:vacancy,p_request:row.id});
+     if(!valid())return;
+     if(saved.error||saved.data!==true)throw Error('unavailable');
+     await snapshot();if(ws===workspace&&uid===user)msg('Postulación agregada a Candidatos. No se envió ningún mensaje.');
+    }catch{if(valid()){take.disabled=false;notice.textContent='No se pudo tomar la postulación. Actualiza e inténtalo de nuevo.';}}
+   };
+   const summary=document.createElement('details'),label=document.createElement('summary');
+   label.textContent='Resumen de entrevista THAY';summary.append(label);
+   const answers=[
+    ['Traslado',row.screening?.traslado==='si'?'Puede trasladarse':'Necesita revisar el traslado'],
+    ['Experiencia',({si:'Tiene experiencia',no:'No tiene experiencia',comentar:'Prefiere comentarlo'})[row.screening?.experiencia]||'Por confirmar'],
+    ['Disponibilidad',row.screening?.disponibilidad==='disponible'?'Puede revisar horarios':'Necesita confirmar horario']
+   ];
+   for(const [key,value] of answers){const line=document.createElement('p');line.textContent=key+': '+value;summary.append(line);}
+   li.append(name,summary);if(!row.taken)li.append(take);list.append(li);
+  }
+  notice.textContent=data.length?'Revisa el resumen de THAY y toma las postulaciones pendientes para darles seguimiento.':'No hay nuevas postulaciones web de Qualtia por tomar.';
+ }catch{if(valid()){list.replaceChildren();notice.textContent='No se pudo verificar la bandeja web.';}}
+}
+
+function resetThay(){thaySeq++;qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
 async function readThay(){
  const ws=workspace,uid=user,vacancy=$('thay-vacancy').value,n=++thaySeq;
- $('thay-queue').replaceChildren();
+ qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-queue').replaceChildren();
  if(!uid||!ws||!vacancies.some(v=>v.id===vacancy)){$('thay-status').textContent='No hay una vacante activa asignada.';return;}
  $('thay-status').textContent='Consultando postulaciones asignadas…';
+ void loadQualQueue(n,ws,uid,vacancy);
  try{
   const {data,error}=await client.rpc('cl360_saas_thay_queue',{p_workspace:ws,p_vacancy:vacancy});
   if(n!==thaySeq||ws!==workspace||uid!==user||$('thay-vacancy').value!==vacancy)return;
@@ -378,7 +421,7 @@ $('history-close').addEventListener('click',hideHistory);$('search').addEventLis
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();if(!client)return;const b=e.target.querySelector('button');b.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)throw Error();session(data.session);}catch{msg('No se pudo iniciar sesión.',true);}finally{$('password').value='';b.disabled=false;}});
 $('logout').addEventListener('click',async()=>{resetAuth();try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw Error();msg('Sesión cerrada.');}catch{msg('No se pudo confirmar cierre de sesión; cierra esta pestaña.',true);}});
 if(!client){msg('Autenticación no disponible.',true);return;}
-let googleMessage=new URL(location.href).searchParams.get('inicio')==='fallido'?'No se completó el acceso con Google. Vuelve a intentarlo.':'';const googleAuth=window.cl360GoogleAuth?.mount({client,serviceUrl,publicKey,form:$('login-form'),message:t=>{googleMessage=t;msg(t,Boolean(t));}});
+let googleMessage='';const googleAuth=window.cl360GoogleAuth?.mount({client,serviceUrl,publicKey,form:$('login-form'),message:t=>{googleMessage=t;msg(t,Boolean(t));}});
 void googleAuth?.check();
 (async()=>{await googleAuth?.finish();client.auth.onAuthStateChange((event,s)=>{if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(event))setTimeout(()=>session(s),0);});const {data,error}=await client.auth.getSession();if(error)throw Error();session(data.session);if(!data.session&&googleMessage)msg(googleMessage,true);})().catch(()=>{resetAuth();msg('Sesión no verificable.',true);});
 })();

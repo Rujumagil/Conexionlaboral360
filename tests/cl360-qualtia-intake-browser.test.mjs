@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+const site='https://conexionlaboral360.app';
+const base='/vacantes/qualtia/';
+const read=file=>readFileSync(new URL('../vacantes/qualtia/'+file,import.meta.url),'utf8');
+const cors={'access-control-allow-origin':site,'access-control-allow-headers':'content-type, apikey','access-control-allow-methods':'GET, POST, OPTIONS'};
+test('candidate visits the exact Qualtia route: disabled by default, visible consent, and one private submit',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
+ try{
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ let enabled=false, posts=[];
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.origin===site&&url.pathname===base)return route.fulfill({body:read('index.html'),contentType:'text/html'});
+  if(url.origin===site&&url.pathname===base+'postulacion.mjs')return route.fulfill({body:read('postulacion.mjs'),contentType:'text/javascript'});
+  if(url.origin===site&&url.pathname===base+'aviso.html')return route.fulfill({body:read('aviso.html'),contentType:'text/html'});
+  if(url.origin!=='https://qwxydjotwhniahaovrff.supabase.co')return route.abort();
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  if(url.pathname==='/rest/v1/rpc/cl360_qualtia_intake_ready')return route.fulfill({headers:cors,json:enabled});
+  if(url.pathname!=='/functions/v1/cl360-qual-intake'||route.request().method()!=='POST')return route.abort();
+  posts.push(route.request().postDataJSON());
+  return route.fulfill(posts.length===1?{status:503,headers:cors,json:{ok:false}}:{status:202,headers:cors,json:{ok:true}});
+ });
+ await page.goto(site+base);const button=page.getByRole('button',{name:'Enviar postulación'});
+ await button.waitFor();
+ assert.equal(await button.isDisabled(),true);
+ assert.equal(posts.length,0);
+ await page.getByRole('link',{name:'Aviso de privacidad de esta postulación'}).click();
+ await page.getByText('somos.eterni.mx@gmail.com',{exact:true}).waitFor();
+ await page.getByText('Versión qual-intake-v3',{exact:false}).waitFor();
+ enabled=true;await page.goto(site+base);
+ await page.getByText('Comparte solo los datos que se solicitan.',{exact:true}).waitFor();
+ await page.getByLabel(/Puedes trasladarte/).selectOption('revisar');
+ await page.getByLabel(/Has trabajado/).selectOption('no');
+ await page.getByLabel(/Qué disponibilidad/).selectOption('confirmar');
+ await page.getByLabel('Nombre y apellido').fill('Persona ficticia');
+ await page.getByLabel('Teléfono de contacto en México').fill('5500000000');
+ await button.click();
+ assert.equal(posts.length,0);
+ await page.getByRole('checkbox').check();await button.click();
+ await page.getByText('No se pudo confirmar el envío. Intenta de nuevo más tarde.',{exact:true}).waitFor();
+ await button.click();
+ await page.getByText('Tu postulación fue recibida. El equipo de Eterni la revisará.',{exact:true}).waitFor();
+ assert.equal(posts.length,2);
+ assert.deepEqual(posts[0],posts[1]);
+ assert.equal(posts[0].consent,true);
+ assert.deepEqual(posts[0].screening,{traslado:'revisar',experiencia:'no',disponibilidad:'confirmar'});
+ assert.deepEqual(Object.keys(posts[0]).sort(),['consent','name','phone','requestId','screening','version','website']);
+ assert.equal(await button.isDisabled(),true);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
+ }finally{await browser.close();}
+});

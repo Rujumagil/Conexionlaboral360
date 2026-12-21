@@ -1,6 +1,6 @@
 import {selectJobs,shareURL,publicPlace,legacyBoardJobs} from "./cl360-public-jobs.mjs?v=detalle146";
 import {fetchLegacyJobs} from "./cl360-board-legacy.mjs";
-import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=1";
+import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=recepcion1";
 const $=id=>document.getElementById(id);
 const board=$("board"), list=$("job-grid"), detail=$("job-detail"), status=$("job-status");
 const form=$("job-filters"), keyword=$("job-search"), locationField=$("job-location"), area=$("job-area");
@@ -88,14 +88,15 @@ function renderDetail(job,{offerSelection=false}={}){
   activities.append(duties);
  }
  const next=make("div","detail-section");
- if(job.infoOnly)next.append(make("h3","","Postulaciones en preparación"),make("p","","Esta ficha es informativa. Aún no recibe postulaciones por la bolsa."));
- else next.append(make("h3","","Cómo postularte"),make("p","","Responde una preentrevista breve. Después, el equipo de G&C revisará tu postulación y te confirmará los requisitos del servicio."));
+ if(job.infoOnly&&!job.accepts)next.append(make("h3","","Postulaciones en preparación"),make("p","","Esta ficha es informativa. Aún no recibe postulaciones por la bolsa."));
+ else next.append(make("h3","","Cómo postularte"),make("p","",job.infoOnly?"Responde una preentrevista breve con THAY. El equipo de Eterni revisará tu postulación y te confirmará los siguientes pasos.":"Responde una preentrevista breve. Después, el equipo de G&C revisará tu postulación y te confirmará los requisitos del servicio."));
  const actions=make("div","detail-actions");
  const apply=make("a","button apply","Postularme");
  apply.href="../asistente/?vacante="+encodeURIComponent(job.slug)+"&asistente=thay";
  const link=make("a","quiet","Abrir enlace para compartir");
  link.href=shareURL(window.location.href,job.slug).href;
  if(!job.infoOnly)actions.append(apply);
+ else if(job.accepts){apply.href="./qualtia/";actions.append(apply);}
  else if(job.slug==="qualtia-operario-produccion"){
   const preview=make("a","button apply","Probar entrevista de THAY");
   preview.href="../demo-thay/qualtia/";
@@ -135,7 +136,7 @@ function render(){
   if(job.siteLabel)link.append(make("p","",job.siteLabel));
   const bottom=make("span","job-link-footer");
   if(job.area)bottom.append(make("span","chip",job.area));
-  if(job.infoOnly)bottom.append(make("span","chip","Postulaciones en preparación"));
+  if(job.infoOnly&&!job.accepts)bottom.append(make("span","chip","Postulaciones en preparación"));
   bottom.append(make("span","job-detail-label","Ver detalles"));
   link.append(bottom);
   link.onclick=event=>{
