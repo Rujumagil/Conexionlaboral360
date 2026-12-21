@@ -1,4 +1,4 @@
-import {initial,steps,turn} from "./entrevista.mjs?v=1";
+import {initial,steps,turn} from "./entrevista.mjs?v=2";
 const SERVICE="https://qwxydjotwhniahaovrff.supabase.co";
 const KEY="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
 const VERSION="qual-intake-v3";

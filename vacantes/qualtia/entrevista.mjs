@@ -1,19 +1,27 @@
+import {qualtiaFacts} from "../../assets/cl360-qualtia-facts.mjs?v=1";
 // Local guided interview. Never transmit or store free text; map only to the screening allowlist.
 export const steps = Object.freeze([
- { key:"traslado", question:"¿Puedes trasladarte a San Nicolás de los Garza, Nuevo León, o necesitas revisar el trayecto?", options:[["si","Sí, puedo trasladarme"],["revisar","Necesito revisar el traslado"]]},
+ { key:"traslado", question:"¿Te queda accesible llegar a San Nicolás de los Garza, Nuevo León, o quieres revisar las rutas primero?", options:[["si","Sí, puedo trasladarme"],["revisar","Necesito revisar el traslado"]]},
  { key:"experiencia", question:"¿Has trabajado en producción o como ayudante general?", options:[["si","Sí, tengo experiencia"],["no","Aún no tengo experiencia"],["comentar","Prefiero comentarlo con Eterni"]]},
- { key:"disponibilidad", question:"¿Puedes revisar distintas opciones de horario o necesitas confirmar el turno primero?", options:[["disponible","Puedo revisar opciones de horario"],["confirmar","Necesito confirmar el horario"]]}
+ { key:"disponibilidad", question:"¿Tienes disponibilidad para rolar turnos de 8 horas de lunes a sábado, o necesitas confirmar el horario?", options:[["disponible","Puedo revisar opciones de horario"],["confirmar","Necesito confirmar el horario"]]}
 ]);
 const norm=text=>String(text??"").slice(0,160).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim();
 const yes=/^(?:si|claro|afirmativo|por supuesto|desde luego)(?:\s|$)/;
 const no=/^(?:no|aun no|todavia no)(?:\s|$)/;
 export const initial=()=>({index:0,answers:{},next:steps[0].question});
 function info(text){
- if(!/\?|\b(cuanto|donde|que|cual|como|quisiera saber|me puedes decir|me dices|informacion)\b/.test(text))return null;
- if(/\b(sueldo|salario|pago|pagan|paga|ganaria|ganan|prestaciones)\b/.test(text))return "Eterni no ha publicado el sueldo ni las prestaciones de esta vacante. No quiero darte un dato sin confirmar.";
- if(/\b(turno|turnos|horario|horarios|horas|jornada)\b/.test(text))return "El turno exacto no está publicado. Eterni revisará tu disponibilidad y puede confirmarte las opciones.";
- if(/\b(donde|ubicacion|direccion|lugar)\b/.test(text))return "La vacante está en San Nicolás de los Garza, Nuevo León. No hay una dirección exacta publicada.";
- if(/\b(documentos|doc|requisitos|pedir|piden)\b/.test(text))return "No envíes documentos aquí. Eterni te confirmará los requisitos al revisar tu postulación.";
+ const question=/\?|\b(cuanto|donde|que|cual|como|quisiera saber|me puedes decir|me dices|informacion|hay|tienen|incluye|cuantos|cuantas)\b/.test(text);
+ const topic=text.replace(/\s*\?$/,"");
+ if(!question&&!/^(sueldo|salario|prestaciones|beneficios|horarios?|turnos?|escolaridad|rutas?|transporte|requisitos|ayuno)$/.test(topic))return null;
+ if(/\b(ruta|rutas|transporte|camion|camiones|parada|bajar|bajo|conductores|caseta|105|527|041|001|240)\b/.test(text))return qualtiaFacts.transport;
+ if(/\b(prestaciones|beneficios|vales|cova|bono|aguinaldo|vacaciones|ahorro|kit)\b/.test(text)){
+  return /\b(sueldo|salario|pago|pagan|paga|ganaria|ganan)\b/.test(text)?qualtiaFacts.salary+" "+qualtiaFacts.benefits:qualtiaFacts.benefits;
+ }
+ if(/\b(sueldo|salario|pago|pagan|paga|ganaria|ganan|neto|bruto|libres|impuestos)\b/.test(text))return qualtiaFacts.salary+" Eterni puede confirmar cuánto quedaría después de impuestos.";
+ if(/\b(ayuno|ayunas|papeleria|documentos|doc|cita|entrevista)\b/.test(text))return qualtiaFacts.process;
+ if(/\b(escolaridad|escuela|primaria|certificado|estudios|secundaria|requisitos|pedir|piden)\b/.test(text))return qualtiaFacts.schooling+" "+qualtiaFacts.process;
+ if(/\b(turno|turnos|horario|horarios|horas|jornada|rotar|rolar)\b/.test(text))return qualtiaFacts.shift;
+ if(/\b(donde|ubicacion|direccion|lugar)\b/.test(text))return "La vacante está en San Nicolás de los Garza, Nuevo León. Puedes preguntarme por las rutas o confirmar el punto de llegada con Eterni.";
  return null;
 }
 export function interpret(index,input){
@@ -31,7 +39,7 @@ export function interpret(index,input){
   else if(yes.test(text)||/\b(trabaje|he trabajado|tengo experiencia|experiencia en|estuve de)\b/.test(text))value="si";
  }else{
   if(no.test(text)||/\b(necesito|confirmar|depende|solo|limitado|no se|complica|horario fijo|consultar|en la manana|por la tarde)\b/.test(text))value="confirmar";
-  else if(yes.test(text)||/\b(cualquier|cualquiera|disponibilidad|horario flexible|abierto|puedo revisar)\b/.test(text))value="disponible";
+  else if(yes.test(text)||/\b(cualquier|cualquiera|disponibilidad|horario flexible|abierto|puedo revisar|puedo rolar|puedo rotar|puedo trabajar en turnos)\b/.test(text))value="disponible";
  }
  return value?{kind:"value",value}:{kind:"clarify"};
 }
