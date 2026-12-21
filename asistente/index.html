@@ -207,7 +207,7 @@ async function fetchThayJob(){
  setPhase("loading");$("controls").textContent="Consultando la vacante elegida…";
  selected=null;jobs=[];thayConsent=false;thayWebTranscript.length=0;
  try{
-  const {resolveThayJob}=await import("../assets/cl360-thay-public.mjs?v=vacante1");
+  const {resolveThayJob}=await import("../assets/cl360-thay-public.mjs?v=thay-routing1");
   const {fetchLegacyJobs}=await import("../assets/cl360-board-legacy.mjs");
   const requested=routeParams.getAll("vacante");
   const scoped=resolveThayJob(await fetchLegacyJobs(),requested);

@@ -1,6 +1,6 @@
-import {selectJobs,shareURL,publicPlace,legacyBoardJobs} from "./cl360-public-jobs.mjs?v=detalle146";
-import {fetchLegacyJobs} from "./cl360-board-legacy.mjs";
-import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=recepcion1";
+import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor} from "./cl360-public-jobs.mjs?v=thay-routing1";
+import {fetchLegacyJobs,fetchGcThayReady} from "./cl360-board-legacy.mjs?v=thay-routing1";
+import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=thay-routing1";
 const $=id=>document.getElementById(id);
 const board=$("board"), list=$("job-grid"), detail=$("job-detail"), status=$("job-status");
 const form=$("job-filters"), keyword=$("job-search"), locationField=$("job-location"), area=$("job-area");
@@ -88,20 +88,20 @@ function renderDetail(job,{offerSelection=false}={}){
   activities.append(duties);
  }
  const next=make("div","detail-section");
- if(job.infoOnly&&!job.accepts)next.append(make("h3","","Postulaciones en preparación"),make("p","","Esta ficha es informativa. Aún no recibe postulaciones por la bolsa."));
- else next.append(make("h3","","Cómo postularte"),make("p","",job.infoOnly?"Responde una preentrevista breve con THAY. El equipo de Eterni revisará tu postulación y te confirmará los siguientes pasos.":"Responde una preentrevista breve. Después, el equipo de G&C revisará tu postulación y te confirmará los requisitos del servicio."));
+ const route=thayApplicationFor(job,jobs);
+ if(route)next.append(make("h3","","Cómo postularte"),make("p","","Responde una preentrevista breve con THAY. El equipo de "+route.team+" revisará tu postulación y te confirmará los siguientes pasos."));
+ else next.append(make("h3","","Postulaciones en preparación"),make("p","","La entrevista de THAY todavía no está disponible para esta vacante."));
  const actions=make("div","detail-actions");
- const apply=make("a","button apply","Postularme");
- apply.href="../asistente/?vacante="+encodeURIComponent(job.slug)+"&asistente=thay";
- const link=make("a","quiet","Abrir enlace para compartir");
- link.href=shareURL(window.location.href,job.slug).href;
- if(!job.infoOnly)actions.append(apply);
- else if(job.accepts){apply.href="./qualtia/";actions.append(apply);}
- else if(job.slug==="qualtia-operario-produccion"){
+ if(route){
+  const apply=make("a","button apply","Postularme");
+  apply.href=route.href;actions.append(apply);
+ }else if(job.source==="eterni-qualtia"&&job.slug==="qualtia-operario-produccion"){
   const preview=make("a","button apply","Probar entrevista de THAY");
   preview.href="../demo-thay/qualtia/";
   actions.append(preview,make("p","detail-note","Demostración sin datos reales. No envía postulaciones ni mensajes."));
  }
+ const link=make("a","quiet","Abrir enlace para compartir");
+ link.href=shareURL(window.location.href,job.slug).href;
  actions.append(link);
  const announcement=make("p","detail-note");
  announcement.setAttribute("role","status");
@@ -136,7 +136,7 @@ function render(){
   if(job.siteLabel)link.append(make("p","",job.siteLabel));
   const bottom=make("span","job-link-footer");
   if(job.area)bottom.append(make("span","chip",job.area));
-  if(job.infoOnly&&!job.accepts)bottom.append(make("span","chip","Postulaciones en preparación"));
+  if(!thayApplicationFor(job,jobs))bottom.append(make("span","chip","Postulaciones en preparación"));
   bottom.append(make("span","job-detail-label","Ver detalles"));
   link.append(bottom);
   link.onclick=event=>{
@@ -148,10 +148,10 @@ function render(){
  renderDetail(linked,{offerSelection:!selected&&visible.length>0});
 }
 try{
- const [legacy,qualtia]=await Promise.allSettled([fetchLegacyJobs(),fetchQualtiaListing()]);
+ const [legacy,qualtia,gcReady]=await Promise.allSettled([fetchLegacyJobs(),fetchQualtiaListing(),fetchGcThayReady()]);
  const info=qualtia.status==="fulfilled"?qualtia.value:[];
  if(legacy.status!=="fulfilled"&&!info.length)throw Error("catalog unavailable");
- jobs=[...(legacy.status==="fulfilled"?legacyBoardJobs(legacy.value):[]),...info];
+ jobs=[...(legacy.status==="fulfilled"?legacyBoardJobs(legacy.value).map(job=>({...job,intakeReady:gcReady.status==='fulfilled'&&gcReady.value===true})):[]),...info];
  for(const value of [...new Set(jobs.map(j=>j.area).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es-MX"))){
   const option=make("option","",value);option.value=value;area.append(option);
  }

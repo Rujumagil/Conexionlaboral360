@@ -31,7 +31,8 @@ test("separate applicant and recruiter routes and both privacy notices remain", 
   assert.match(home, /href="crm\/\?elegir=1"/);
   assert.match(home, /href="aviso-candidatos\.html"/);
   assert.match(home, /href="https:\/\/proyectocompas\.app\/privacidad"/);
-  assert.match(read("assets/cl360-national-board.mjs"), /href="\.\.\/asistente\/\?vacante=/);
+  assert.match(read("assets/cl360-national-board.mjs"), /thayApplicationFor\(job,jobs\)/);
+  assert.match(read("assets/cl360-public-jobs.mjs"), /href:"\.\.\/asistente\/\?vacante=/);
   assert.match(vacancies, /src="\.\.\/assets\/logo-oficial\.svg"/);
   assert.match(read("assets/cl360-board-legacy.mjs"), /cl360_jobs\?select=.*status=eq\.active/);
   assert.match(read("asistente/index.html"), /href="\.\.\/vacantes\/#vacantes"/);

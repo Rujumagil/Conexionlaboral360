@@ -42,9 +42,23 @@ export function legacyBoardJobs(rows) {
   name:x.area==="Seguridad"?"Guardia de seguridad":x.title,
   siteLabel:x.area==="Seguridad"?x.title:"",
   employer:"G&C Seguridad Privada",
+  source:"gc-board",
   employerLogo:"../assets/cl360-employers/gc-seguridad-privada.webp",
   area:typeof x.area==="string"?x.area:"",
   ...(GC_PUBLIC_ZONES.get(x.slug)||{}),
   ...(GC_PUBLIC_ZONES.has(x.slug)&&x.area==="Seguridad"?{activities:GC_GUARD_ACTIVITIES}:{})
  }));
+}
+
+export function isLegacyThayEntry(job){
+ return !!job&&job.source==="gc-board"&&job.area==="Seguridad"&&GC_PUBLIC_ZONES.has(job.slug)
+  &&typeof job.zone==="string"&&job.zone.length>0&&Array.isArray(job.activities)&&job.activities.length>0;
+}
+// Public routes are derived only from known server-side publication adapters.
+// An unknown/duplicate listing is never sent to a default recruiting team.
+export function thayApplicationFor(job,catalog){
+ if(!job||!Array.isArray(catalog)||!catalog.includes(job)||catalog.filter(row=>row?.slug===job.slug).length!==1)return null;
+ if(isLegacyThayEntry(job)&&job.intakeReady===true)return {href:"../asistente/?vacante="+encodeURIComponent(job.slug)+"&asistente=thay",team:"G&C"};
+ if(job.source==="eterni-qualtia"&&job.slug==="qualtia-operario-produccion"&&job.accepts===true)return {href:"./qualtia/",team:"Eterni"};
+ return null;
 }
