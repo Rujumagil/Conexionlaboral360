@@ -24,6 +24,7 @@
     <nav aria-label="Navegación principal">
       <a href="#proceso">Cómo funciona</a>
       <a href="#flujo">Plataforma</a>
+      <a href="#agentes">Agentes</a>
       <a href="#resultados">Resultados</a>
       <a href="vacantes/#vacantes">Buscar empleo</a>
       <a href="crm/" class="access">Acceso al sistema</a>
@@ -67,7 +68,7 @@
       <div class="section-heading"><p class="label">Cómo funciona</p><h2 id="process-title">Del primer contacto al resultado.</h2><p>Un expediente acompaña al candidato mientras avanza por las etapas de tu proceso.</p></div>
       <ol class="process-grid">
         <li><span class="process-node">1</span><h3>Captación</h3><p>Recibe postulaciones y registra candidatos según tus canales habilitados.</p></li>
-        <li><span class="process-node">2</span><h3>Preentrevista</h3><p>Andy orienta al candidato y reúne información para revisión humana.</p></li>
+        <li><span class="process-node">2</span><h3>Preentrevista</h3><p>Se reúne la información inicial para que el equipo revise la postulación.</p></li>
         <li><span class="process-node">3</span><h3>Entrevista</h3><p>Tu equipo revisa el expediente, agenda y registra asistencia.</p></li>
         <li><span class="process-node">4</span><h3>Seguimiento</h3><p>Gestiona pendientes, reprogramaciones y decisiones del equipo.</p></li>
         <li><span class="process-node">5</span><h3>Contratación</h3><p>Registra el resultado y consulta su impacto en los reportes.</p></li>
@@ -89,11 +90,11 @@
       </article>
       <article class="tool-card">
         <figure class="tool-visual">
-          <div class="device device-tablet"><div class="device-screen"><img src="assets/cl360-tools/andy.svg" width="960" height="540" loading="lazy" decoding="async" alt="Vista ilustrativa de un resumen de preentrevista preparado por Andy."></div></div>
+          <div class="device device-tablet"><div class="device-screen"><img src="assets/cl360-tools/andy.svg" width="960" height="540" loading="lazy" decoding="async" alt="Vista ilustrativa de un resumen de preentrevista para revisión de Recursos Humanos."></div></div>
         </figure>
-        <div class="tool-detail"><h3>Agentes de IA bajo supervisión</h3><p>Andy atiende dudas y prepara la preentrevista para que tu equipo pueda revisarla.</p>
+        <div class="tool-detail"><h3>Agentes de IA bajo supervisión</h3><p>Tu equipo recibe el contexto de cada postulación y decide qué hacer después.</p>
           <ul><li>Ayuda a filtrar por los requisitos de la vacante</li><li>El equipo decide a quién entrevistar; no hay rechazos automáticos</li></ul>
-          <p class="tool-note">Disponible según el plan, los permisos y los canales conectados.</p>
+          <p class="tool-note">Disponible según el plan, los permisos y los canales conectados. <a href="#agentes">Conoce el papel de cada agente</a>.</p>
         </div>
       </article>
       <article class="tool-card">
@@ -124,13 +125,34 @@
     </div>
   </section>
 
+  <section class="agents-band" id="agentes" aria-labelledby="agentes-title">
+    <div class="wrap section">
+      <div class="section-heading"><p class="label">Inteligencia de reclutamiento</p><h2 id="agentes-title">Apoyo para RH. Orientación para candidatos.</h2><p>Dos roles distintos en el mismo proceso. Tu equipo decide quién avanza.</p></div>
+      <div class="CL-agent-grid">
+        <article class="CL-agent CL-agent--andy" aria-labelledby="andy-cl-title">
+          <p class="CL-agent-kicker"><span aria-hidden="true"></span> Para tu equipo de RH</p>
+          <h3 id="andy-cl-title">ANDY <span>Apoyo general de reclutamiento</span></h3>
+          <p>Consulta pendientes, revisa el contexto de un expediente y ubica la siguiente acción de tu equipo.</p>
+          <details class="CL-agent-example"><summary>Ver ejemplo de ANDY</summary><p><strong>RH:</strong> ¿Qué atiendo primero hoy?</p><p><strong>ANDY:</strong> Hay dos entrevistas sin confirmar. Revisa esas citas antes de abrir un nuevo seguimiento.</p></details>
+        </article>
+        <article class="CL-agent CL-agent--adre" aria-labelledby="adre-cl-title">
+          <p class="CL-agent-kicker"><span aria-hidden="true"></span> Para candidatos <small>Vista previa</small></p>
+          <h3 id="adre-cl-title">ADRE <span>Agente de reclutamiento</span></h3>
+          <p>Su papel es orientar desde el primer contacto: explicar la vacante con información confirmada, resolver dudas y guiar la postulación hacia RH.</p>
+          <details class="CL-agent-example"><summary>Ver ejemplo de ADRE</summary><p><strong>Candidato:</strong> ¿Cómo me postulo para auxiliar de almacén?</p><p><strong>ADRE:</strong> Te ayudo con el primer paso. ¿Qué turno te interesa? Así el equipo de reclutamiento tendrá ese contexto al revisar tu postulación.</p></details>
+        </article>
+      </div>
+      <p class="CL-agent-note">Los ejemplos usan datos ficticios. ADRE en reclutamiento es una vista previa: aquí no se activa ningún chat ni se envían mensajes.</p>
+    </div>
+  </section>
+
   <section class="example" id="demo" aria-labelledby="demo-titulo">
     <div class="section wrap example-grid">
-      <div class="section-heading example-heading"><p class="label">Andy en acción</p><h2 id="demo-titulo">Así avanza una postulación.</h2><p>Observa cómo colaboran el agente de IA y tu equipo, sin delegar las decisiones de selección.</p></div>
+      <div class="section-heading example-heading"><p class="label">Agentes y equipo de RH</p><h2 id="demo-titulo">Así avanza una postulación.</h2><p>Observa cómo se complementan los agentes y tu equipo, sin delegar las decisiones de selección.</p></div>
       <aside class="scenario" aria-label="Ejemplo de uso">
         <p class="label">Un ejemplo de principio a fin</p>
         <p class="scenario-lead">Una persona se postula para una vacante de almacén.</p>
-        <p>Andy aclara sus dudas y reúne las respuestas de la preentrevista. Recursos Humanos revisa el expediente y decide si agenda una entrevista.</p>
+        <p>En el ejemplo, ADRE orienta en el primer contacto. ANDY ayuda a RH a ubicar lo pendiente. El equipo revisa el expediente y decide si agenda una entrevista.</p>
         <p>El equipo puede ver qué quedó pendiente y quién debe darle seguimiento.</p>
       </aside>
       <figure class="agent-flow" data-agentic-flow>
@@ -145,7 +167,7 @@
           </li>
           <li class="flow-step" data-flow-step>
             <span class="flow-node" aria-hidden="true">02</span>
-            <div><h3>Andy orienta y preentrevista</h3><p>Responde dudas y organiza las respuestas según los requisitos de la vacante.</p><span class="flow-benefit">Menos preguntas repetidas</span></div>
+            <div><h3>Se reúnen las respuestas iniciales</h3><p>ADRE orienta en esta simulación; la revisión del expediente queda en manos de RH.</p><span class="flow-benefit">Menos preguntas repetidas</span></div>
           </li>
           <li class="flow-step" data-flow-step>
             <span class="flow-node" aria-hidden="true">03</span>
@@ -181,7 +203,7 @@
     </figure>
     <div class="steps">
       <details><summary>¿Es solo para contratar guardias?</summary><p>No. La plataforma está pensada para equipos que reclutan en distintos sectores. En el diagnóstico definimos las vacantes y etapas de tu operación.</p></details>
-      <details><summary>¿Cómo se habilita la IA?</summary><p>En la implementación definimos qué agente, tareas y canales necesita tu equipo. Las capacidades dependen del plan y de las conexiones verificadas; Andy no toma decisiones de contratación.</p></details>
+      <details><summary>¿Cómo se habilita la IA?</summary><p>En la implementación definimos qué agente, tareas y canales necesita tu equipo. Las capacidades dependen del plan y de las conexiones verificadas. La orientación de ADRE en reclutamiento se muestra como vista previa; la decisión de contratación es del equipo humano.</p></details>
       <details><summary>¿Qué canales puedo conectar?</summary><p>Revisamos las conexiones, permisos y necesidades de tu empresa antes de cotizar. No se ofrece WhatsApp como conexión inmediata.</p></details>
     </div>
   </section>

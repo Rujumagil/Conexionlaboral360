@@ -46,7 +46,7 @@ test("historic applicant fragments preserve query and prefix on Cloudflare and P
   }
 });
 test("commercial anchors stay on the current page", () => {
-  for (const hash of ["", "#inicio", "#contenido", "#flujo", "#demo", "#proceso", "#resultados", "#preguntas", "#https://example.invalid"]) {
+  for (const hash of ["", "#inicio", "#contenido", "#flujo", "#demo", "#proceso", "#resultados", "#agentes", "#preguntas", "#https://example.invalid"]) {
     runInNewContext(redirect, { URL, location: { href: "https://conexionlaboral360.app/" + hash, hash, search: "", replace: () => assert.fail(hash) } });
   }
   for (const [, id] of home.matchAll(/href="#([^"]+)"/g)) assert.ok(home.includes('id="' + id + '"'), id);
@@ -181,4 +181,16 @@ test("product mockups preserve original artwork in laptops and tablets", () => {
   assert.match(css,/\.dashboard-shot \.device-screen img\{[^}]*object-fit:contain/);
   assert.match(css,/\.tool-visual \.device-screen img\{[^}]*object-fit:contain/);
   assert.match(css,/\.device-base:before/);
+});
+
+test("agent section distinguishes internal support, applicant guidance and simulated availability",()=>{
+  const section=home.match(/<section[^>]+id="agentes"[\s\S]+?<\/section>/)?.[0]??"";
+  assert.match(section,/ANDY <span>Apoyo general de reclutamiento/);
+  assert.match(section,/ADRE <span>Agente de reclutamiento/);
+  assert.match(section,/Para candidatos <small>Vista previa/);
+  assert.match(section,/Tu equipo decide quién avanza/);
+  assert.match(section,/datos ficticios/);
+  assert.match(section,/no se activa ningún chat ni se envían mensajes/);
+  assert.equal((section.match(/<details\b/g)??[]).length,2);
+  assert.doesNotMatch(section,/<form\b|<input\b|<script\b|<iframe\b|href="https?:/i);
 });
