@@ -208,3 +208,16 @@ test("demo requires no registration and existing RH access remains separate",()=
  assert.match(read("demo-tableros/index.html"),/ENTORNO DEMO · DATOS FICTICIOS/);
  assert.doesNotMatch(section,/diagnóstico|stripe|checkout|<form|supabase|Acceso inmediato/i);
 });
+
+
+test("applicants see the job board before the sales hero and reach visible filters", () => {
+  const entry = home.match(/<section id="bolsa"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(entry);
+  assert.ok(home.indexOf(entry) < home.indexOf('class="hero"'));
+  assert.match(entry, /Encuentra vacantes abiertas/);
+  assert.match(entry, /href="vacantes\/">Ver vacantes/);
+  assert.doesNotMatch(entry, /#prueba|diagnostico|#vacantes/);
+  assert.match(vacancies, /id="job-filters"/);
+  assert.match(home, /href="#prueba">Solicitar demo guiada/);
+  assert.equal((home.match(/id="bolsa"/g) || []).length, 1);
+});
