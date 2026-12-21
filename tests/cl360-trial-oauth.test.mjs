@@ -82,3 +82,14 @@ test('an active user is routed before the intake lookup or form',()=>{
  assert.match(script,/location\.replace\('\/saas\/recruiter\/#vacantes'\)/);
  assert.match(read('saas/alta/index.html'),/Acceso a Conexión Laboral 360/);
 });
+
+test('public access asks to choose an account without discarding an existing session',()=>{
+ const home=read('index.html'),script=read('crm/app.js'),html=read('crm/index.html');
+ assert.match(home,/href="crm\/\?elegir=1"/);
+ assert.match(html,/id="use-current-account"[^>]+hidden/);
+ const chooser=script.slice(script.indexOf('async function maybeShowAccountSelector'),script.indexOf('(async()=>{if(await maybeShowAccountSelector()'));
+ assert.match(chooser,/url\.search!=="\?elegir=1"/);
+ assert.match(chooser,/db\.auth\.getUser\(\)/);
+ assert.match(chooser,/location\.replace/);
+ assert.doesNotMatch(chooser,/signOut|updateUser|workspace_members/);
+});

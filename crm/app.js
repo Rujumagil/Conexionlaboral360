@@ -4027,5 +4027,22 @@ setupCrmInstall();
 alertTimer=window.setInterval(async()=>{if(!canLoad||document.hidden)return;await pollDueTasks();await loadConversations();await pollExecutiveNotifications();},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&canLoad){void pollDueTasks();void loadConversations();}});
 void googleAuth?.check();
-(async()=>{const oauthReturn=await googleAuth?.finish();if(oauthReturn==='trial'||oauthReturn==='recruiter')return;await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
+async function maybeShowAccountSelector(){
+ const url=new window.URL(location.href);
+ if(url.pathname!=="/crm/"||url.search!=="?elegir=1"||url.hash)return false;
+ authScreen(true);
+ $("login-error").textContent="Elige la cuenta de Google con la que tienes acceso a tu espacio.";
+ const button=$("use-current-account");
+ if(button&&db){
+  try{
+   const {data,error}=await db.auth.getUser();
+   if(!error&&data?.user?.id){
+    button.hidden=false;
+    button.onclick=()=>location.replace(new window.URL("/crm/",location.origin).href);
+   }
+  }catch{/* The user can always select an account or use their password. */}
+ }
+ return true;
+}
+(async()=>{if(await maybeShowAccountSelector())return;const oauthReturn=await googleAuth?.finish();if(oauthReturn==='trial'||oauthReturn==='recruiter')return;await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
 })();
