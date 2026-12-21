@@ -158,3 +158,26 @@ footer{background:#f5f8fd}.footer{padding-block:25px;display:flex;justify-conten
 @media(max-width:560px){.wrap{width:calc(100% - 32px)}.topbar nav{gap:10px 13px}.hero h1{font-size:clamp(2.35rem,11vw,3.25rem)}.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.product-top{padding:10px;font-size:.7rem}.product-top small{font-size:.66rem}.need-grid article{padding:18px}.section-heading{gap:10px;margin-bottom:22px}.example-heading,.faq-heading,.results-grid .section-heading{margin-bottom:0}}
 
 .needs-intro{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1fr);gap:24px;align-items:stretch}.needs-intro>img{width:100%;height:100%;max-height:380px;object-fit:cover;border-radius:15px;border:1px solid var(--line)}.needs-intro .need-grid{grid-template-columns:1fr;gap:10px}.needs-intro .need-grid article{padding:14px 18px}.needs-intro .need-grid p{margin-top:5px;font-size:.92rem}@media(max-width:760px){.needs-intro{grid-template-columns:1fr}.needs-intro>img{height:auto;aspect-ratio:3/2}}
+
+/* Original screenshots, framed by responsive hardware mockups without editing or cropping their pixels. */
+.device{--device-metal:#b4c1cf;position:relative;width:100%;min-width:0;box-sizing:border-box}
+.device-screen{position:relative;overflow:hidden;min-width:0;background:#111924;border:1px solid #5a687a;box-shadow:0 2px 0 #f0f3f555 inset,0 14px 30px #101d3229}
+.device-screen img{display:block;width:100%;height:auto;aspect-ratio:auto;object-fit:contain;object-position:center;border-radius:3px;background:#f6f8fb}
+.device-laptop .device-screen{width:91%;margin-inline:auto;padding:clamp(6px,1.15vw,13px);padding-top:clamp(9px,1.6vw,18px);border-radius:clamp(8px,1.6vw,16px) clamp(8px,1.6vw,16px) 4px 4px}
+.device-laptop .device-screen:before,.device-tablet .device-screen:before{content:"";position:absolute;background:#8495a6;box-shadow:inset 0 0 0 1px #111a2b;width:clamp(3px,.45vw,5px);height:clamp(3px,.45vw,5px);border-radius:50%;z-index:1}
+.device-laptop .device-screen:before{top:4px;left:50%;transform:translateX(-50%)}
+.device-base{width:100%;height:clamp(8px,1.6vw,19px);position:relative;margin-top:-1px;background:linear-gradient(180deg,#f6f8fa 0%,#a4b2c1 25%,#8493a4 44%,#c6d1dd 65%,#647489 90%);border:1px solid #8e9bab;border-radius:2px 2px 48% 48% / 2px 2px 70% 70%;box-shadow:0 9px 17px #13294445}
+.device-base:before{content:"";position:absolute;top:0;left:43%;width:14%;height:40%;background:#75879a;border-radius:0 0 9px 9px;box-shadow:0 1px 0 #e0e8ef}
+.device-tablet{width:92%;margin-inline:auto;max-width:640px}
+.device-tablet .device-screen{padding:clamp(6px,1.05vw,12px) clamp(10px,1.65vw,19px);border-radius:clamp(12px,2vw,23px);border:2px solid #8b9aab;box-shadow:0 11px 22px #152a4326,0 0 0 1px #171f2c inset}
+.device-tablet .device-screen:before{left:4px;top:50%;transform:translateY(-50%)}
+.product-hero{position:relative;isolation:isolate;margin:0}.product-hero:before{content:"";position:absolute;inset:10% 0 9%;background:radial-gradient(ellipse,#94d8ed29,transparent 72%);z-index:-1;pointer-events:none}
+.product-hero .device-screen{box-shadow:0 15px 55px #0715288a,0 1px 0 #bfc8d2 inset}
+.product-hero figcaption{text-align:center;color:#d6e3ee;margin-top:18px}
+.tool-visual{display:grid;place-items:center;padding:clamp(12px,1.7vw,22px);aspect-ratio:16/11;background:radial-gradient(ellipse at 50% 35%,#fff,#e2eaf4 80%);overflow:hidden}
+.tool-visual .device{max-width:100%}.tool-visual .device-screen img{width:100%;height:auto;aspect-ratio:auto;object-fit:contain}
+.dashboard-shot{display:flex;flex-direction:column;background:white}
+.dashboard-device{min-width:0;display:grid;place-items:center;aspect-ratio:16/11;padding:clamp(10px,2.3vw,30px);background:radial-gradient(ellipse at 45% 40%,#f8fbfd,#e2eaf3 85%)}
+.dashboard-shot .device-screen img{width:100%;height:auto;aspect-ratio:auto;object-fit:contain;object-position:center}
+.dashboard-shot figcaption{margin-top:auto;border-top:1px solid var(--line)}
+@media(max-width:560px){.product-hero figcaption{margin-top:12px}.device-screen img{border-radius:2px}.device-laptop .device-screen:before{top:3px}.dashboard-device{padding:14px}.tool-visual{padding:16px}.device-tablet .device-screen{padding:7px 11px;border-radius:13px}.device-tablet .device-screen:before{left:3px}}
