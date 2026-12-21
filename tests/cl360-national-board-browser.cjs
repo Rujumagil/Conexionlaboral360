@@ -5,8 +5,8 @@ const path = require('node:path');
 const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
-const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
-const accepted = new Set(['/vacantes/index.html','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
+const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.js','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
+const accepted = new Set(['/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -26,7 +26,7 @@ const jobs = [
  try {
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
   for (const width of [320,390,1280]){
-   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<720,hasTouch:width<720,permissions:['clipboard-read','clipboard-write']});
+   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<720,hasTouch:width<720,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
    const page=await ctx.newPage();
    let invalidApiQuery;
    await page.route('**/*',async route=>{
@@ -62,7 +62,7 @@ const jobs = [
    assert.equal(await logo.getAttribute('src'),'../assets/cl360-employers/gc-seguridad-privada.webp');
    assert.equal(await logo.getAttribute('alt'),'');
    assert(await logo.evaluate(async image=>{await image.decode();return image.naturalWidth===336&&image.naturalHeight===229;}));
-   assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=coto-la-cima');
+   assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=coto-la-cima&asistente=thay');
    assert(!/Preferencia mujer|24 hrs|1234/.test(await page.locator('#job-detail').innerText()));
    assert.match(await page.locator('#job-detail').innerText(),/San Pedro Tlaquepaque, Jalisco/);
    assert.equal(await page.getByText('Calle privada 1234',{exact:false}).count(),0);
@@ -80,12 +80,43 @@ const jobs = [
    await page.getByText('5 vacantes disponibles.',{exact:true}).waitFor();
    await page.goto(url+'?vacante=obra-sutaj#vacantes');
    await apply.waitFor();
-   assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=obra-sutaj');
+   assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=obra-sutaj&asistente=thay');
    await page.goto(url+'?vacante=no-existe#vacantes');
    await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
    assert.equal(await apply.count(),0);
    await page.goto(url+'#contacto');
    await page.getByRole('link',{name:'llama a su equipo de reclutamiento'}).waitFor();
+   if(width===1280){
+    await page.goto(url+'?vacante=coto-la-cima#vacantes');
+    await apply.click();
+    await page.getByText(/Elegiste Coto ficticio A en Miravalle/).waitFor();
+    assert.equal(await page.getByText('Calle privada 1234',{exact:false}).count(),0);
+    assert.equal(await page.getByText('24 hrs',{exact:false}).count(),0);
+    await page.getByLabel('Tu mensaje').fill('¿Cuál es el sueldo?');
+    await page.getByRole('button',{name:'Enviar',exact:true}).click();
+    await page.getByText(/No tengo ese dato confirmado para Coto ficticio A/).waitFor();
+    await page.getByRole('button',{name:'Empezar preentrevista',exact:true}).click();
+    await page.getByRole('button',{name:'Aún no',exact:true}).click();
+    await page.getByPlaceholder('Puedes responder con tus propias palabras…').fill('Candidato ficticio de prueba');
+    await page.getByRole('button',{name:'Enviar respuesta',exact:true}).click();
+    await page.getByRole('button',{name:'Necesito revisarlo',exact:true}).click();
+    await page.getByPlaceholder('Ej. Zapopan, Tlaquepaque, Centro…').fill('Miravalle');
+    await page.getByRole('button',{name:'Continuar',exact:true}).click();
+    await page.getByRole('textbox',{name:'Tu nombre',exact:true}).fill('Persona Ficticia');
+    await page.getByRole('button',{name:'Continuar',exact:true}).click();
+    assert.equal(await page.locator('#phone').count(),0);
+    await page.getByRole('button',{name:'Sí, autorizo el contacto',exact:true}).click();
+    await page.getByLabel('Tu teléfono o WhatsApp').waitFor();
+    assert.equal(await page.getByLabel('Tu nombre completo').inputValue(),'Persona Ficticia');
+    await page.goto(origin+'/asistente/?vacante=obra-sutaj&asistente=thay');
+    await page.getByText(/Elegiste Servicio ficticio D en Revolución/).waitFor();
+    assert.equal(await page.getByText(/Coto ficticio A/).count(),0);
+    await page.goto(origin+'/asistente/?vacante=no-existe&asistente=thay');
+    await page.getByText(/No puedo confirmar que esa vacante siga disponible/).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Empezar preentrevista'}).count(),0);
+    assert.equal(await page.locator('#phone').count(),0);
+    console.log('PASS THAY: dos fichas exactas, pago no inventado, teléfono tras consentimiento, sin envío');
+   }
    await ctx.close();
    console.log('PASS buscador, ficha, destino, compartir, vacante retirada y retorno · '+width+' px');
   }

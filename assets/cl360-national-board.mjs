@@ -89,7 +89,7 @@ function renderDetail(job,{offerSelection=false}={}){
  next.append(make("h3","","Cómo postularte"),make("p","","Responde una preentrevista breve. Después, el equipo de G&C revisará tu postulación y te confirmará los requisitos del servicio."));
  const actions=make("div","detail-actions");
  const apply=make("a","button apply","Postularme");
- apply.href="../asistente/?vacante="+encodeURIComponent(job.slug);
+ apply.href="../asistente/?vacante="+encodeURIComponent(job.slug)+"&asistente=thay";
  const link=make("a","quiet","Abrir enlace para compartir");
  link.href=shareURL(window.location.href,job.slug).href;
  actions.append(apply,link);
