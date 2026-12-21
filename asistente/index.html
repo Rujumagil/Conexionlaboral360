@@ -81,6 +81,9 @@ if(thayMode){
  document.querySelector(".intro h1").textContent="Hablemos de tu vacante";
  document.querySelector(".intro p").textContent="Revisa el puesto elegido y completa tu preentrevista. La decisión final la toma el equipo de reclutamiento.";
  $("question-help").textContent="Puedes preguntar por la vacante elegida. No escribas datos personales en este cuadro.";
+ $("fly-consent").checked=false;
+ $("fly-consent-wrap").hidden=true;
+ $("fly-consent-wrap").style.display="none";
 }
 const campaignAttribution=(()=>{const q=new URLSearchParams(location.search);const out={};for(const k of ["utm_source","utm_medium","utm_campaign","utm_content","utm_term"]){const v=q.get(k)||"";if(/^[a-zA-Z0-9_.-]{1,100}$/.test(v))out[k]=v;}if(securityCampaign)out.campana="guardias-de-seguridad";return out;})();
 if(new URLSearchParams(location.search).get("embed")==="1"||new URLSearchParams(location.search).get("mobile")==="1"){document.body.classList.add("compact-chat");document.querySelector("header").hidden=true;document.querySelector(".intro").hidden=true;document.querySelector("main").style.margin="8px auto";}

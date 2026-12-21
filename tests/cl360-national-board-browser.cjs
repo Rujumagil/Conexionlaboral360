@@ -113,6 +113,8 @@ const jobs = [
     await page.getByLabel('Tu teléfono o WhatsApp').waitFor();
     assert.equal(await page.getByLabel('Tu nombre completo').inputValue(),'Persona Ficticia');
     assert.equal(await page.locator('#consent,#live-chat-consent,#history-consent').count(),0);
+    assert.equal(await page.locator('#fly-consent-wrap').isVisible(),false);
+    assert.equal(await page.locator('#fly-consent').isChecked(),false);
     assert.equal(receivedApplication,null);
     await page.getByLabel('Tu teléfono o WhatsApp').fill('0000000000');
     await page.locator('#intake-form').getByRole('button',{name:'Continuar',exact:true}).click();
@@ -126,6 +128,7 @@ const jobs = [
     assert.equal(receivedApplication.consent,true);
     assert.equal(receivedApplication.liveChatConsent,false);
     assert.equal(receivedApplication.historyConsent,false);
+    assert.equal(receivedApplication.flyConsent,false);
     assert.equal(receivedApplication.flySessionId,null);
     assert.deepEqual(receivedApplication.transcript,[]);
     await page.goto(origin+'/asistente/?vacante=obra-sutaj&asistente=thay');
