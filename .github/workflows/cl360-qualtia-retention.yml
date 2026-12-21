@@ -1,0 +1,24 @@
+name: CL360 Qualtia retention isolated QA
+on:
+  push:
+    branches: ['draft/cl360-qualtia-retention']
+  pull_request:
+    paths:
+      - 'docs/cl360-qualtia-retention.sql'
+      - 'tests/cl360-qualtia-retention.test.mjs'
+      - '.github/workflows/cl360-qualtia-retention.yml'
+permissions:
+  contents: read
+jobs:
+  fixture-retention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1
+      - run: node --test tests/cl360-qualtia-retention.test.mjs
