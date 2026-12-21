@@ -90,7 +90,7 @@ begin
     );
    if found then n_people:=n_people+1;else n_retained_people:=n_retained_people+1;end if;
    n_apps:=n_apps+1;
-  exception when foreign_key_violation or lock_not_available then
+  exception when foreign_key_violation or restrict_violation or lock_not_available then
    -- Roll back the matching row's entire deletion chain; never widen the cascade.
    n_blocked:=n_blocked+1;
   end;
