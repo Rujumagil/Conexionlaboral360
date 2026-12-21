@@ -86,7 +86,7 @@ function render(){
   link.href=shareURL(window.location.href,job.slug).href;
   link.dataset.slug=job.slug;
   if((linked||visible[0])===job)link.setAttribute("aria-current","true");
-  link.append(make("h3","",job.name),make("p","",job.employer+" · "+publicPlace(job)));
+  link.append(make("h3","",job.name),make("p","",[job.employer,publicPlace(job),job.municipality?job.zone:null].filter(Boolean).join(" · ")));
   if(job.siteLabel)link.append(make("p","",job.siteLabel));
   if(job.area)link.append(make("span","chip",job.area));
   link.onclick=event=>{

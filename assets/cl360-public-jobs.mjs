@@ -20,7 +20,17 @@ export function shareURL(page,slug) {
 export function publicPlace(job) {
  return [job.municipality,job.state].filter(Boolean).join(", ") || job.zone || "Ubicación por confirmar";
 }
-// The caller fetches only the existing G&C public workspace. No private details or inferred municipality.
+// Reviewed general labels for the existing G&C workspace only. These are not street addresses.
+// Miravalle municipality confirmed by the account owner. Revolución uses the Guadalajara
+// reference already present in the public listing. Do not derive a municipality from a free-text address.
+const GC_PUBLIC_ZONES = new Map([
+ ["coto-la-cima", {zone:"Miravalle", municipality:"San Pedro Tlaquepaque", state:"Jalisco"}],
+ ["obra-sutaj", {zone:"Revolución", municipality:"Guadalajara", state:"Jalisco"}],
+ ["coto-magnolias", {zone:"San Agustín"}],
+ ["coto-montero", {zone:"Zona del Parián"}],
+ ["servicio-colon", {zone:"Zona de Colón / Centro Sur"}]
+]);
+// The caller fetches only the existing G&C public workspace, without operational addresses.
 export function legacyBoardJobs(rows) {
  return rows.filter(x=>x && typeof x.slug==="string" && x.slug.trim() && typeof x.title==="string" && x.title.trim()).map(x=>({
   slug:x.slug,
@@ -28,6 +38,6 @@ export function legacyBoardJobs(rows) {
   siteLabel:x.area==="Seguridad"?x.title:"",
   employer:"G&C Seguridad Privada",
   area:typeof x.area==="string"?x.area:"",
-  zone:typeof x.location==="string"?x.location:""
+  ...(GC_PUBLIC_ZONES.get(x.slug)||{})
  }));
 }

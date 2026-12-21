@@ -8,7 +8,7 @@ const root = path.resolve(__dirname,'..');
 const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.svg','image/svg+xml']]);
 const accepted = new Set(['/vacantes/index.html','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg']);
 const jobs = [
- ['cima-demo','Coto ficticio A','Terraalta / Miravalle'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['sutaj-demo','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
+ ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
 
 (async()=>{
@@ -33,7 +33,7 @@ const jobs = [
     const u=new URL(route.request().url());
     if(u.origin===origin)return route.continue();
     if(u.pathname!=='/rest/v1/cl360_jobs')return route.abort();
-    if(u.searchParams.get('select')!=='slug,title,area,location'||u.searchParams.get('status')!=='eq.active')invalidApiQuery=u.search;
+    if(u.searchParams.get('select')!=='slug,title,area'||u.searchParams.get('status')!=='eq.active')invalidApiQuery=u.search;
     return route.fulfill({json:jobs});
    });
    await page.goto(url+'?utm_source=prueba');
@@ -43,28 +43,30 @@ const jobs = [
    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
    assert.equal(await page.locator('#job-detail').isVisible(),width>=720);
    await page.getByLabel('¿Qué trabajo buscas?').fill('guardia G&C');
-   await page.getByLabel('¿Dónde?').fill('miravalle');
+   await page.getByLabel('¿Dónde?').fill('Tlaquepaque Miravalle');
    await page.getByRole('button',{name:'Buscar empleos'}).click();
    await page.getByText('1 vacante disponible.',{exact:true}).waitFor();
    assert.equal(await page.locator('#job-grid .job').count(),1);
    await page.locator('.job-link').click();
    const apply=page.getByRole('link',{name:'Postularme',exact:true});
    await apply.waitFor();
-   assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=cima-demo');
-   assert(!/Preferencia mujer|24 hrs/.test(await page.locator('#job-detail').innerText()));
-   assert.match(page.url(),/utm_source=prueba.*vacante=cima-demo/);
+   assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=coto-la-cima');
+   assert(!/Preferencia mujer|24 hrs|1234/.test(await page.locator('#job-detail').innerText()));
+   assert.match(await page.locator('#job-detail').innerText(),/San Pedro Tlaquepaque, Jalisco/);
+   assert.equal(await page.getByText('Calle privada 1234',{exact:false}).count(),0);
+   assert.match(page.url(),/utm_source=prueba.*vacante=coto-la-cima/);
    await page.getByRole('button',{name:'Copiar enlace'}).click();
    await page.getByText('Enlace copiado.',{exact:true}).waitFor();
-   assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/\?vacante=cima-demo#vacantes$/);
+   assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/\?vacante=coto-la-cima#vacantes$/);
    if(width<720){
     await page.getByRole('button',{name:'Volver a resultados'}).click();
     await page.locator('.job-link').waitFor();
    }
    await page.getByRole('button',{name:'Limpiar filtros'}).click();
    await page.getByText('5 vacantes disponibles.',{exact:true}).waitFor();
-   await page.goto(url+'?vacante=sutaj-demo#vacantes');
+   await page.goto(url+'?vacante=obra-sutaj#vacantes');
    await apply.waitFor();
-   assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=sutaj-demo');
+   assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=obra-sutaj');
    await page.goto(url+'?vacante=no-existe#vacantes');
    await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
    assert.equal(await apply.count(),0);
