@@ -65,3 +65,6 @@ set role anon;
 select public.test_expect(not has_function_privilege(current_user,'public.cl360_saas_messenger_my_inbox(uuid,uuid)','EXECUTE'),'anonymous denied');
 reset role;
 select 'PASS: Phase 1A Messenger isolation';
+
+-- Phase 1B: explicit and auditable link to an existing application.
+\ir cl360-saas-recruiter-messenger-links.sql
