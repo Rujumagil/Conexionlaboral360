@@ -102,3 +102,6 @@ select public.test_expect((select assigned_user_id is null from public.cl360_saa
 set role anon;
 select public.test_expect(not has_function_privilege(current_user,'public.cl360_saas_recruiter_snapshot(uuid)','EXECUTE'),'anonymous denied');
 reset role;
+
+-- Phase 1A: reuse the isolated multi-company fixture to verify Messenger read scope.
+\ir cl360-saas-recruiter-inbox.sql
