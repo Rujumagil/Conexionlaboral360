@@ -70,3 +70,6 @@ reset role;
 select public.test_expect((select count(*)=5 from public.cl360_saas_messenger_send_claims),'claims remain blocked');
 select public.test_expect((select count(*)=4 from public.cl360_saas_messenger_send_journal),'journal intact');
 select 'PASS: Phase 1C.3b accepted receipt history projection';
+
+-- Phase 1C.4c: scoped Vault resolver.
+\ir cl360-saas-recruiter-messenger-vault.sql
