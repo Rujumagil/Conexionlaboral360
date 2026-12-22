@@ -1,5 +1,5 @@
 (()=>{'use strict';
-function mount(scope,rpc,applications,openCandidate){
+function mount(scope,rpc,applications,openCandidate,sendTransport=null){
  const $=id=>document.getElementById(id);
  let generation=0,key=null,threads=[],selected=null,activeLink=null,busy=false,detailReady=false;
  const list=$('messenger-threads'),history=$('messenger-history'),detail=$('messenger-detail'),choice=$('messenger-application'),confirmBox=$('messenger-confirm');
@@ -9,7 +9,8 @@ function mount(scope,rpc,applications,openCandidate){
  const text=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
  function context(){const s=scope();return s.user&&s.workspace&&s.role==='recruiter'&&s.active?s:null;}
  function matches(n,s){const now=context();return n===generation&&now?.user===s.user&&now?.workspace===s.workspace;}
- function resetDetail(){selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');controls();}
+ const composer=window.cl360MessengerComposer?.mount({history,context,selected:()=>selected,transport:sendTransport,onRecorded:r=>void open(r,'Respuesta registrada en historial.')});
+ function resetDetail(){composer?.reset();selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');controls();}
  function reset(){generation++;key=null;threads=[];list.replaceChildren();$('messenger-search').value='';resetDetail();status('');}
  function controls(){
   $('messenger-refresh').disabled=busy||!context();
@@ -56,7 +57,7 @@ function mount(scope,rpc,applications,openCandidate){
    for(const a of applications())if(typeof a.id==='string'&&typeof a.full_name==='string'&&typeof a.vacancy_label==='string')choice.append(new Option(a.full_name+' · '+a.vacancy_label,a.id));
    const found=applications().find(a=>a.id===activeLink);
    $('messenger-link-state').textContent=activeLink===null?'Sin vínculo visible.':found?'Expediente vinculado: '+found.full_name+' · '+found.vacancy_label:'Expediente vinculado fuera de la lista cargada. Solicita revisión.';
-   detailReady=true;detailStatus(after||'Historial autorizado actualizado.');controls();
+   detailReady=true;detailStatus(after||'Historial autorizado actualizado.');controls();void composer?.open(s,r);
   }catch{if(matches(n,s)){resetDetail();renderList();status('No se pudo verificar el historial o expediente. Actualiza la bandeja.');}}
  }
  async function command(action){
