@@ -638,7 +638,7 @@ function appendAndyDraftControls(wrap,t){
    const current=threads.find(x=>x.id===t.id);
    if(!current||current.status==="closed"||(current.handler_id&&current.handler_id!==actor))return;
    $("reply").value=result.draft;resizeReply();updateComposer();$("reply-hint").textContent="Borrador de Andy. Revisa y edita antes de enviar; aún no se ha enviado.";
-  }catch{if(activeId===t.id&&user?.id===actor)$("reply-hint").textContent="Andy no pudo preparar la sugerencia. Puedes escribir una respuesta manual.";}
+  }catch(error){if(activeId===t.id&&user?.id===actor)$("reply-hint").textContent=error?.message==="DATA_POLICY"?"Generación de IA pausada por protección de datos. Puedes escribir y enviar una respuesta manual.":"Andy no pudo preparar la sugerencia. Puedes escribir una respuesta manual.";}
   finally{andyDraftBusy=false;button.disabled=false;button.textContent="Sugerir con Andy";if(activeId===t.id&&user?.id===actor){const hint=$("reply-hint").textContent;const current=threads.find(x=>x.id===t.id);if(current)renderActions(current);$("reply-hint").textContent=hint;}}
  };
  wrap.append(select,button);

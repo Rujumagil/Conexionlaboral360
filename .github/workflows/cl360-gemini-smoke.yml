@@ -1,8 +1,5 @@
 name: CL360 · Prueba controlada Fly Gemini
 on:
-  push:
-    paths:
-      - .github/workflows/cl360-gemini-smoke.yml
   workflow_dispatch:
 jobs:
   test:
@@ -25,6 +22,9 @@ jobs:
           print("Servidor operativo:", bool(status.get("ok")))
           print("Gemini configurado:", bool(status.get("providerConfigured")))
           print("Fly habilitado supervisado:",bool(status.get("ready") and status.get("supervised")))
+          if status.get("dataPolicy") != "paid_verified":
+            print("Generación no verificada para datos reales; no se hará ninguna llamada al modelo.")
+            raise SystemExit(0)
           if not status.get("ready"):raise SystemExit("Fly no listo")
           payload={"consent":True,"sessionId":str(uuid.uuid4()),"jobSlug":"coto-magnolias",
                    "message":"Prueba técnica sin datos personales: ¿en qué zona está Coto Magnolias?",

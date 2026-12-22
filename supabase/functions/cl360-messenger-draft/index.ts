@@ -1,3 +1,4 @@
+import { geminiAllowsRealData } from "../_shared/gemini-data-policy.ts";
 // Andy: supervised drafts only. No delivery, no applicant history sent to AI.
 const WS="c7ab2a78-08e0-4a29-8a3b-fadaf244002f";
 const ORIGINS=new Set(["https://rujumagil.github.io","https://conexionlaboral360.app","https://conexionlaboral360.proyectocompas-info.workers.dev"]);
@@ -39,6 +40,7 @@ Deno.serve(async(req:Request)=>{
   const conversationQuery="conversations?"+new URLSearchParams({select:"id,status,assigned_user_id",workspace_id:"eq."+WS,channel:"eq.messenger",id:"eq."+conversationId,limit:"1"});
   const permitted=(c:{status?:string;assigned_user_id?:string|null}|undefined)=>!!c&&!["closed","archived"].includes(c.status||"")&&(!c.assigned_user_id||c.assigned_user_id===actor.id);
   if(!permitted((await rest(conversationQuery))[0]))return reply(403,{ok:false,code:"CONVERSATION"});
+  if(!geminiAllowsRealData(Deno.env.get("COMPAS_GEMINI_DATA_POLICY")))return reply(503,{ok:false,code:"DATA_POLICY"});
   const memoryRows=await rest("cl360_messenger_memory_state?"+new URLSearchParams({select:"name_confirmed,job_slug,shift_discussed,experience_discussed,application_discussed,human_requested",workspace_id:"eq."+WS,conversation_id:"eq."+conversationId,limit:"1"}));
   const memory=memoryRows[0]||{};
   const sameJob=!!jobSlug&&memory.job_slug===jobSlug;
