@@ -175,3 +175,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 
 .state.review{background:#fff0ce;color:#734400}
 .personal-list-limit{font-size:.72rem;line-height:1.35;color:#466176;margin:0}
+
+/* Hidden channel actions must stay hidden even with the flex styling. */
+.composer [hidden]{display:none!important}
+
+#messenger-window{margin:0;padding:7px 16px;color:#234b60;background:#f1f8f8;font-variant-numeric:tabular-nums}
+.no-active-chat>#messenger-window,#messenger-window[hidden]{display:none!important}
