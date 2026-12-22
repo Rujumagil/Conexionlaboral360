@@ -78,3 +78,6 @@ select public.test_expect((select count(*)=1 from public.cl360_saas_messenger_se
 select public.test_expect((select count(*)=5 from public.cl360_saas_messenger_send_claims),'no claim released, legacy claim unchanged');
 select public.test_expect((select count(*)=6 from public.conversation_messages),'no outbound history fabricated');
 select 'PASS: Phase 1C.3a durable private receipt journal';
+
+-- Phase 1C.3b: canonical history projection.
+\ir cl360-saas-recruiter-messenger-history.sql
