@@ -73,3 +73,6 @@ set role anon;
 select public.test_expect(not has_function_privilege(current_user,'public.cl360_saas_messenger_send_target(uuid,uuid,uuid)','EXECUTE'),'anon denied');
 reset role;
 select 'PASS: Phase 1C.2a Messenger outbound authorization';
+
+-- Phase 1C.3a: durable, isolated provider receipt journal.
+\ir cl360-saas-recruiter-messenger-journal.sql
