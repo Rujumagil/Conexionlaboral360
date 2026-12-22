@@ -83,13 +83,19 @@ async function realSdk(browser){
  try{
   for(const width of [320,390,1440]){
    const context=await browser.newContext({viewport:{width,height:860},serviceWorkers:"block"});
-   const outbound=[];
+   const outbound=[],eligibility=[];
+   let assignedCode="WINDOW_CLOSED";
    await context.route("**/*",route=>{
     const u=new URL(route.request().url());
     if(u.origin==="https://app.proyectocompas.app"&&u.pathname==="/api/integrations/meta/messenger/cl360-send"){
      const request=route.request(), headers={"access-control-allow-origin":origin,"access-control-allow-methods":"POST,OPTIONS","access-control-allow-headers":"authorization,content-type"};
      if(request.method()==="OPTIONS")return route.fulfill({status:204,headers});
-     outbound.push({method:request.method(),auth:request.headers().authorization,body:request.postDataJSON()});
+     const payload=request.postDataJSON(),assigned=u.searchParams.get("mode")==="assigned";
+     if(assigned&&payload.action==="eligibility"){
+      eligibility.push(payload.conversationId);
+      return route.fulfill({status:assignedCode==="ELIGIBLE"?200:409,headers,json:{ok:assignedCode==="ELIGIBLE",code:assignedCode}});
+     }
+     outbound.push({method:request.method(),auth:request.headers().authorization,body:payload,assigned});
      return route.fulfill({status:200,headers,json:{ok:true,code:"SENT"}});
     }
     if(u.origin===domain)return route.fulfill({contentType:"application/javascript",body:mock});
@@ -112,6 +118,26 @@ async function realSdk(browser){
    assert.equal(await page.locator("#composer").isVisible(),false);
    assert.deepEqual(await page.evaluate(()=>window.qa.calls),["cl360_messenger_my_inbox","cl360_web_my_threads","cl360_messenger_my_inbox"]);
    assert.equal(await page.evaluate(()=>window.qa.signIns),0);
+   await page.getByText(/La ventana de 24 horas cerró/).waitFor();
+   assert.ok(eligibility.includes(thread));
+   assert.equal(outbound.length,0);
+   assignedCode="DELIVERY_UNCONFIRMED";
+   await page.reload();await page.evaluate(()=>window.qaRelease());
+   await page.getByText(/Hay un envío sin confirmar/).waitFor();
+   assert.equal(await page.locator("#composer").isVisible(),false);
+   assert.equal(outbound.length,0);
+   assignedCode="ELIGIBLE";
+   await page.reload();await page.evaluate(()=>window.qaRelease());
+   await page.locator("#reply").fill("Respuesta manual ficticia");
+   await page.locator("#send-inapp").click();
+   await page.getByText("Mensaje enviado a Facebook.",{exact:true}).waitFor();
+   assert.equal(outbound.length,1);
+   assert.equal(outbound[0].assigned,true);
+   assert.equal(outbound[0].body.action,"send");
+   assert.equal(outbound[0].body.conversationId,thread);
+   assert.equal(outbound[0].body.body,"Respuesta manual ficticia");
+   outbound.length=0;
+   assignedCode="WINDOW_CLOSED";
    const qaLink=origin+"/mensajes/?vista=personal&prueba=envio-manual&conversation="+thread;
    await page.goto(qaLink);await page.evaluate(()=>window.qaRelease());
    await page.getByText("Historial propio de prueba").waitFor();
