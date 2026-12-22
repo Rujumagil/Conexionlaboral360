@@ -53,6 +53,8 @@ declare w uuid:=current_setting('test.send_ws')::uuid; a uuid:=current_setting('
 begin
  perform public.test_expect(not public.cl360_saas_messenger_journal_outcome(w,a,c,q,t,'accepted_history_pending','999','mid.test'),'wrong recipient denied');
  perform public.test_expect(not public.cl360_saas_messenger_journal_outcome(w,a,c,q,t,'accepted_history_pending','900001',' '),'malformed receipt denied');
+ perform public.test_expect(not public.cl360_saas_messenger_journal_outcome(w,a,c,q,t,'accepted_history_pending','900001',repeat('x',513)),'oversized receipt denied');
+ perform public.test_expect(not public.cl360_saas_messenger_journal_outcome(w,a,c,q,t,'accepted_history_pending','900001','mid test'),'embedded whitespace denied');
  perform public.test_expect(not public.cl360_saas_messenger_journal_outcome('00000000-0000-0000-0000-00000000000b',a,c,q,t,'accepted_history_pending','900001','mid.test'),'foreign tenant denied');
  perform public.test_expect(not public.cl360_saas_messenger_journal_outcome(w,'10000000-0000-0000-0000-000000000005',c,q,t,'accepted_history_pending','900001','mid.test'),'foreign actor denied');
  perform public.test_expect(not public.cl360_saas_messenger_journal_outcome(w,a,c,q,t||'{"page_id":"999"}','accepted_history_pending','900001','mid.test'),'snapshot must match');
