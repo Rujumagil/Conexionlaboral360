@@ -84,7 +84,7 @@ async function realSdk(browser){
   for(const width of [320,390,1440]){
    const context=await browser.newContext({viewport:{width,height:860},serviceWorkers:"block"});
    const outbound=[],eligibility=[];
-   let assignedCode="WINDOW_CLOSED";
+   let assignedCode="WINDOW_CLOSED",assignedRemaining=60000;
    await context.route("**/*",route=>{
     const u=new URL(route.request().url());
     if(u.origin==="https://app.proyectocompas.app"&&u.pathname==="/api/integrations/meta/messenger/cl360-send"){
@@ -93,7 +93,7 @@ async function realSdk(browser){
      const payload=request.postDataJSON(),assigned=u.searchParams.get("mode")==="assigned";
      if(assigned&&payload.action==="eligibility"){
       eligibility.push(payload.conversationId);
-      return route.fulfill({status:assignedCode==="ELIGIBLE"?200:409,headers,json:{ok:assignedCode==="ELIGIBLE",code:assignedCode}});
+      return route.fulfill({status:assignedCode==="ELIGIBLE"?200:409,headers,json:{ok:assignedCode==="ELIGIBLE",code:assignedCode,...(assignedCode==="ELIGIBLE"?{remainingMs:assignedRemaining}:{})}});
      }
      outbound.push({method:request.method(),auth:request.headers().authorization,body:payload,assigned});
      return route.fulfill({status:200,headers,json:{ok:true,code:"SENT"}});
@@ -128,6 +128,7 @@ async function realSdk(browser){
    assert.equal(outbound.length,0);
    assignedCode="ELIGIBLE";
    await page.reload();await page.evaluate(()=>window.qaRelease());
+   await page.getByText(/Tiempo restante para responder: 00:0[01]:\d{2}/).waitFor();
    await page.locator("#reply").fill("Respuesta manual ficticia");
    await page.locator("#send-inapp").click();
    await page.getByText("Mensaje enviado a Facebook.",{exact:true}).waitFor();
@@ -136,6 +137,11 @@ async function realSdk(browser){
    assert.equal(outbound[0].body.action,"send");
    assert.equal(outbound[0].body.conversationId,thread);
    assert.equal(outbound[0].body.body,"Respuesta manual ficticia");
+   assignedRemaining=1200;
+   await page.reload();await page.evaluate(()=>window.qaRelease());
+   await page.getByText(/Ventana de Messenger cerrada/).waitFor();
+   assert.equal(await page.locator("#composer").isVisible(),false);
+   assert.equal(outbound.length,1);
    outbound.length=0;
    assignedCode="WINDOW_CLOSED";
    const qaLink=origin+"/mensajes/?vista=personal&prueba=envio-manual&conversation="+thread;

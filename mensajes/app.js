@@ -12,10 +12,31 @@ const inboxParams=new URLSearchParams(location.search);
 const personalRequested=inboxParams.get("vista")==="personal";
 const qaRequestedId=inboxParams.get("prueba")==="envio-manual"?inboxParams.get("conversation"):null;
 const qaMarker="Prueba CL360 envío manual";
-let qaReadyThread=null, assignedReadyThread=null;
+let qaReadyThread=null, assignedReadyThread=null, assignedDeadline=0, assignedClock=null;
+function clearMessengerWindow(){
+ clearInterval(assignedClock);assignedClock=null;assignedDeadline=0;assignedReadyThread=null;
+ const label=$("messenger-window");label.hidden=true;label.textContent="";
+}
+function showMessengerWindow(t,deadline){
+ clearMessengerWindow();assignedDeadline=deadline;assignedReadyThread=t.id;
+ const label=$("messenger-window");
+ function tick(){
+  if(activeId!==t.id){clearMessengerWindow();return;}
+  const ms=assignedDeadline-performance.now(), total=Math.max(0,Math.ceil(ms/1000));
+  label.hidden=false;
+  if(ms<=0){
+   clearInterval(assignedClock);assignedClock=null;assignedReadyThread=null;
+   label.textContent="Ventana de Messenger cerrada. Espera un nuevo mensaje para responder.";
+   updateComposer();return;
+  }
+  const pad=n=>String(n).padStart(2,"0");
+  label.textContent="Tiempo restante para responder: "+pad(Math.floor(total/3600))+":"+pad(Math.floor(total%3600/60))+":"+pad(total%60);
+ }
+ tick();if(assignedReadyThread===t.id)assignedClock=setInterval(tick,1000);
+}
 const sendEndpoint="https://app.proyectocompas.app/api/integrations/meta/messenger/cl360-send";
 function canUseAssignedComposer(t){
- return personalMessenger&&!!t&&t.channel==="messenger"&&t.id===assignedReadyThread&&
+ return personalMessenger&&!!t&&t.channel==="messenger"&&t.id===assignedReadyThread&&performance.now()<assignedDeadline&&
   !!user?.id&&t.handler_id===user.id&&t.status!=="closed"&&t.externalId!==qaRequestedId;
 }
 function canUseStaffComposer(t){return canUsePilotComposer(t)||canUseAssignedComposer(t);}
@@ -23,11 +44,12 @@ async function assignedMessengerEligibility(t, actor){
  try{
   const {data:{session},error}=await db.auth.getSession();
   if(error||session?.user?.id!==actor||user?.id!==actor)return null;
+  const startedAt=performance.now();
   const response=await fetch(sendEndpoint+"?mode=assigned",{method:"POST",redirect:"error",
    signal:AbortSignal.timeout(5000),headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},
    body:JSON.stringify({conversationId:t.externalId,action:"eligibility"})});
   const result=await response.json().catch(()=>null);
-  if(response.ok&&result?.ok===true&&result.code==="ELIGIBLE")return "ELIGIBLE";
+  if(response.ok&&result?.ok===true&&result.code==="ELIGIBLE"&&Number.isFinite(result.remainingMs)&&result.remainingMs>0&&result.remainingMs<=86400000)return {deadline:startedAt+result.remainingMs};
   return ["WINDOW_CLOSED","DELIVERY_UNCONFIRMED"].includes(result?.code)?result.code:null;
  }catch{return null;}
 }
@@ -202,7 +224,7 @@ async function refreshPersonalMessenger(actor,silent,initial){
  }finally{if(version===authVersion){loading=false;$("refresh").disabled=false;}}
 }
 function clearPersonalMessenger(){
- activeId=null;qaReadyThread=null;assignedReadyThread=null;updateComposer();setActiveChat(false);$("timeline").replaceChildren();renderPersonalAndyHandoff(null);$("person").textContent="Selecciona una conversación";
+ activeId=null;qaReadyThread=null;clearMessengerWindow();updateComposer();setActiveChat(false);$("timeline").replaceChildren();renderPersonalAndyHandoff(null);$("person").textContent="Selecciona una conversación";
  $("conversation-section").classList.add("hidden-mobile");$("inbox-section").classList.remove("hidden-mobile");
 }
 async function refresh(silent=false){
@@ -360,7 +382,7 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
  const draft=preserveDraft?$("reply").value:"";
  const oldScroll=preserveDraft?$("timeline").scrollTop:0;
  const oldHeight=preserveDraft?$("timeline").scrollHeight:0;
- if(!preserveDraft||activeId!==id){qaReadyThread=null;assignedReadyThread=null;}
+ if(!preserveDraft||activeId!==id){qaReadyThread=null;clearMessengerWindow();}
  activeId=id;setActiveChat(true);renderThreads();
  if(changeLayout){$("context-panel").classList.add("hidden");$("info-toggle").setAttribute("aria-expanded","false");}
  const c=candidate(t.candidate_id);
@@ -422,7 +444,7 @@ async function openConversation(id,changeLayout=true,preserveDraft=false){
   const permission=!error&&t.externalId!==qaRequestedId&&t.handler_id===openedBy&&t.status!=="closed"
    ?await assignedMessengerEligibility(t,openedBy):null;
   if(activeId!==id||user?.id!==openedBy||authVersion!==version)return;
-  assignedReadyThread=permission==="ELIGIBLE"?t.id:null;
+  if(permission?.deadline)showMessengerWindow(t,permission.deadline);else clearMessengerWindow();
   updateComposer();
   renderPersonalAndyHandoff(error?null:t.andyHandoffReason);
   if(permission==="WINDOW_CLOSED"||permission==="DELIVERY_UNCONFIRMED"){
