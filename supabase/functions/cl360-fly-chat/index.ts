@@ -1,3 +1,4 @@
+import { geminiAllowsRealData } from "../_shared/gemini-data-policy.ts";
 // Fly Recruiter · Conexión Laboral 360
 // La identidad, el catálogo y los límites de uso se validan únicamente en el servidor.
 // Nunca se transmiten al proveedor de IA expedientes del CRM ni credenciales privadas.
@@ -24,6 +25,7 @@ Deno.serve(async(req:Request)=>{
  const project=Deno.env.get("SUPABASE_URL")||"";
  const secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("SUPABASE_SECRET_KEY")||"";
  const gemini=Deno.env.get("GEMINI_API_KEY")||"";
+ const dataPolicyAllows=geminiAllowsRealData(Deno.env.get("COMPAS_GEMINI_DATA_POLICY"));
  if(!project||!secret)return response(503,{ok:false,error:"backend_no_configurado"});
  const headers={"apikey":secret,"authorization":"Bearer "+secret,"content-type":"application/json"};
  async function rest(path:string){
@@ -38,7 +40,8 @@ Deno.serve(async(req:Request)=>{
  }catch{return response(503,{ok:false,error:"servicio_no_disponible"});}
  const allowed=Boolean(profile?.enabled===true&&profile?.operating_mode==="supervised"&&profile?.provider==="gemini"&&
   Number(profile?.monthly_ai_conversation_limit)>0&&Number(profile?.monthly_budget_mxn)>0);
- if(req.method==="GET")return response(200,{ok:true,ready:allowed&&Boolean(gemini),agent:"Andy",providerConfigured:Boolean(gemini),supervised:allowed});
+ if(req.method==="GET")return response(200,{ok:true,ready:dataPolicyAllows&&allowed&&Boolean(gemini),agent:"Andy",providerConfigured:Boolean(gemini),supervised:allowed,dataPolicy:dataPolicyAllows?"paid_verified":"restricted"});
+ if(!dataPolicyAllows)return response(503,{ok:false,error:"gemini_data_policy"});
  if(!allowed||!gemini)return response(503,{ok:false,error:"asesoria_virtual_no_habilitada"});
  if(!req.headers.get("content-type")?.startsWith("application/json"))return response(415,{ok:false,error:"formato_invalido"});
  let data:Record<string,unknown>;

@@ -1,3 +1,4 @@
+import { geminiAllowsRealData } from "../_shared/gemini-data-policy.ts";
 // Andy Executive: private, aggregate-only assistant. Disabled until quota and authorization are deployed.
 Deno.serve(async (req: Request) => {
  const origin=req.headers.get("origin")||"";
@@ -22,6 +23,7 @@ Deno.serve(async (req: Request) => {
  const members=await m.json();
  if(!members.some((x:{role:string})=>["owner","admin","manager"].includes(x.role)))return reply(403,{ok:false});
  if(Deno.env.get("CL360_EXECUTIVE_ENABLED")!=="true")return reply(503,{ok:false,error:"executive_pending_activation"});
+ if(!geminiAllowsRealData(Deno.env.get("COMPAS_GEMINI_DATA_POLICY")))return reply(503,{ok:false,error:"gemini_data_policy"});
  const gemini=Deno.env.get("GEMINI_API_KEY");if(!gemini)return reply(503,{ok:false});
  const raw=await req.text();if(raw.length>10000)return reply(413,{ok:false});
  const data=JSON.parse(raw);
