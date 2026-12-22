@@ -26,7 +26,7 @@ alter table public.cl360_saas_messenger_send_journal enable row level security;
 revoke all on public.cl360_saas_messenger_send_journal from public,anon,authenticated,service_role;
 
 -- New adapter must reserve with exact target AND body before attempting dispatch.
--- The previous RPC remains available only for staged compatibility, not dispatch.
+-- Retire the previous service-facing reservation RPC; this wrapper calls it as owner.
 -- Old claims are not backfilled: there is no trustworthy snapshot.
 create or replace function public.cl360_saas_messenger_reserve_journal(
  p_workspace uuid,p_actor uuid,p_conversation uuid,p_request uuid,p_expected jsonb,p_body text)
@@ -72,6 +72,7 @@ exception when unique_violation then return false;
 end $$;
 revoke all on function public.cl360_saas_messenger_reserve_journal(uuid,uuid,uuid,uuid,jsonb,text),
  public.cl360_saas_messenger_journal_outcome(uuid,uuid,uuid,uuid,jsonb,text,text,text) from public,anon,authenticated,service_role;
+revoke execute on function public.cl360_saas_messenger_reserve_send(uuid,uuid,uuid,uuid,jsonb) from service_role;
 grant execute on function public.cl360_saas_messenger_reserve_journal(uuid,uuid,uuid,uuid,jsonb,text),
  public.cl360_saas_messenger_journal_outcome(uuid,uuid,uuid,uuid,jsonb,text,text,text) to service_role;
 commit;
