@@ -1,7 +1,7 @@
 -- CL360 1C.3b: project an accepted receipt into canonical conversation history.
 -- Disposable QA only. No provider call, release, retries, or activation.
 -- Requires the preceding journal and a canonical UNIQUE(workspace_id,external_message_id)
--- arbiter; if unavailable, projection fails closed and the journal remains pending.
+-- arbiter (supports the production partial index WHERE external_message_id IS NOT NULL); if unavailable, projection fails closed and the journal remains pending.
 begin;
 create table if not exists public.cl360_saas_messenger_history_receipts (
  workspace_id uuid not null,
@@ -53,7 +53,7 @@ begin
   insert into public.conversation_messages
    (id,workspace_id,conversation_id,contact_id,sender_user_id,direction,message_type,body,external_message_id,status,sent_at,created_at,metadata)
    values(gen_random_uuid(),p_workspace,p_conversation,v_contact,p_actor,'outgoing','text',j.body,ext,'sent',j.accepted_at,j.accepted_at,meta)
-   on conflict(workspace_id,external_message_id) do nothing;
+   on conflict(workspace_id,external_message_id) where external_message_id is not null do nothing;
  end if;
  -- Also check rows introduced concurrently by the canonical writer.
  if (select count(*) from public.conversation_messages m where m.external_message_id=ext)<>1 then raise exception 'history_conflict' using errcode='P0001';end if;
