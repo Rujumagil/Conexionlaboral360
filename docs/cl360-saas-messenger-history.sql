@@ -56,12 +56,12 @@ begin
    on conflict(workspace_id,external_message_id) do nothing;
  end if;
  -- Also check rows introduced concurrently by the canonical writer.
- if (select count(*) from public.conversation_messages m where m.external_message_id=ext)<>1 then return false;end if;
+ if (select count(*) from public.conversation_messages m where m.external_message_id=ext)<>1 then raise exception 'history_conflict' using errcode='P0001';end if;
  select m.id into existing_id from public.conversation_messages m
  where m.external_message_id=ext and m.workspace_id=p_workspace and m.conversation_id=p_conversation
  and m.contact_id=v_contact and m.sender_user_id=p_actor and m.direction::text='outgoing'
  and m.message_type::text='text' and m.body=j.body and m.metadata @> meta;
- if not found or (mapped_id is not null and mapped_id<>existing_id) then return false;end if;
+ if not found or (mapped_id is not null and mapped_id<>existing_id) then raise exception 'history_conflict' using errcode='P0001';end if;
  if mapped_id is not null then return true;end if;
  insert into public.cl360_saas_messenger_history_receipts(workspace_id,request_id,message_id)
  values(p_workspace,p_request,existing_id);
@@ -69,7 +69,7 @@ begin
  update public.conversations set last_message_at=j.accepted_at,last_message_preview=left(j.body,160)
  where workspace_id=p_workspace and id=p_conversation and (last_message_at is null or last_message_at<j.accepted_at);
  return true;
-exception when unique_violation or invalid_column_reference then return false;
+exception when unique_violation or invalid_column_reference or raise_exception then return false;
 end $$;
 revoke all on function public.cl360_saas_messenger_project_history(uuid,uuid,uuid,uuid,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.cl360_saas_messenger_project_history(uuid,uuid,uuid,uuid,jsonb) to service_role;
