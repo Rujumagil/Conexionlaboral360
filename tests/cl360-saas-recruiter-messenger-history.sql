@@ -17,7 +17,7 @@ select public.test_expect(not public.cl360_saas_messenger_project_history(curren
  '31000000-0000-0000-0000-000000000001','61000000-0000-0000-0000-000000000001',current_setting('test.journal_target1')::jsonb),'missing canonical unique index fails closed');
 reset role;
 select public.test_expect((select count(*)=6 from public.conversation_messages),'failed insert left no history');
-alter table public.conversation_messages add constraint test_canonical_external_unique unique(workspace_id,external_message_id);
+create unique index test_canonical_external_unique on public.conversation_messages(workspace_id,external_message_id) where external_message_id is not null;
 -- Simulate more recent inbound preview and verify it is preserved.
 update public.conversations set last_message_at=clock_timestamp()+interval '1 hour',last_message_preview='newer inbound'
 where id='31000000-0000-0000-0000-000000000001';
