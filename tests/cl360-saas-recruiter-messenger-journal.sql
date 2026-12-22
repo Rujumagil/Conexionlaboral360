@@ -1,7 +1,7 @@
 -- Continue 1C.2a disposable fixture. No production access.
 \ir ../docs/cl360-saas-messenger-receipt-journal.sql
 \ir ../docs/cl360-saas-messenger-receipt-journal.sql
--- Three new independent conversations with authorized synthetic inbound evidence.
+-- Four new independent conversations with authorized synthetic inbound evidence.
 insert into public.conversations(id,workspace_id,channel,assigned_user_id,contact_id,status,metadata)
 select ('31000000-0000-0000-0000-00000000000'||n)::uuid,current_setting('test.send_ws')::uuid,'messenger',
  current_setting('test.send_actor')::uuid,'40000000-0000-0000-0000-000000000001','open','{"page_id":"100001","psid":"900001"}'
@@ -26,7 +26,7 @@ reset role;
 set role service_role;
 select public.test_expect(not has_table_privilege(current_user,'public.cl360_saas_messenger_send_journal','SELECT,INSERT,UPDATE,DELETE'),'service must use checked RPCs');
 select public.test_expect(not has_function_privilege(current_user,'public.cl360_saas_messenger_reserve_send(uuid,uuid,uuid,uuid,jsonb)','EXECUTE'),'old reservation RPC no longer accessible to service');
-do $
+do $$
 declare w uuid:=current_setting('test.send_ws')::uuid; a uuid:=current_setting('test.send_actor')::uuid;
  c uuid; q uuid; t jsonb; n int;
 begin
