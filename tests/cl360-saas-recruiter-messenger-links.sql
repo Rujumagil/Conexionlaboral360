@@ -64,3 +64,6 @@ set role anon;
 select public.test_expect(not has_function_privilege(current_user,'public.cl360_saas_messenger_application_link_command(uuid,uuid,uuid,text,boolean)','EXECUTE'),'anonymous cannot link');
 reset role;
 select 'PASS: Phase 1B Messenger application link';
+
+-- Phase 1C.2a: server-only outbound authorization and reservation.
+\ir cl360-saas-recruiter-messenger-send.sql
