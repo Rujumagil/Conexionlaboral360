@@ -1,5 +1,8 @@
 -- 1C.3b uses disposable journal fixture, not production.
 alter table public.conversation_messages add column sender_user_id uuid,add column metadata jsonb;
+create table public.webhook_receipts(provider text,external_event_id text,page_id text,status text,payload jsonb,primary key(provider,external_event_id));
+alter table public.webhook_receipts enable row level security;
+revoke all on public.webhook_receipts from public,anon,authenticated,service_role;
 \ir ../docs/cl360-saas-messenger-history.sql
 \ir ../docs/cl360-saas-messenger-history.sql
 set role authenticated;
@@ -70,6 +73,29 @@ reset role;
 select public.test_expect((select count(*)=5 from public.cl360_saas_messenger_send_claims),'claims remain blocked');
 select public.test_expect((select count(*)=4 from public.cl360_saas_messenger_send_journal),'journal intact');
 select 'PASS: Phase 1C.3b accepted receipt history projection';
+
+-- Echo-first reconciliation: only the exact completed webhook receipt authorizes adoption.
+delete from public.conversation_messages where id='52000000-0000-0000-0000-000000000001';
+do $$ declare j record; ev jsonb; begin
+ select * into strict j from public.cl360_saas_messenger_send_journal where provider_message_id='mid.conflict';
+ ev:=jsonb_build_object('sender',jsonb_build_object('id',j.page_id),'recipient',jsonb_build_object('id',j.recipient),'message',jsonb_build_object('mid',j.provider_message_id,'text',j.body,'is_echo',true));
+ insert into public.conversation_messages(id,workspace_id,conversation_id,contact_id,direction,body,message_type,status,created_at,external_message_id,metadata)
+ values(gen_random_uuid(),j.workspace_id,(j.target->>'conversation_id')::uuid,(j.target->>'contact_id')::uuid,'outgoing',j.body,'text','sent',clock_timestamp(),j.page_id||':'||j.provider_message_id,jsonb_build_object('provider','messenger','page_id',j.page_id,'psid',j.recipient,'is_echo',true,'raw_event',ev));
+ perform set_config('test.echo_event',ev::text,false);
+end $$;
+set role service_role;
+select public.test_expect(not public.cl360_saas_messenger_project_history(current_setting('test.send_ws')::uuid,current_setting('test.send_actor')::uuid,'31000000-0000-0000-0000-000000000004','61000000-0000-0000-0000-000000000004',current_setting('test.journal_target4')::jsonb),'echo without completed webhook receipt denied');
+reset role;
+insert into public.webhook_receipts values('messenger','100001:mid.conflict','100001','completed',jsonb_build_object('page_id','100001','event','{}'::jsonb));
+set role service_role;
+select public.test_expect(not public.cl360_saas_messenger_project_history(current_setting('test.send_ws')::uuid,current_setting('test.send_actor')::uuid,'31000000-0000-0000-0000-000000000004','61000000-0000-0000-0000-000000000004',current_setting('test.journal_target4')::jsonb),'echo with mismatched webhook receipt denied');
+reset role;
+update public.webhook_receipts set payload=jsonb_build_object('page_id','100001','event',current_setting('test.echo_event')::jsonb) where external_event_id='100001:mid.conflict';
+set role service_role;
+select public.test_expect(public.cl360_saas_messenger_project_history(current_setting('test.send_ws')::uuid,current_setting('test.send_actor')::uuid,'31000000-0000-0000-0000-000000000004','61000000-0000-0000-0000-000000000004',current_setting('test.journal_target4')::jsonb),'exact authenticated echo adopted');
+select public.test_expect(public.cl360_saas_messenger_project_history(current_setting('test.send_ws')::uuid,current_setting('test.send_actor')::uuid,'31000000-0000-0000-0000-000000000004','61000000-0000-0000-0000-000000000004',current_setting('test.journal_target4')::jsonb),'adopted echo replay idempotent');
+reset role;
+select public.test_expect((select count(*)=1 from public.conversation_messages where external_message_id='100001:mid.conflict' and sender_user_id=current_setting('test.send_actor')::uuid and metadata->>'source'='cl360_saas_staff'),'echo adoption attributes one message');
 
 -- Phase 1C.4c: scoped Vault resolver.
 \ir cl360-saas-recruiter-messenger-vault.sql

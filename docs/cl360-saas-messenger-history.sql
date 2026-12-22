@@ -57,6 +57,26 @@ begin
  end if;
  -- Also check rows introduced concurrently by the canonical writer.
  if (select count(*) from public.conversation_messages m where m.external_message_id=ext)<>1 then raise exception 'history_conflict' using errcode='P0001';end if;
+ -- Reconcile an authenticated, previously persisted Meta echo, never an arbitrary row.
+ if mapped_id is null then
+  update public.conversation_messages m
+  set sender_user_id=p_actor, metadata=m.metadata||meta
+  where m.workspace_id=p_workspace and m.conversation_id=p_conversation
+   and m.contact_id=v_contact and m.external_message_id=ext
+   and m.sender_user_id is null and m.direction::text='outgoing'
+   and m.message_type::text='text' and m.body=j.body
+   and m.metadata @> jsonb_build_object('provider','messenger','page_id',j.page_id,'psid',j.recipient,'is_echo',true)
+   and not (m.metadata ? 'cl360_request_id') and not (m.metadata ? 'source')
+   and exists (select 1 from public.webhook_receipts e
+    where e.provider='messenger' and e.external_event_id=ext and e.page_id=j.page_id
+     and e.status='completed' and e.payload->>'page_id'=j.page_id
+     and e.payload->'event'=m.metadata->'raw_event'
+     and e.payload#>>'{event,sender,id}'=j.page_id
+     and e.payload#>>'{event,recipient,id}'=j.recipient
+     and e.payload#>>'{event,message,mid}'=j.provider_message_id
+     and e.payload#>>'{event,message,text}'=j.body
+     and e.payload#>'{event,message,is_echo}'='true'::jsonb);
+ end if;
  select m.id into existing_id from public.conversation_messages m
  where m.external_message_id=ext and m.workspace_id=p_workspace and m.conversation_id=p_conversation
  and m.contact_id=v_contact and m.sender_user_id=p_actor and m.direction::text='outgoing'
