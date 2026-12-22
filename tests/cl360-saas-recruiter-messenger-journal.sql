@@ -25,7 +25,8 @@ select public.test_expect(not has_function_privilege(current_user,'public.cl360_
 reset role;
 set role service_role;
 select public.test_expect(not has_table_privilege(current_user,'public.cl360_saas_messenger_send_journal','SELECT,INSERT,UPDATE,DELETE'),'service must use checked RPCs');
-do $$
+select public.test_expect(not has_function_privilege(current_user,'public.cl360_saas_messenger_reserve_send(uuid,uuid,uuid,uuid,jsonb)','EXECUTE'),'old reservation RPC no longer accessible to service');
+do $
 declare w uuid:=current_setting('test.send_ws')::uuid; a uuid:=current_setting('test.send_actor')::uuid;
  c uuid; q uuid; t jsonb; n int;
 begin
