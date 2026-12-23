@@ -11,10 +11,10 @@ class El{
  querySelectorAll(tag){return this.children.flatMap(c=>[...(c.tagName===tag?[c]:[]),...c.querySelectorAll(tag)])}
  querySelector(tag){return this.querySelectorAll(tag)[0]||null}
  setAttribute(k,v){this.attrs[k]=String(v)}addEventListener(k,f){(this.handlers[k]??=[]).push(f)}
- async emit(k){for(const f of this.handlers[k]??[])await f({preventDefault(){}})}focus(){}scrollIntoView(){}
+ async emit(k){for(const f of this.handlers[k]??[])await f({preventDefault(){}})}dispatchEvent(e){void this.emit(e.type);return true}focus(){}scrollIntoView(){}
  get scrollHeight(){return this.children.length*40}
 }
-const ids=['inbox-layout','inbox-label-filter','inbox-label-editor','inbox-label-save','inbox-label-status','inbox-link','messenger-threads','messenger-history','messenger-detail','messenger-application','messenger-confirm','messenger-status','messenger-detail-status','inbox-empty','inbox-avatar','messenger-contact','messenger-link-state','messenger-search','inbox-channel-state','inbox-back','messenger-refresh','messenger-link','messenger-unlink','messenger-open-candidate'];
+const ids=['inbox-layout','inbox-label-filter','inbox-label-editor','inbox-label-save','inbox-label-status','inbox-link','messenger-threads','messenger-history','messenger-detail','messenger-application','messenger-confirm','messenger-status','messenger-detail-status','inbox-empty','inbox-avatar','messenger-contact','messenger-link-state','messenger-search','inbox-channel-state','inbox-back','messenger-refresh','messenger-link','messenger-unlink','messenger-open-candidate','inbox-thay-detail','inbox-andy-assist','inbox-andy-proposal','inbox-andy-use','inbox-andy-notice'];
 const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 const file=n=>fs.readFileSync(new URL('../saas/recruiter/'+n,import.meta.url),'utf8');
@@ -24,17 +24,18 @@ function setup(){
  const els=new Map(ids.map(id=>[id,new El(id==='messenger-history'?'ul':['inbox-label-filter','inbox-label-editor','messenger-application'].includes(id)?'select':'div')]));
  els.get('inbox-label-filter').value='all';els.get('inbox-link').append(new El('summary'));const detail=els.get('messenger-detail');detail.append(els.get('messenger-history'));
  const win={matchMedia:()=>({matches:false})};
- const document={getElementById:id=>els.get(id),createElement:t=>new El(t),querySelectorAll:()=>[]};
+ const document={getElementById:id=>id==='cl360-compose-body'?detail.querySelector('textarea'):els.get(id),createElement:t=>new El(t),querySelectorAll:()=>[]};
  function Option(name,value){const e=new El('option',name);e.value=value;return e;}
- const v={window:win,document,Option,crypto:{randomUUID},setInterval:()=>1,clearInterval:()=>{},Date,Intl,console};vm.createContext(v);vm.runInContext(file('messenger-composer.js'),v);vm.runInContext(file('messenger.js'),v);
+ const v={window:win,document,Option,Event:class{constructor(type){this.type=type}},crypto:{randomUUID},setInterval:()=>1,clearInterval:()=>{},Date,Intl,console};vm.createContext(v);vm.runInContext(file('messenger-composer.js'),v);vm.runInContext(file('messenger.js'),v);
  let ctx={workspace:W,user:U,role:'recruiter',active:true},responses=0,listReads=0,historyReads=0,linkReads=0,fail=false,permission=true,send=deferred(),holdList=null;
- let rows=[row('before','Respuesta QA'),row('in','Pregunta QA','incoming','received')];let threads=[{id:T,display_name:'Candidato sintético',last_message_at:'2026-01-01T12:00:00Z',last_message_preview:'Pregunta QA'},{id:T2,display_name:'Segundo sintético',last_message_preview:'QA'}];
+ let thayResponse=null;let rows=[row('before','Respuesta QA'),row('in','Pregunta QA','incoming','received')];let threads=[{id:T,display_name:'Candidato sintético',last_message_at:'2026-01-01T12:00:00Z',last_message_preview:'Pregunta QA'},{id:T2,display_name:'Segundo sintético',last_message_preview:'QA'}];
  const rpc=async(name,args)=>{if(name==='cl360_saas_messenger_my_inbox'){if(!args.p_conversation){listReads++;const result=threads.slice(),hold=holdList;holdList=null;if(hold)await hold.promise;return {data:result}}historyReads++;if(fail)return {error:{code:fail}};return {data:rows.slice()};}
+ if(name==='cl360_saas_messenger_thay_states')return thayResponse??{error:true};
  if(name==='cl360_saas_my_conversation_labels')return {data:{workspace_id:ctx.workspace,recruiter_id:ctx.user,channel:'messenger',labels:[]}};
  if(name==='cl360_saas_messenger_application_link'){linkReads++;return {data:{application_id:null}};}throw Error(name);};
  const transport=async(action,args)=>{if(action==='availability')return {canSend:permission,windowClosesAt:new Date(Date.now()+3600000).toISOString(),scopeClosesAt:new Date(Date.now()+3600000).toISOString(),operatorMode:'GC_STAFF'};responses++;return send.promise};
  const panel=win.cl360SaasMessenger.mount(()=>ctx,rpc,()=>[],()=>{},transport,()=>{});panel.enter();
- return {els,detail,panel,rows:()=>rows,setRows:r=>rows=r,setFail:v=>fail=v,setScope:r=>ctx=r,setPermission:v=>permission=v,setThreads:v=>threads=v,delayList:()=>holdList=deferred(),newSend:()=>send=deferred(),resolve:x=>send.resolve(x),counts:()=>({responses,listReads,historyReads,linkReads}),history:els.get('messenger-history'),open:i=>els.get('messenger-threads').querySelectorAll('button')[i].emit('click'),form:()=>detail.querySelector('form'),box:()=>detail.querySelector('textarea'),btn:()=>detail.querySelector('button'),refresh:()=>els.get('messenger-refresh').emit('click')};
+ return {els,detail,panel,setThay:v=>thayResponse=v,rows:()=>rows,setRows:r=>rows=r,setFail:v=>fail=v,setScope:r=>ctx=r,setPermission:v=>permission=v,setThreads:v=>threads=v,delayList:()=>holdList=deferred(),newSend:()=>send=deferred(),resolve:x=>send.resolve(x),counts:()=>({responses,listReads,historyReads,linkReads}),history:els.get('messenger-history'),open:i=>els.get('messenger-threads').querySelectorAll('button')[i].emit('click'),form:()=>detail.querySelector('form'),box:()=>detail.querySelector('textarea'),btn:()=>detail.querySelector('button'),refresh:()=>els.get('messenger-refresh').emit('click')};
 }
 let n=0;const check=(x,l)=>{assert(x,l);n++;console.log('PASS '+l)};
 async function ready(s){await flush();await s.open(0);await flush();}
@@ -67,3 +68,25 @@ const old=setup();await ready(old);await type(old,'Viejo QA');const oa=old.form(
 const manual=setup();await ready(manual);await type(manual,'Borrador persistente');const mf=manual.form();manual.setThreads([{id:T,display_name:'Contacto QA'}, {id:T2,display_name:'Segundo QA'},{id:'new-inbox',display_name:'Nuevo contacto QA'}]);await manual.refresh();await flush();check(manual.els.get('messenger-threads').querySelectorAll('button').length===3&&manual.form()===mf&&manual.box().value==='Borrador persistente','manual refresh discovers new thread without resetting composer or draft');
 const race=setup();await ready(race);const held=race.delayList();await race.refresh();await flush();check(race.counts().listReads===2&&race.counts().historyReads===1,'manual refresh reaches delayed list RPC before old tenant history query');race.setScope({workspace:'other',user:'other',role:'recruiter',active:true});race.setThreads([]);race.panel.reset();race.panel.enter();await flush();held.resolve();await flush();check(race.els.get('messenger-threads').textContent.includes('Sin conversaciones habilitadas')&&race.history.children.length===0&&race.counts().historyReads===1,'delayed list release after tenant switch cannot repaint or read old history');
 console.log('PASS '+n+' isolated synthetic chat tests; no real sends');
+
+const indicator=setup();await ready(indicator);await type(indicator,'Borrador no se pierde');
+const formBefore=indicator.form();
+indicator.setThay({data:{workspace_id:W,recruiter_id:U,supported:true,states:[{conversation_id:T,state:'active'},{conversation_id:T2,state:'human_pending'}]}});
+await indicator.refresh();await flush();
+check(indicator.els.get('messenger-threads').textContent.includes('THAY ON')&&indicator.els.get('messenger-threads').textContent.includes('THAY OFF · seguimiento'),'actual state renders per-thread badges');
+check(indicator.els.get('inbox-thay-detail').textContent==='THAY ON'&&!indicator.els.get('inbox-thay-detail').hidden,'selected header shows THAY ON');
+indicator.setThay({data:{workspace_id:W,recruiter_id:U,supported:true,states:[{conversation_id:T,state:'human'}]}});
+await indicator.refresh();await flush();
+check(indicator.els.get('inbox-thay-detail').textContent==='THAY OFF · humano'&&indicator.form()===formBefore&&indicator.box().value==='Borrador no se pierde','human takeover flips badge without destroying draft');
+indicator.setThay({data:{workspace_id:'other',recruiter_id:U,supported:true,states:[{conversation_id:T,state:'active'}]}});
+await indicator.refresh();await flush();
+check(indicator.els.get('inbox-thay-detail').hidden&&!indicator.els.get('messenger-threads').textContent.includes('THAY ON'),'foreign state is not rendered');
+indicator.setThay({error:true});await indicator.refresh();await flush();check(indicator.els.get('inbox-thay-detail').hidden,'failed status never displays stale green');
+console.log('PASS '+n+' synthetic chat/status tests');
+
+const urgent=setup();await ready(urgent);urgent.setThay({data:{workspace_id:W,recruiter_id:U,supported:true,states:[{conversation_id:T,state:'urgent'}]}});await urgent.refresh();await flush();
+check(urgent.els.get('messenger-threads').textContent.includes('URGENTE · Tomar conversación')&&!urgent.els.get('inbox-andy-assist').hidden,'urgent badge and ANDY internal suggestion shown');
+await type(urgent,'Mi borrador previo');await urgent.els.get('inbox-andy-use').emit('click');await flush();check(urgent.box().value==='Mi borrador previo'&&urgent.counts().responses===0,'ANDY does not overwrite manual draft or send');
+await type(urgent,'');await urgent.els.get('inbox-andy-use').emit('click');await flush();check(urgent.box().value.includes('Voy a confirmar esa información')&&urgent.counts().responses===0,'ANDY inserts editable draft but never dispatches');
+urgent.setThay({data:{workspace_id:W,recruiter_id:U,supported:true,states:[{conversation_id:T,state:'human'}]}});await urgent.refresh();await flush();check(urgent.els.get('inbox-andy-assist').hidden&&urgent.box().value.includes('Voy a confirmar'),'confirmed handoff hides urgent card and preserves draft');
+console.log('PASS '+n+' chat/status/ANDY synthetic tests');

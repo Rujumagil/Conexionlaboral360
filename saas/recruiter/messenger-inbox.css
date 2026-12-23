@@ -17,3 +17,12 @@
 /* Local, never a confirmed provider message. */
 .inbox-chat #messenger-history li.messenger-local-pending{border-style:dashed;box-shadow:none;opacity:.85;}
 .inbox-chat #messenger-history li.messenger-local-pending small{font-weight:700;}
+
+
+/* Real read-only THAY state; pill resembles a control but never toggles authority. */
+.inbox-thay-badge{display:inline-block!important;font-size:.68rem!important;font-weight:800;padding:3px 8px;border:1px solid #c6d8e5;border-radius:999px;background:#edf3f7;color:#48657a!important;line-height:1.3;white-space:normal}.inbox-thay-badge[data-thay-state=active]{background:#dff6e7;color:#135a34!important;border-color:#85cba0}.inbox-thay-badge[data-thay-state=active]::before{content:"● ";color:#16834a}.inbox-thay-badge[data-thay-state=human_pending],.inbox-thay-badge[data-thay-state=review]{background:#fff1d5;color:#795019!important;border-color:#e5cb91}.inbox-thay-badge[data-thay-state=responded]{background:#e8f3fb;color:#225d83!important;border-color:#bad8ed}#inbox-thay-detail{margin-top:5px}
+
+.inbox-thay-badge[data-thay-state=urgent]{background:#fde8e8;color:#8d1c24!important;border-color:#e39ba1;box-shadow:0 0 0 1px #f9cccc}.inbox-thay-badge[data-thay-state=urgent]::before{content:"! ";font-weight:900}
+
+
+.inbox-andy-assist{flex:0 0 auto;background:#fff8e8;border-top:1px solid #ead2a2;border-bottom:1px solid #ead2a2;padding:8px 14px;font-size:.78rem;color:#5e4422;max-height:32%;overflow:auto}.inbox-andy-assist strong{font-size:.82rem;color:#193f60}.inbox-andy-assist p{margin:4px 0}.inbox-andy-assist #inbox-andy-proposal{background:#fff;border:1px solid #ebd9b3;padding:6px;border-radius:7px}.inbox-andy-assist button{margin:0;min-height:30px;font-size:.72rem;background:#fff;color:#193f60;padding:5px 8px}.inbox-andy-assist small{display:block;margin-top:3px;color:#6c522d}
