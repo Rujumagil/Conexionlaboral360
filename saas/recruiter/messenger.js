@@ -2,6 +2,8 @@
 function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated=()=>{}){
  const $=id=>document.getElementById(id);
  let loading=null,generation=0,key=null,threads=[],selected=null,activeLink=null,busy=false,detailReady=false,channel='all',labelsReady=false,labelBusy=false,labelRows=new Map(),canonicalRows=[],activeTicket=null,tickets=new Map();
+ const thayStates=new Map();let thaySupported=false,thayTimer=null,thayFetching=false;
+ const thayLabels=Object.freeze({urgent:['URGENTE · Tomar conversación','THAY se detuvo: requiere intervención humana. No hay una respuesta automática activa.'],active:['THAY ON','THAY está atendiendo este primer mensaje.'],responded:['THAY · respondió','Primera respuesta registrada; no indica seguimiento automático.'],human_pending:['THAY OFF · seguimiento','El candidato respondió; requiere seguimiento humano.'],human:['THAY OFF · humano','El reclutador tomó la conversación.'],review:['THAY OFF · revisar','La respuesta requiere verificación; no reenviar automáticamente.'],off:['THAY OFF','No hay una respuesta automática activa.']});
  const tags=Object.freeze({new:'Nuevo',contact:'Por contactar',followup:'En seguimiento',interview:'Entrevista',hired:'Contratado'});const layout=$('inbox-layout'),labelFilter=$('inbox-label-filter'),labelEditor=$('inbox-label-editor'),labelSave=$('inbox-label-save'),labelStatus=$('inbox-label-status'),linkPanel=$('inbox-link');
  for(const [id,name] of Object.entries(tags)){labelFilter.append(new Option(name,id));labelEditor.append(new Option(name,id));}labelFilter.append(new Option('Sin etiqueta','none'));linkPanel.ontoggle=()=>linkPanel.querySelector('summary').setAttribute('aria-expanded',String(linkPanel.open));
  const list=$('messenger-threads'),history=$('messenger-history'),detail=$('messenger-detail'),choice=$('messenger-application'),confirmBox=$('messenger-confirm');
@@ -13,8 +15,31 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  function context(){const s=scope();return s.user&&s.workspace&&s.role==='recruiter'&&s.active?s:null;}
  function matches(n,s){const now=context();return n===generation&&now?.user===s.user&&now?.workspace===s.workspace;}
  const composer=window.cl360MessengerComposer?.mount({history,context,selected:()=>selected,transport:sendTransport,onPending:beginPending,onOutcome:finishOutcome,onRecorded:(r,ticket)=>refreshAfterSend(r,ticket)});
- function resetDetail(){composer?.reset();canonicalRows=[];activeTicket=null;labelBusy=false;labelEditor.value='';labelStatus.textContent='';linkPanel.open=false;layout.dataset.hasThread='false';$('inbox-empty').hidden=false;$('inbox-avatar').textContent='';selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');controls();}
- function reset(){generation++;loading=null;composer?.reset(true);tickets.clear();key=null;threads=[];channel='all';labelRows.clear();labelsReady=false;labelFilter.value='all';list.replaceChildren();$('messenger-search').value='';resetDetail();status('');renderChannel();}
+ function statusBadge(id){const v=thayStates.get(id);if(!thaySupported||!v)return null;const b=text('small',thayLabels[v][0]);b.className='inbox-thay-badge';b.dataset.thayState=v;b.title=thayLabels[v][1];return b;}
+ const andyDraft='Gracias por tu pregunta. Voy a confirmar esa información de la vacante para darte una respuesta correcta por este medio.';
+ function renderThayDetail(){const el=$('inbox-thay-detail');const v=selected&&thaySupported?thayStates.get(selected.id):null;
+  if(el){el.hidden=!v;el.textContent=v?thayLabels[v][0]:'';el.dataset.thayState=v||'';el.title=v?thayLabels[v][1]:'';}
+  const assist=$('inbox-andy-assist'),suggestion=$('inbox-andy-proposal'),notice=$('inbox-andy-notice');
+  if(assist){assist.hidden=v!=='urgent';if(suggestion)suggestion.textContent=v==='urgent'?andyDraft:'';if(notice&&v!=='urgent')notice.textContent='';}
+ }
+ $('inbox-andy-use')?.addEventListener('click',()=>{
+  const notice=$('inbox-andy-notice'),ctx=context();
+  if(!ctx||!selected||!thaySupported||thayStates.get(selected.id)!=='urgent'||!detailReady||busy||labelBusy){if(notice)notice.textContent='La conversación no está lista para tomar el control.';return;}
+  const box=$('cl360-compose-body');
+  if(!box||box.disabled){if(notice)notice.textContent='El canal no permite enviar ahora. Puedes revisar la sugerencia sin enviarla.';return;}
+  if(box.value.trim()){if(notice)notice.textContent='Ya tienes un borrador; no lo reemplazamos.';return;}
+  box.value=andyDraft;box.dispatchEvent(new Event('input',{bubbles:true}));box.focus();
+  if(notice)notice.textContent='Borrador listo para editar. Solo se enviará si tú eliges Enviar respuesta.';
+ });
+
+ function applyThay(result,s){const d=result?.data;let next=new Map(),supported=false;
+  if(!result?.error&&d?.workspace_id===s.workspace&&d.recruiter_id===s.user&&d.supported===true&&Array.isArray(d.states)&&d.states.length<=300&&d.states.every(row=>row&&typeof row.conversation_id==='string'&&Object.hasOwn(thayLabels,row.state))&&new Set(d.states.map(row=>row.conversation_id)).size===d.states.length){supported=true;for(const row of d.states)if(threads.some(t=>t.id===row.conversation_id))next.set(row.conversation_id,row.state);}
+  const changed=supported!==thaySupported||next.size!==thayStates.size||[...next].some(([id,v])=>thayStates.get(id)!==v);
+  thaySupported=supported;thayStates.clear();for(const [id,v] of next)thayStates.set(id,v);renderThayDetail();return changed;
+ }
+ async function refreshThay(){const s=context(),n=generation;if(!s||busy||labelBusy||thayFetching||!thaySupported)return;thayFetching=true;try{const result=await rpc('cl360_saas_messenger_thay_states',{p_workspace:s.workspace});if(!matches(n,s))return;if(applyThay(result,s)){const top=list.scrollTop;renderList();list.scrollTop=top;}}catch{if(matches(n,s)&&applyThay(null,s)){const top=list.scrollTop;renderList();list.scrollTop=top;}}finally{thayFetching=false;}}
+ function resetDetail(){composer?.reset();if($('inbox-andy-notice'))$('inbox-andy-notice').textContent='';canonicalRows=[];activeTicket=null;labelBusy=false;labelEditor.value='';labelStatus.textContent='';linkPanel.open=false;layout.dataset.hasThread='false';$('inbox-empty').hidden=false;$('inbox-avatar').textContent='';selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');renderThayDetail();controls();}
+ function reset(){generation++;loading=null;if(thayTimer!==null)clearInterval(thayTimer);thayTimer=null;thayStates.clear();thaySupported=false;thayFetching=false;composer?.reset(true);tickets.clear();key=null;threads=[];channel='all';labelRows.clear();labelsReady=false;labelFilter.value='all';list.replaceChildren();$('messenger-search').value='';resetDetail();status('');renderChannel();}
  const labelValue=r=>labelRows.get(r?.id)?.label??null;
  const validTag=v=>v===null||typeof v==='string'&&Object.hasOwn(tags,v);
  const canon=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-MX').trim();
@@ -45,7 +70,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
    const b=text('button',''),row=text('span','');b.type='button';b.className='messenger-thread';b.setAttribute('aria-pressed',String(r.id===selected?.id));b.dataset.channel='messenger';b.dataset.threadId=r.id;row.className='inbox-thread-row';
    const avatar=text('span',initial(r.display_name));avatar.className='inbox-avatar';avatar.setAttribute('aria-hidden','true');const body=text('span','');body.className='inbox-thread-content';
    const title=text('span','');title.className='inbox-thread-title';const timestamp=text('small',compactDate(r.last_message_at));timestamp.title=date(r.last_message_at);title.append(text('strong',r.display_name),timestamp);const preview=text('span',r.last_message_preview||'Sin vista previa');preview.className='inbox-preview';
-   const badges=text('span','');badges.className='inbox-thread-badges';const badge=text('small','Messenger');badge.className='inbox-channel-badge';badges.append(badge);
+   const badges=text('span','');badges.className='inbox-thread-badges';const badge=text('small','Messenger');badge.className='inbox-channel-badge';badges.append(badge);const thay=statusBadge(r.id);if(thay)badges.append(thay);
    if(labelsReady&&labelValue(r)){const t=text('small',tags[labelValue(r)]);t.className='inbox-tag';t.dataset.tag=labelValue(r);badges.append(t);}
    body.append(title,preview,badges);row.append(avatar,body);b.append(row);b.addEventListener('click',()=>{if(!busy&&!labelBusy&&context())void open(r);});const item=text('div','');item.setAttribute('role','listitem');item.append(b);list.append(item);
   }
@@ -55,11 +80,11 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  function validList(data){return Array.isArray(data)&&data.length<=300&&data.every(r=>r&&typeof r.id==='string'&&typeof r.display_name==='string'&&(r.last_message_preview==null||typeof r.last_message_preview==='string'))&&new Set(data.map(r=>r.id)).size===data.length;}
  function validHistory(data){return Array.isArray(data)&&data.length<=150&&data.every(r=>r&&typeof r.id==='string'&&(r.body==null||typeof r.body==='string')&&['incoming','outgoing','internal','system'].includes(r.direction))&&new Set(data.map(r=>r.id)).size===data.length;}
  async function fetchSidebar(s,n){
-  const [inbox,labels]=await Promise.all([rpc('cl360_saas_messenger_my_inbox',{p_workspace:s.workspace,p_conversation:null}),Promise.resolve().then(()=>rpc('cl360_saas_my_conversation_labels',{p_workspace:s.workspace})).catch(()=>({error:true}))]);if(!matches(n,s))return null;
+  const [inbox,labels,thay]=await Promise.all([rpc('cl360_saas_messenger_my_inbox',{p_workspace:s.workspace,p_conversation:null}),Promise.resolve().then(()=>rpc('cl360_saas_my_conversation_labels',{p_workspace:s.workspace})).catch(()=>({error:true})),Promise.resolve().then(()=>rpc('cl360_saas_messenger_thay_states',{p_workspace:s.workspace})).catch(()=>({error:true}))]);if(!matches(n,s))return null;
   if(!inbox||inbox.error||!validList(inbox.data))throw Object.assign(Error('sidebar'),{code:inbox?.error?.code});
-  return {data:inbox.data,labels};
+  return {data:inbox.data,labels,thay};
  }
- function applySidebar(result,s){const {data,labels}=result,top=list.scrollTop;threads=data;labelRows.clear();labelsReady=false;
+ function applySidebar(result,s){const {data,labels,thay}=result,top=list.scrollTop;threads=data;applyThay(thay,s);labelRows.clear();labelsReady=false;
   const l=labels?.data;if(!labels?.error&&l?.workspace_id===s.workspace&&l.recruiter_id===s.user&&l.channel==='messenger'&&Array.isArray(l.labels)&&l.labels.length<=300&&l.labels.every(r=>r&&typeof r.conversation_id==='string'&&validTag(r.label)&&Number.isInteger(r.version)&&r.version>0)&&new Set(l.labels.map(r=>r.conversation_id)).size===l.labels.length){labelsReady=true;for(const row of l.labels)if(threads.some(t=>t.id===row.conversation_id))labelRows.set(row.conversation_id,row);}
   if(!labelsReady)labelFilter.value='all';if(selected){selected=threads.find(t=>t.id===selected.id)||selected;labelEditor.value=labelValue(selected)||'';labelStatus.textContent=labelsReady?'No modifica la etapa ATS.':'Etiquetas no verificadas.';}
   renderList();list.scrollTop=top;status(data.length?data.length+' conversaciones visibles.'+(!labelsReady?' Etiquetas aún sin verificar.':''):'No hay conversaciones habilitadas en este espacio.');
@@ -69,9 +94,9 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
   try{const result=await fetchSidebar(s,n);if(!result||!matches(n,s))return;applySidebar(result,s);onUpdated();}
   catch{if(matches(n,s)){threads=[];list.replaceChildren();resetDetail();status('No se pudo verificar la bandeja. No se muestran datos anteriores.');}}
  }
- function enter(){const s=context();if(!s){reset();status('Disponible únicamente para reclutadores autorizados.');return;}const k=s.user+'|'+s.workspace;if(key===k)return;reset();key=k;loading=load();}
+ function enter(){const s=context();if(!s){reset();status('Disponible únicamente para reclutadores autorizados.');return;}const k=s.user+'|'+s.workspace;if(key===k)return;reset();key=k;loading=load();thayTimer=setInterval(()=>void refreshThay(),20000);}
  async function open(r,after=''){
-  const s=context();if(!s||!threads.some(x=>x.id===r.id))return;const preserveLink=selected?.id===r.id&&linkPanel.open;const n=++generation;resetDetail();selected=r;const saved=tickets.get(r.id);if(saved&&saved.s.workspace===s.workspace&&saved.s.user===s.user&&saved.state!=='pending'){activeTicket=saved;saved.n=n;saved.s=s;saved.r=r;}detail.hidden=false;$('inbox-empty').hidden=true;layout.dataset.hasThread='true';$('inbox-avatar').textContent=initial(r.display_name);$('messenger-contact').textContent=r.display_name;linkPanel.open=preserveLink;labelEditor.value=labelValue(r)||'';labelStatus.textContent=labelsReady?'No modifica la etapa ATS.':'Etiquetas no verificadas.';detailStatus('Consultando historial y expediente…');renderList();if(window.matchMedia('(max-width:660px)').matches)detail.scrollIntoView({block:'start'});
+  const s=context();if(!s||!threads.some(x=>x.id===r.id))return;const preserveLink=selected?.id===r.id&&linkPanel.open;const n=++generation;resetDetail();selected=r;const saved=tickets.get(r.id);if(saved&&saved.s.workspace===s.workspace&&saved.s.user===s.user&&saved.state!=='pending'){activeTicket=saved;saved.n=n;saved.s=s;saved.r=r;}detail.hidden=false;$('inbox-empty').hidden=true;layout.dataset.hasThread='true';$('inbox-avatar').textContent=initial(r.display_name);$('messenger-contact').textContent=r.display_name;renderThayDetail();linkPanel.open=preserveLink;labelEditor.value=labelValue(r)||'';labelStatus.textContent=labelsReady?'No modifica la etapa ATS.':'Etiquetas no verificadas.';detailStatus('Consultando historial y expediente…');renderList();if(window.matchMedia('(max-width:660px)').matches)detail.scrollIntoView({block:'start'});
   try{
    const args={p_workspace:s.workspace,p_conversation:r.id};
    const [messages,link]=await Promise.all([rpc('cl360_saas_messenger_my_inbox',args),rpc('cl360_saas_messenger_application_link',args)]);
@@ -109,7 +134,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  async function refreshAfterSend(r,ticket){if(!sameTicket(ticket))return;ticket.state='accepted';ticket.node.replaceChildren(text('small','Respuesta registrada · verificando historial'),text('p',ticket.body));const s=ticket.s,n=ticket.n;busy=true;controls();
   try{const rows=await readSelected(r,s,n);if(!rows||!sameTicket(ticket))return;const matchesNew=rows.filter(x=>!ticket.baseline.has(x.id)&&x.direction==='outgoing'&&x.body===ticket.body&&['sent','delivered','read'].includes(x.status)&&Number.isFinite(Date.parse(x.created_at))&&Date.parse(x.created_at)>=ticket.baselineTime);
    if(matchesNew.length!==1){ticket.node.replaceChildren(text('small','Respuesta registrada; falta identificarla en historial. No reenviar.'));renderHistory(rows);updatePreview(rows);detailStatus('El servidor registró la respuesta, pero no se identificó de forma inequívoca en el historial. No reenvíes; actualiza esta conversación.');busy=false;controls();return;}
-   tickets.delete(ticket.r.id);activeTicket=null;renderHistory(rows);updatePreview(rows);busy=false;detailStatus('Respuesta registrada en historial.');controls();await composer?.confirmRecorded(ticket.requestId);
+   tickets.delete(ticket.r.id);activeTicket=null;renderHistory(rows);updatePreview(rows);busy=false;detailStatus('Respuesta registrada en historial.');controls();await composer?.confirmRecorded(ticket.requestId);void refreshThay();
   }catch{if(sameTicket(ticket)){busy=false;controls();ticket.node.replaceChildren(text('small','Respuesta registrada; historial pendiente. No reenviar.'));detailStatus('No se pudo actualizar el historial. El servidor registró la respuesta. No reenvíes; actualiza esta conversación.');}}
  }
  async function command(action){
@@ -152,3 +177,5 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
 }
 window.cl360SaasMessenger={mount};
 })();
+
+
