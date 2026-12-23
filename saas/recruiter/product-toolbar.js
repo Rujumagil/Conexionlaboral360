@@ -23,11 +23,12 @@ function mount(context,rpc,navigate){
   if(unknown){const missing=expected.filter(s=>!int(counts[s[0]])).map(s=>s[1]);const note=el('p','Sin verificar: '+missing.join(', ')+'.');note.className='toolbar-alert-unknown';list.append(note);}
   if(focused&&!panel.hidden)(Array.from(list.querySelectorAll('button')).find(b=>b.dataset.alertKey===focused)||$('toolbar-alerts-title')).focus({preventScroll:true});
   const allowed=scope.role==='recruiter';message.hidden=!allowed;
-  if(allowed){const verified=int(messageCount);badge(mb,messageCount,verified);const text=verified?'Conversaciones: '+messageCount+' con última entrada sin respuesta registrada':'Conversaciones: últimas entradas sin respuesta aún sin verificar';const extra=verified&&int(excludedTests)&&excludedTests>0?' · excluye '+excludedTests+' prueba(s) verificada(s)':'';message.title=text+extra;message.setAttribute('aria-label',text+extra);}
+  if(allowed){const verified=int(messageCount);badge(mb,messageCount,verified);const origin=context()?.messageMirrored?'Messenger oficial':'Conversaciones';const text=verified?origin+': '+messageCount+' con última entrada sin respuesta registrada':origin+': últimas entradas sin respuesta aún sin verificar';const extra=verified&&int(excludedTests)&&excludedTests>0?' · excluye '+excludedTests+' prueba(s) verificada(s)':'';message.title=text+extra;message.setAttribute('aria-label',text+extra);}
  }
  async function readMessage(n,c){
-  if(c.role!=='recruiter')return;const v=++messageVersion;
-  try{const {data,error}=await rpc('cl360_saas_recruiter_dashboard_capacity',{p_workspace:c.workspace});if(!same(n,c)||v!==messageVersion)return;if(error||!data||data.workspace_id!==c.workspace||data.recruiter_id!==c.user||data.source!=='assigned_capacity_and_verified_last_message_v1'||!int(data.last_inbound_threads)||!int(data.excluded_test_threads))throw Error();messageCount=data.last_inbound_threads;excludedTests=data.excluded_test_threads;paint();}catch{if(same(n,c)&&v===messageVersion){messageCount=excludedTests=null;paint();}}
+  if(c.role!=='recruiter')return;const v=++messageVersion,w=c.messageWorkspace??c.workspace;
+  const sameInbox=()=>same(n,c)&&(context()?.messageWorkspace??context()?.workspace)===w&&v===messageVersion;
+  try{const {data,error}=await rpc('cl360_saas_recruiter_dashboard_capacity',{p_workspace:w});if(!sameInbox())return;if(error||!data||data.workspace_id!==w||data.recruiter_id!==c.user||data.source!=='assigned_capacity_and_verified_last_message_v1'||!int(data.last_inbound_threads)||!int(data.excluded_test_threads))throw Error();messageCount=data.last_inbound_threads;excludedTests=data.excluded_test_threads;paint();}catch{if(sameInbox()){messageCount=excludedTests=null;paint();}}
  }
  async function readLegacy(n,c){
   if(!legacyExpected(c))return;
@@ -36,7 +37,7 @@ function mount(context,rpc,navigate){
  }
  function activate(data){const c=context();if(!c?.active||!c.user||!c.workspace||!['recruiter','supervisor'].includes(c.role))return;const n=++generation;scope={...c};counts={};messageCount=excludedTests=null;root.hidden=bellWrap.hidden=false;const timestamp=$('executive-updated').textContent;refresh.title='Actualizar información'+(timestamp?' · '+timestamp:'');if(data?.counts&&int(data.counts.new??0))counts.new=data.counts.new??0;paint();void readMessage(n,c);void readLegacy(n,c);}
  function setDaily(ws,uid,value){if(!scope||scope.workspace!==ws||scope.user!==uid||!same(generation,scope))return;if(int(value?.overdue_followups))counts.overdue=value.overdue_followups;if(int(value?.open_interviews_in_period))counts.today=value.open_interviews_in_period;paint();}
- function refreshMessage(){if(scope&&same(generation,scope))void readMessage(generation,scope);}
+ function refreshMessage(){if(scope&&same(generation,scope)){messageCount=excludedTests=null;paint();void readMessage(generation,context());}}
  bell.onclick=()=>{if(!scope||bellWrap.hidden||!context()?.active)return;if(!panel.hidden){close(true);return;}paint();panel.hidden=false;bell.setAttribute('aria-expanded','true');$('toolbar-alerts-title').focus({preventScroll:true});};
  closeButton.onclick=()=>close(true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();close(true);}});

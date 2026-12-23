@@ -173,7 +173,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  $('messenger-link').addEventListener('click',()=>void command('link'));$('messenger-unlink').addEventListener('click',()=>void command('unlink'));
  $('messenger-open-candidate').addEventListener('click',()=>{const a=applications().find(x=>x.id===activeLink);if(context()&&detailReady&&!busy&&a)openCandidate(a);});
  async function openById(id){const s=context();if(!s||typeof id!=='string')return false;enter();const expected=s.user+'|'+s.workspace;await loading;const now=context();if(!now||now.user!==s.user||now.workspace!==s.workspace||key!==expected||busy||labelBusy)return false;const r=threads.find(t=>t.id===id);if(!r)return false;await open(r);return context()?.workspace===s.workspace&&context()?.user===s.user&&selected?.id===id&&detailReady;}
- return {enter,reset,openById};
+ return {enter,reset,openById,canSwitch:()=>!busy&&!labelBusy&&!composer?.isPending()};
 }
 window.cl360SaasMessenger={mount};
 })();
