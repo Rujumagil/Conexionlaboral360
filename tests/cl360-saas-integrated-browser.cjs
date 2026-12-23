@@ -104,6 +104,7 @@ await page.locator('[data-calendar-view=week]').click();await page.locator('.cal
 await page.locator('[data-calendar-view=month]').click();await page.locator('.calendar-entry').first().waitFor();await page.locator('.calendar-entry').first().click();await page.locator('#interview-events').getByText('Reprogramación',{exact:false}).waitFor();
 
 await routeArea(page,'candidatos');await page.getByRole('button',{name:'Actividad y seguimiento'}).click();await page.locator('#activity-list').getByText('Reprogramación',{exact:false}).waitFor();await page.locator('#follow-kind').selectOption('documents');await page.locator('#follow-due').fill(dates[4]);await page.getByRole('button',{name:'Crear seguimiento'}).click();await page.locator('.follow-card').waitFor();assert.equal(await page.locator('.follow-card').count(),1);
+const pendingWork=(await rpc(actor(2),'cl360_saas_candidate_workbench',{p_workspace:A})).data.rows[0];assert.equal(pendingWork.id,app);const pendingTask=(await rpc(actor(2),'cl360_saas_followup_snapshot',{p_workspace:A,p_filter:'all',p_page:1,p_application:app})).data.followups[0];assert.equal(pendingWork.due_at,pendingTask.due_at);assert.equal(pendingWork.interview_at,interview.starts_at);
 await routeArea(page,'prioridades');await page.getByRole('button',{name:'Abrir prioridades'}).click();await page.getByText('Desactivados. Actívalos',{exact:false}).waitFor();await page.getByRole('button',{name:'Activar recordatorios internos'}).click();await page.getByText('Entrevista próxima',{exact:true}).waitFor();await page.getByText('Seguimiento próximo',{exact:true}).waitFor();assert.equal(await page.locator('.andy-reminder-card').count(),2);
 await routeArea(page,'reportes');await page.getByRole('button',{name:'Abrir indicadores'}).click();await page.getByText('Sin resultados',{exact:true}).waitFor();const text=await page.locator('#kpi-results').innerText();assert.match(text,/Entrevistas programadas\s+1/);assert.match(text,/Reprogramaciones\s+1/);
 await routeArea(page,'seguimientos');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Completar tarea'}).click();await page.locator('.follow-card').getByText('Completado',{exact:true}).waitFor();await page.waitForFunction(()=>document.querySelectorAll('.andy-reminder-card').length===1);
@@ -146,7 +147,7 @@ assert.equal((await rpc(actor(7),'cl360_saas_advance_application',{p_workspace:A
 assert.equal((await rpc(actor(7),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).error.code,'42501');
 assert.equal((await as(actor(7),"select jsonb_array_length(public.cl360_saas_vacancy_snapshot($1)->'applications') value",[A])),0);
 const sup=await open(actor(7));await routeArea(sup,'candidatos');
-await sup.locator('#person').fill('Solo del Supervisor QA');
+await sup.locator('#candidate-register-open').click();await sup.locator('#person').fill('Solo del Supervisor QA');
 await sup.locator('#phone').fill('5550100117');await sup.locator('#vacancy').selectOption(vac);
 await sup.getByRole('button',{name:'Registrar',exact:true}).click();await sup.locator('#applications').getByText('Solo del Supervisor QA').waitFor();
 assert.doesNotMatch(await sup.locator('#applications').innerText(),/Persona [AB]/);
