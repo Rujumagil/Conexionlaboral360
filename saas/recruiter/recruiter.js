@@ -21,7 +21,7 @@ const vacancyCenter=window.cl360VacancyCenter?.mount(vacancyContext,(name,args)=
 const gcCatalogAdmin=window.cl360GcCatalogAdmin?.mount($("gc-catalog-admin"),vacancyContext,(name,args)=>client.rpc(name,args),()=>snapshot(),v=>vacancyEditor?.open(v));
 const dashboard=window.cl360Dashboard?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='inicio'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>({vacancies:vacancies.length}));
 const candidateWorkbench=window.cl360CandidateWorkbench.mount(()=>({user,workspace,rows}),(name,args)=>client.rpc(name,args),()=>render());
-const gcLegacyWork=window.cl360LegacyWork?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),area:activeWorkbench}),(name,args)=>client.rpc(name,args));
+const gcLegacyWork=window.cl360LegacyWork?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),area:activeWorkbench,candidateCount:rows.length}),(name,args)=>client.rpc(name,args));
 const weeklyHireGoal=window.cl360WeeklyHireGoal?.mount($("weekly-hire-goal"),()=>({user,workspace}),(name,args)=>client.rpc(name,args));
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
 const hideHistory=()=>{hseq++;$('history').hidden=true;$('history-name').textContent='';$('events').replaceChildren();};
