@@ -4,6 +4,12 @@ on:
     paths:
       - 'docs/cl360-gc-web-queue.candidate.sql'
       - 'tests/cl360-gc-web-queue-sql.cjs'
+      - 'docs/cl360-gc-web-v2.candidate.sql'
+      - 'tests/cl360-gc-web-v2-sql.cjs'
+      - 'tests/cl360-gc-web-v2-http.test.mjs'
+      - 'supabase/functions/cl360-gc-web-v2/**'
+      - 'asistente/gc-web-v2/**'
+      - 'saas/recruiter/recruiter.js'
       - '.github/workflows/cl360-gc-web-queue.yml'
 permissions:
   contents: read
@@ -21,3 +27,5 @@ jobs:
           node-version: '24'
       - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1
       - run: node tests/cl360-gc-web-queue-sql.cjs
+      - run: node tests/cl360-gc-web-v2-sql.cjs
+      - run: node --test tests/cl360-gc-web-v2-http.test.mjs

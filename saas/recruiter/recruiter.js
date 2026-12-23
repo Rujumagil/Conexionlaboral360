@@ -83,14 +83,19 @@ async function readWorkbenchToday(n,ws,uid,data){
 }
 let thaySeq=0;
 const webVacancies=Object.freeze({'QUALTIA-PROD':{label:'Qualtia',prefix:'cl360_qualtia_intake_'},'LIVERPOOL-AYUDANTE-CHOFER':{label:'Liverpool',prefix:'cl360_liverpool_intake_'}});
+const gcWebCodes=new Set(['GC-COTO-LA-CIMA','GC-OBRA-SUTAJ','GC-COTO-MAGNOLIAS','GC-COTO-MONTERO','GC-SERVICIO-COLON']);
+const gcWebWorkspace='055b611b-aefe-4f3b-a80e-74042f7ff166';
 const qualQueue=document.createElement('section');
 qualQueue.hidden=true;
 $('thay-queue').after(qualQueue);
 async function loadQualQueue(n,ws,uid,vacancy){
  const valid=()=>n===thaySeq&&ws===workspace&&uid===user&&$('thay-vacancy').value===vacancy;
  const key=vacancies.find(v=>v.id===vacancy)?.code;
- if(!valid()||!Object.hasOwn(webVacancies,key))return;
- const config=webVacancies[key];
+ if(!valid())return;
+ const gc=ws===gcWebWorkspace&&gcWebCodes.has(key);
+ if(!gc&&!Object.hasOwn(webVacancies,key))return;
+ const config=gc?{label:'G&C',prefix:'cl360_gc_web_queue_'}:webVacancies[key];
+ if(gc){try{const ready=await client.rpc('cl360_gc_web_queue_portal_ready',{p_workspace:ws,p_vacancy:vacancy});if(!valid()||ready.error||ready.data!==true)return;}catch{return;}}
  const title=document.createElement('h3'),notice=document.createElement('p'),list=document.createElement('ol');
  title.textContent='Bandeja web de '+config.label; notice.setAttribute('role','status');
  notice.textContent='Consultando postulaciones recibidas…';list.className='workbench-vacancies';
@@ -114,7 +119,10 @@ async function loadQualQueue(n,ws,uid,vacancy){
    };
    const summary=document.createElement('details'),label=document.createElement('summary');
    label.textContent='Resumen de entrevista THAY';summary.append(label);
-   const answers=[
+   const answers=gc?[
+    ['Experiencia',({si:'Declara experiencia',no:'Declara no tener experiencia',prefiero_comentarlo:'Prefiere comentarlo'})[row.screening?.experience_level]||'Por confirmar'],
+    ['Disponibilidad 4×3',({si:'Disponible',no:'No disponible',consultar:'Por confirmar'})[row.screening?.availability]||'Por confirmar']
+   ]:[
     ['Traslado',row.screening?.traslado==='si'?'Puede trasladarse':'Necesita revisar el traslado'],
     ['Experiencia',({si:'Tiene experiencia',no:'No tiene experiencia',comentar:'Prefiere comentarlo'})[row.screening?.experiencia]||'Por confirmar'],
     ['Disponibilidad',row.screening?.disponibilidad==='disponible'?'Puede revisar horarios':'Necesita confirmar horario']
