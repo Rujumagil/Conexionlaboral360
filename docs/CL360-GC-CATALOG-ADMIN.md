@@ -14,3 +14,5 @@ Astrid tiene rol core chat_agent, SaaS recruiter, legacy manager; sustituir los 
 - Rollback: primero revocar capacidad exacta, conservar fichas y auditoría, revertir interfaz si necesario. No borrar fichas usadas ni cambiar sus estados automáticamente; no eliminar ni mover datos históricos. No ampliar permisos a otros.
 
 Pruebas fixture: dos empresas y dos actores (incluido otro recruiter de G&C); acceso inactivo/activo/denegado, provision service-only, lote 5x10, idempotencia, conflicto, asignación propia, falta de permiso genérico admin/team, operaciones de catálogo, revocación, roles y legacy intactos; Chromium sobre componente de interfaz aislado con servicios ficticios y guard de cambio de empresa. CI no usa ningún dato/credencial de producción.
+
+Rebase sobre #197 integrado: el nuevo panel mantiene puente y recepción web anterior visible; conciliar catálogo no basta para conmutar el default. CI previa 14/14, repetir sobre head exacto antes de revisión.
