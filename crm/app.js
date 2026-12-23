@@ -3456,22 +3456,51 @@ let activeView="inicio",threads=[],messages=[],activeConversationId=null,convers
 // Dedicated G&C workspace, displayed separately from legacy CL360 records.
 function mountGcLegacyInbox({client,getActor,isActive,host}){
  const workspace="055b611b-aefe-4f3b-a80e-74042f7ff166",authorizedActor="757925c7-5dc1-4a29-bdd8-f96e5d2dda0e";
- if(!host||!client?.auth)return {load:async()=>{},reset:()=>{}};
+ if(!host||!client?.auth)return {load:async()=>{},reset:()=>{},showLegacy:()=>{}};
  const create=(tag,value="",className="")=>{const e=document.createElement(tag);e.textContent=value;if(className)e.className=className;return e;};
  const panel=create("section","","panel hide");
  panel.id="gc-legacy-messenger";panel.hidden=true;panel.setAttribute("aria-label","Bandeja G&C Seguridad Privada RH");
- const head=create("div","","panel-head"),heading=create("div"),title=create("h2","G&C Seguridad Privada RH · Messenger"),hint=create("p","Bandeja actual de Facebook asignada a tu cuenta. El historial anterior de CL360 permanece separado abajo.","small");
+ const head=create("div","","panel-head"),heading=create("div"),title=create("h2","G&C Seguridad Privada RH · Messenger"),hint=create("p","Bandeja actual de Facebook asignada a tu cuenta.","small");
  heading.append(title,hint);
  const actions=create("div","","chat-actions"),refresh=create("button","Actualizar G&C","btn ghost"),link=create("a","Abrir espacio G&C completo ↗","btn yellow");
  refresh.type="button";link.href="../saas/recruiter/#conversaciones";link.target="_blank";link.rel="noopener noreferrer";link.hidden=true;
  actions.append(refresh,link);head.append(heading,actions);
  const status=create("p","","small"),layout=create("div","","inbox-layout");
  status.id="gc-legacy-status";status.setAttribute("role","status");
- const list=create("section","","inbox-list"),history=create("section","","chat-pane");
- list.id="gc-legacy-list";history.id="gc-legacy-history";list.setAttribute("aria-label","Conversaciones de G&C");history.setAttribute("aria-label","Historial G&C");
- layout.append(list,history);panel.append(head,status,layout);
- const legacyLayout=host.querySelector(".inbox-layout");if(legacyLayout)legacyLayout.before(panel);else host.append(panel);
- let generation=0,rows=[],selected=null,reading=false,composer=null,composerLoad=null;
+ const list=create("section","","inbox-list"),chatColumn=create("section","","chat-pane gc-messenger-chat"),history=create("div","","gc-messenger-history");
+ list.id="gc-legacy-list";history.id="gc-legacy-history";chatColumn.id="gc-messenger-chat";
+ list.setAttribute("aria-label","Conversaciones de G&C");chatColumn.setAttribute("aria-label","Historial y respuesta G&C");
+ chatColumn.append(history);layout.append(list,chatColumn);panel.append(head,status,layout);
+ const legacyLayout=host.querySelector(".inbox-layout");
+ const legacyParts=[...host.children].filter(x=>x===legacyLayout||x.matches(".page-intro,.inbox-hint"));
+ const nav=create("div","","chat-actions"),switchInbox=create("button","Conversaciones anteriores","btn ghost"),message=create("span","","small");
+ nav.id="gc-inbox-view-selector";nav.hidden=true;nav.classList.add("hide");nav.setAttribute("role","group");nav.setAttribute("aria-label","Elegir bandeja de Mensajes");
+ message.setAttribute("role","status");switchInbox.type="button";
+ if(legacyLayout){if(!legacyLayout.id)legacyLayout.id="crm-legacy-messages-layout";switchInbox.setAttribute("aria-controls",legacyLayout.id);}
+ nav.append(switchInbox,message);if(legacyLayout){legacyLayout.before(nav,panel);}else host.append(nav,panel);
+ const initialMode=new URLSearchParams(location.search).get("inbox")==="anteriores"?"legacy":"gc";
+ let generation=0,rows=[],selected=null,reading=false,composer=null,composerLoad=null,mode=initialMode,authorized=false;
+ function display(){
+  const showGc=authorized&&mode==="gc";
+  panel.hidden=!showGc;panel.classList.toggle("hide",!showGc);
+  for(const el of legacyParts){el.hidden=showGc;el.classList.toggle("hide",showGc);}
+  nav.hidden=!authorized;nav.classList.toggle("hide",!authorized);
+  switchInbox.textContent=mode==="legacy"?"Volver a G&C":"Conversaciones anteriores";
+  switchInbox.setAttribute("aria-expanded",String(authorized&&mode==="legacy"));
+  message.textContent=mode==="legacy"?"Historial anterior": "";
+ }
+ function cancelCanonical(){
+  composer?.reset();generation++;reading=false;selected=null;rows=[];list.replaceChildren();history.replaceChildren();status.textContent="";link.hidden=true;refresh.disabled=false;
+ }
+ function showLegacy(){
+  if(!validActor()||mode==="legacy")return;
+  if(authorized)cancelCanonical();mode="legacy";display();
+ }
+ switchInbox.addEventListener("click",()=>{
+  if(!authorized||!validActor())return;
+  if(mode==="gc")showLegacy();
+  else{mode="gc";display();void load();}
+ });
  function loadComposer(){
   if(location.origin!=="https://conexionlaboral360.app")return Promise.resolve(null);
   if(window.cl360MessengerComposer)return Promise.resolve(window.cl360MessengerComposer);
@@ -3496,8 +3525,7 @@ function mountGcLegacyInbox({client,getActor,isActive,host}){
  const validRows=x=>Array.isArray(x)&&x.length<=300&&x.every(r=>r&&uuid(r.id)&&typeof r.display_name==="string"&&(r.last_message_preview==null||typeof r.last_message_preview==="string"))&&new Set(x.map(r=>r.id)).size===x.length;
  const validHistory=x=>Array.isArray(x)&&x.length<=150&&x.every(m=>m&&uuid(m.id)&&["incoming","outgoing","internal"].includes(m.direction)&&(m.body==null||typeof m.body==="string"))&&new Set(x.map(m=>m.id)).size===x.length;
  function reset(){
-  composer?.reset();generation++;reading=false;selected=null;rows=[];list.replaceChildren();history.replaceChildren();status.textContent="";link.hidden=true;
-  panel.hidden=true;panel.classList.add("hide");refresh.disabled=false;
+  cancelCanonical();mode=initialMode;authorized=false;display();
  }
  function fail(n,message){
   if(!current(n))return;composer?.reset();rows=[];selected=null;list.replaceChildren();history.replaceChildren();link.hidden=true;status.textContent=message;
@@ -3533,15 +3561,16 @@ function mountGcLegacyInbox({client,getActor,isActive,host}){
   }catch{if(current(n)&&selected===id){history.replaceChildren(create("p","No se pudo verificar el historial. Actualiza G&C.","empty"));}}
  }
  async function load(){
-  if(!validActor()){reset();return;}if(reading)return;
+  if(!validActor()){reset();return;}if(reading||authorized&&mode==="legacy")return;
   composer?.reset();const n=++generation,prior=selected;reading=true;refresh.disabled=true;
-  panel.hidden=false;panel.classList.remove("hide");status.textContent="Verificando espacio y conversaciones asignadas…";
+  status.textContent="Verificando espacio y conversaciones asignadas…";
   rows=[];selected=null;list.replaceChildren();history.replaceChildren();link.hidden=true;
   try{
    const verified=await verifyActor();if(!current(n))return;if(!verified){reset();return;}
    const membership=await client.rpc("cl360_saas_my_workspaces");
    if(!current(n))return;
-   if(membership.error||!Array.isArray(membership.data)||!membership.data.some(x=>x?.id===workspace&&x.role==="recruiter"))throw Error("scope unavailable");
+   if(membership.error||!Array.isArray(membership.data)||!membership.data.some(x=>x?.id===workspace&&x.role==="recruiter")){reset();return;}
+   authorized=true;display();if(mode==="legacy")return;
    const {data,error}=await client.rpc("cl360_saas_messenger_my_inbox",{p_workspace:workspace,p_conversation:null});
    if(!current(n))return;
    if(error||!validRows(data))throw Error("inbox unavailable");
@@ -3554,7 +3583,7 @@ function mountGcLegacyInbox({client,getActor,isActive,host}){
  }
  refresh.addEventListener("click",()=>void load());
  client.auth.onAuthStateChange?.((_event,session)=>{if(session?.user?.id!==authorizedActor)reset();});
- return {load,reset};
+ return {load,reset,showLegacy};
 }
 const gcLegacyInbox=mountGcLegacyInbox({client:db,getActor:()=>canLoad?user?.id:null,isActive:()=>activeView==="conversaciones",host:$("view-conversaciones")});
 
@@ -4047,6 +4076,7 @@ function renderInbox(){
  });
 }
 async function openConversation(id){
+ gcLegacyInbox.showLegacy();
  activeConversationId=id;
  renderInbox();
  const current=threads.find(t=>t.id===id);

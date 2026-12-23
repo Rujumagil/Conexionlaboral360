@@ -32,9 +32,9 @@ function fakeScript(uid){
   }}};
  }.toString()+")("+JSON.stringify(uid)+","+JSON.stringify(actor)+","+JSON.stringify(workspace)+","+JSON.stringify(older)+","+JSON.stringify(newer)+","+JSON.stringify(legacy)+");";
 }
-async function open(browser,uid,staff=null){
+async function open(browser,uid,staff=null,suffix="",viewport={width:390,height:844}){
  const site=staff?'https://conexionlaboral360.app':BASE;
- const page=await browser.newPage({viewport:{width:390,height:844}});
+ const page=await browser.newPage({viewport});
  await page.route("**/*",async route=>{
   const u=new URL(route.request().url());
   if(u.origin===BASE)return route.continue();
@@ -58,16 +58,35 @@ async function open(browser,uid,staff=null){
   if(u.hostname.endsWith(".supabase.co"))return route.fulfill({status:200,contentType:"application/json",body:"{}"});
   return route.abort();
  });
- await page.goto(site+"/crm/conversaciones/",{waitUntil:"domcontentloaded"});
+ await page.goto(site+"/crm/conversaciones/"+suffix,{waitUntil:"domcontentloaded"});
  await page.locator("#dashboard").waitFor({state:"visible",timeout:15000});
  return page;
+}
+async function assertComposerLayout(page,desktop){
+ const column=page.locator("#gc-messenger-chat"),timeline=page.locator("#gc-legacy-history .chat-timeline"),composer=column.locator(".messenger-composer"),box=composer.getByLabel("Mensaje",{exact:true}),btn=composer.getByRole("button",{name:"Enviar respuesta"});
+ await composer.waitFor({state:"visible"});
+ const [outer,history,inner,field,send]=await Promise.all([column,timeline,composer,box,btn].map(x=>x.boundingBox()));
+ assert.ok([outer,history,inner,field,send].every(Boolean));
+ assert.ok(inner.x>=outer.x-1&&inner.x+inner.width<=outer.x+outer.width+1);
+ assert.ok(inner.y>=history.y+history.height-1&&inner.y+inner.height<=outer.y+outer.height+1);
+ if(desktop)assert.ok(send.x>=field.x+field.width&&Math.abs(send.y+send.height-field.y-field.height)<2);
+ else assert.ok(send.y>=field.y+field.height&&Math.abs(send.width-field.width)<2);
 }
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||"/usr/bin/google-chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
  try{
   const page=await open(browser,actor),panel=page.locator("#gc-legacy-messenger");
   await panel.waitFor({state:"visible"});await panel.getByText("2 conversaciones autorizadas de G&C.").waitFor();
-  await page.locator("#inbox-threads").getByText("Contacto histórico QA").waitFor();
+  const oldLayout=page.locator("#crm-legacy-messages-layout"),selector=page.locator("#gc-inbox-view-selector");
+  await oldLayout.waitFor({state:"hidden"});
+  assert.equal(await selector.getByRole("button",{name:"Conversaciones anteriores"}).getAttribute("aria-expanded"),"false");
+  await selector.getByRole("button",{name:"Conversaciones anteriores"}).click();
+  await panel.waitFor({state:"hidden"});
+  await oldLayout.getByText("Contacto histórico QA").waitFor();
+  assert.equal(await selector.getByRole("button",{name:"Volver a G&C"}).getAttribute("aria-expanded"),"true");
+  await selector.getByRole("button",{name:"Volver a G&C"}).click();
+  await panel.getByText("2 conversaciones autorizadas de G&C.").waitFor();
+  await oldLayout.waitFor({state:"hidden"});
   assert.equal(await panel.locator("#gc-legacy-list button").first().locator("strong").textContent(),"Contacto nuevo QA");
   await panel.getByRole("button",{name:/Contacto nuevo QA/}).click();
   await panel.getByText("<b>Texto ficticio visible sin HTML</b>",{exact:true}).waitFor();
@@ -77,14 +96,17 @@ async function open(browser,uid,staff=null){
   await page.evaluate(()=>{window.__gcTest.historyHold=true});
   await panel.getByRole("button",{name:/Contacto anterior QA/}).click();
   await page.waitForFunction(()=>typeof window.__gcTest.releaseHistory==="function");
-  await page.evaluate(()=>document.querySelector('[data-nav="inicio"]').click());
+  await selector.getByRole("button",{name:"Conversaciones anteriores"}).click();
   await page.evaluate(()=>window.__gcTest.releaseHistory());
   await panel.waitFor({state:"hidden"});assert.equal(await panel.locator("#gc-legacy-history").textContent(),"");
-  await page.evaluate(()=>{window.__gcTest.historyHold=false;document.querySelector('[data-nav="conversaciones"]').click()});
+  await page.evaluate(()=>{window.__gcTest.historyHold=false;});
+  await oldLayout.getByText("Contacto histórico QA").waitFor();
+  await selector.getByRole("button",{name:"Volver a G&C"}).click();
   await panel.getByText("2 conversaciones autorizadas de G&C.").waitFor();
   await page.evaluate(()=>{window.__gcTest.allowed=false});
   await panel.getByRole("button",{name:"Actualizar G&C"}).click();
-  await panel.getByText("No se pudo verificar la bandeja G&C. Intenta actualizar.").waitFor();
+  await panel.waitFor({state:"hidden"});
+  await selector.waitFor({state:"hidden"});
   assert.equal(await panel.locator("#gc-legacy-list button").count(),0);
   assert.equal(await panel.locator("#gc-legacy-history").textContent(),"");
   assert.ok(await page.locator("#inbox-threads").getByText("Contacto histórico QA").isVisible());
@@ -94,7 +116,13 @@ async function open(browser,uid,staff=null){
   const other=await open(browser,"88888888-8888-4888-8888-888888888888");
   await other.locator("#gc-legacy-messenger").waitFor({state:"hidden"});
   assert.equal(await other.evaluate(()=>window.__gcTest.calls.filter(x=>x.name==="cl360_saas_messenger_my_inbox").length),0);
+  assert.ok(await other.locator("#inbox-threads").getByText("Contacto histórico QA").isVisible());
   await other.close();
+  const deep=await open(browser,actor,null,"?inbox=anteriores");
+  await deep.getByRole("button",{name:"Volver a G&C"}).waitFor();
+  await deep.locator("#gc-legacy-messenger").waitFor({state:"hidden"});
+  assert.ok(await deep.locator("#inbox-threads").getByText("Contacto histórico QA").isVisible());
+  await deep.close();
   const staff={submissions:[]},manual=await open(browser,actor,staff),manualPanel=manual.locator("#gc-legacy-messenger");
   await manualPanel.getByRole("button",{name:/Contacto anterior QA/}).click();
   await manualPanel.getByText(/La opción de responder aparece/).waitFor();
@@ -102,15 +130,32 @@ async function open(browser,uid,staff=null){
   await manualPanel.getByRole("button",{name:/Contacto nuevo QA/}).click();
   await manualPanel.getByText(/tú tomas el control/).waitFor();
   await manualPanel.getByText(/Ventana Messenger:/).waitFor();
+  await assertComposerLayout(manual,false);
+  await manualPanel.getByLabel("Mensaje",{exact:true}).fill("No se debe conservar");
+  await manual.getByRole("button",{name:"Conversaciones anteriores"}).click();
+  await manualPanel.waitFor({state:"hidden"});
+  assert.equal(staff.submissions.length,0);
+  await manual.getByRole("button",{name:"Volver a G&C"}).click();
+  await manualPanel.getByRole("button",{name:/Contacto nuevo QA/}).click();
+  await manualPanel.getByLabel("Mensaje",{exact:true}).waitFor({state:"visible"});
+  assert.equal(await manualPanel.getByLabel("Mensaje",{exact:true}).inputValue(),"");
   await manualPanel.getByLabel("Mensaje",{exact:true}).fill("Respuesta manual ficticia");
   assert.equal(staff.submissions.length,0);
-  await manualPanel.getByRole("button",{name:"Enviar respuesta"}).click();
+  await manualPanel.getByLabel("Mensaje",{exact:true}).focus();
+  await manual.keyboard.press("Tab");
+  assert.equal(await manualPanel.getByRole("button",{name:"Enviar respuesta"}).evaluate(b=>document.activeElement===b),true);
+  await manual.keyboard.press("Space");
   await manualPanel.getByText(/No reenviar/).waitFor();
   assert.equal(staff.submissions.length,1);
   assert.equal(staff.submissions[0].conversationId,newer);
   assert.equal(staff.submissions[0].body,"Respuesta manual ficticia");
   assert.equal(await manualPanel.getByRole("button",{name:"Enviar respuesta"}).isDisabled(),true);
   await manual.close();
+  const desktopStaff={submissions:[]},desktop=await open(browser,actor,desktopStaff,"",{width:1440,height:950});
+  await desktop.locator("#gc-legacy-messenger").getByRole("button",{name:/Contacto nuevo QA/}).click();
+  await assertComposerLayout(desktop,true);
+  assert.equal(desktopStaff.submissions.length,0);
+  await desktop.close();
   console.log("Legacy G&C: latest canonical list, read-only history, separate legacy, navigation race and denial PASS");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
