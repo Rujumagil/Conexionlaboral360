@@ -1,0 +1,7 @@
+# G&C · historial anterior en el centro moderno
+- Sólo consulta del origen; no traslada, duplica, modifica ni elimina ningún dato.
+- Exacta cuenta Astrid, membresía G&C canónica recruiter + chat_agent, perfil anterior y membresía activa. SECURITY INVOKER conserva las políticas RLS anteriores. El permiso no se extiende a todo el equipo por tener rol manager.
+- Candidatos muestra registros semanales de origen y expedientes web separados; Agenda lista citas con fecha, Seguimientos muestra tareas y actividad con enlace al expediente asignado; Inicio y Reportes muestran conteos previos usando fecha efectiva de contratación y cita en America/Mexico_City. Contratado se cuenta sólo con marca SI/SÍ y fecha; no se inventa estado y no se transforma una fila en una persona.
+- Las filas nunca se suman a KPI canónicos; una identidad no vinculada no puede deduplicarse con seguridad. Si otra cuenta pudiera corresponder a Astrid, se requiere confirmación y vinculación auditable separada antes de ampliar alcance. No se modifica owner ni cliente.
+- Los enlaces gestionan en las secciones anteriores. Nuevas postulaciones web continúan en CRM anterior; gate de entrada canónica sigue cerrado.
+- Migration candidate: aplicar sólo después de aprobar pruebas y revisar ACLs/RLS. Rollback: REVOKE EXECUTE a authenticated o revertir script del panel sin borrar registros. Ninguna tabla/rol de producción se modifica.
