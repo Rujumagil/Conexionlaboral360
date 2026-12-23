@@ -54,12 +54,20 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  }
  function validList(data){return Array.isArray(data)&&data.length<=300&&data.every(r=>r&&typeof r.id==='string'&&typeof r.display_name==='string'&&(r.last_message_preview==null||typeof r.last_message_preview==='string'))&&new Set(data.map(r=>r.id)).size===data.length;}
  function validHistory(data){return Array.isArray(data)&&data.length<=150&&data.every(r=>r&&typeof r.id==='string'&&(r.body==null||typeof r.body==='string')&&['incoming','outgoing','internal','system'].includes(r.direction))&&new Set(data.map(r=>r.id)).size===data.length;}
+ async function fetchSidebar(s,n){
+  const [inbox,labels]=await Promise.all([rpc('cl360_saas_messenger_my_inbox',{p_workspace:s.workspace,p_conversation:null}),Promise.resolve().then(()=>rpc('cl360_saas_my_conversation_labels',{p_workspace:s.workspace})).catch(()=>({error:true}))]);if(!matches(n,s))return null;
+  if(!inbox||inbox.error||!validList(inbox.data))throw Object.assign(Error('sidebar'),{code:inbox?.error?.code});
+  return {data:inbox.data,labels};
+ }
+ function applySidebar(result,s){const {data,labels}=result,top=list.scrollTop;threads=data;labelRows.clear();labelsReady=false;
+  const l=labels?.data;if(!labels?.error&&l?.workspace_id===s.workspace&&l.recruiter_id===s.user&&l.channel==='messenger'&&Array.isArray(l.labels)&&l.labels.length<=300&&l.labels.every(r=>r&&typeof r.conversation_id==='string'&&validTag(r.label)&&Number.isInteger(r.version)&&r.version>0)&&new Set(l.labels.map(r=>r.conversation_id)).size===l.labels.length){labelsReady=true;for(const row of l.labels)if(threads.some(t=>t.id===row.conversation_id))labelRows.set(row.conversation_id,row);}
+  if(!labelsReady)labelFilter.value='all';if(selected){selected=threads.find(t=>t.id===selected.id)||selected;labelEditor.value=labelValue(selected)||'';labelStatus.textContent=labelsReady?'No modifica la etapa ATS.':'Etiquetas no verificadas.';}
+  renderList();list.scrollTop=top;status(data.length?data.length+' conversaciones visibles.'+(!labelsReady?' Etiquetas aún sin verificar.':''):'No hay conversaciones habilitadas en este espacio.');
+ }
  async function load(){
   const s=context();if(!s||busy)return;const n=++generation;threads=[];labelRows.clear();labelsReady=false;list.replaceChildren();resetDetail();status('Consultando conversaciones autorizadas…');
-  try{const [{data,error},labels]=await Promise.all([rpc('cl360_saas_messenger_my_inbox',{p_workspace:s.workspace,p_conversation:null}),Promise.resolve().then(()=>rpc('cl360_saas_my_conversation_labels',{p_workspace:s.workspace})).catch(()=>({error:true}))]);if(!matches(n,s))return;if(error||!validList(data))throw Error();
-   threads=data;const l=labels?.data;if(!labels?.error&&l?.workspace_id===s.workspace&&l.recruiter_id===s.user&&l.channel==='messenger'&&Array.isArray(l.labels)&&l.labels.length<=300&&l.labels.every(r=>r&&typeof r.conversation_id==='string'&&validTag(r.label)&&Number.isInteger(r.version)&&r.version>0)&&new Set(l.labels.map(r=>r.conversation_id)).size===l.labels.length){labelsReady=true;for(const row of l.labels)if(threads.some(t=>t.id===row.conversation_id))labelRows.set(row.conversation_id,row);}
-   if(!labelsReady)labelFilter.value='all';renderList();status(data.length?data.length+' conversaciones visibles.'+(!labelsReady?' Etiquetas aún sin verificar.':''):'No hay conversaciones habilitadas en este espacio.');onUpdated();
-  }catch{if(matches(n,s)){threads=[];list.replaceChildren();resetDetail();status('No se pudo verificar la bandeja. No se muestran datos anteriores.');}}
+  try{const result=await fetchSidebar(s,n);if(!result||!matches(n,s))return;applySidebar(result,s);onUpdated();}
+  catch{if(matches(n,s)){threads=[];list.replaceChildren();resetDetail();status('No se pudo verificar la bandeja. No se muestran datos anteriores.');}}
  }
  function enter(){const s=context();if(!s){reset();status('Disponible únicamente para reclutadores autorizados.');return;}const k=s.user+'|'+s.workspace;if(key===k)return;reset();key=k;loading=load();}
  async function open(r,after=''){
@@ -129,10 +137,11 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  labelFilter.addEventListener('change',renderList);labelEditor.addEventListener('change',controls);labelSave.addEventListener('click',()=>void saveLabel());
  $('inbox-back').addEventListener('click',()=>{if(busy||labelBusy)return;const id=selected?.id;generation++;resetDetail();renderList();if(id){const button=Array.from(list.querySelectorAll('button')).find(b=>b.dataset.threadId===id);button?.focus();}});
  async function refreshSelection(){const s=context(),r=selected,n=generation;if(!s||busy||labelBusy||composer?.isPending())return;if(!r){await load();return;}
-  if(activeTicket?.state==='accepted'){await refreshAfterSend(r,activeTicket);return;}
-  busy=true;controls();composer?.suspend('Verificando historial y autorización…');
-  try{const rows=await readSelected(r,s,n);if(!rows||!matches(n,s)||selected?.id!==r.id)return;renderHistory(rows);updatePreview(rows);detailStatus(activeTicket?.state==='uncertain'?'Historial actualizado; resultado anterior sin confirmar. No reenviar.':'Historial autorizado actualizado.');busy=false;controls();await composer?.recheck();}
-  catch{if(matches(n,s)&&selected?.id===r.id){busy=false;controls();composer?.suspend('Historial no verificado. No se puede enviar.');detailStatus('No se pudo comprobar el historial. Intenta actualizar antes de enviar.');}}
+  busy=true;controls();composer?.suspend('Verificando bandeja, historial y autorización…');status('Actualizando conversaciones autorizadas…');
+  try{const result=await fetchSidebar(s,n);if(!result||!matches(n,s)||selected?.id!==r.id)return;applySidebar(result,s);
+   if(activeTicket?.state==='accepted'){await refreshAfterSend(r,activeTicket);return;}
+   const rows=await readSelected(r,s,n);if(!rows||!matches(n,s)||selected?.id!==r.id)return;renderHistory(rows);updatePreview(rows);detailStatus(activeTicket?.state==='uncertain'?'Historial actualizado; resultado anterior sin confirmar. No reenviar.':'Historial autorizado actualizado.');busy=false;controls();await composer?.recheck();}
+  catch(e){if(matches(n,s)&&selected?.id===r.id){if(e?.code==='42501'){reset();status('El acceso a esta bandeja ya no está disponible.');return;}busy=false;controls();composer?.suspend('Historial no verificado. No se puede enviar.');status('No se confirmó la actualización completa de la bandeja.');detailStatus('No se pudo comprobar la actualización. Intenta actualizar antes de enviar.');}}
  }
  $('messenger-refresh').addEventListener('click',()=>void refreshSelection());$('messenger-search').addEventListener('input',renderList);
  choice.addEventListener('change',()=>{confirmBox.checked=false;controls();});confirmBox.addEventListener('change',controls);
