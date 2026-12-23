@@ -37,3 +37,5 @@ Plan de preparación:
 5. Rollback de interfaz: revertir la ruta/bridge; no borrar registros, permisos, auditoría ni expedientes. Si vacantes ya vinculadas a aplicaciones, no eliminarlas. Los registros legacy permanecen en su fuente. 
 
 Tests: helper de ruta puro, navegador Chromium con dos empresas y actores, catálogo incompleto/completo, selección de empresa, historial legacy, acceso móvil, legacy-only y no autorizado. Los tests existentes de SaaS usan SQL aislado con dos tenants. No se ha modificado producción ni enviado mensaje alguno.
+
+CI apilada anterior: 19/19 aprobadas. La rama se rebasa sobre el main que ya contiene #196; la validación exacta posterior a este rebase se vuelve a ejecutar antes de integrar.
