@@ -32,16 +32,33 @@ function fakeScript(uid){
   }}};
  }.toString()+")("+JSON.stringify(uid)+","+JSON.stringify(actor)+","+JSON.stringify(workspace)+","+JSON.stringify(older)+","+JSON.stringify(newer)+","+JSON.stringify(legacy)+");";
 }
-async function open(browser,uid){
+async function open(browser,uid,staff=null){
+ const site=staff?'https://conexionlaboral360.app':BASE;
  const page=await browser.newPage({viewport:{width:390,height:844}});
- await page.route("**/*",route=>{
+ await page.route("**/*",async route=>{
   const u=new URL(route.request().url());
   if(u.origin===BASE)return route.continue();
+  if(staff&&u.origin===site){
+   return route.fulfill({response:await route.fetch({url:BASE+u.pathname+u.search})});
+  }
+  if(staff&&u.origin==='https://app.proyectocompas.app'&&u.pathname.startsWith('/api/cl360/saas/messenger/')){
+   const headers={"access-control-allow-origin":site,"access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"content-type, authorization"};
+   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+   const data=route.request().postDataJSON();
+   assert.equal(route.request().headers().authorization,'Bearer synthetic');
+   assert.equal(data.workspaceId,workspace);assert.ok([older,newer].includes(data.conversationId));
+   if(u.pathname.endsWith('/availability')){
+    const stamp=new Date(Date.now()+300000).toISOString();
+    return route.fulfill({status:200,headers,json:data.conversationId===newer?{canSend:true,windowClosesAt:stamp,scopeClosesAt:stamp,operatorMode:'GC_STAFF'}:{canSend:false,reason:'NOT_AUTHORIZED'}});
+   }
+   staff.submissions.push(data);
+   return route.fulfill({status:202,headers,json:{outcome:'DELIVERY_UNCONFIRMED'}});
+  }
   if(u.hostname==="cdn.jsdelivr.net"&&u.pathname.includes("supabase-js"))return route.fulfill({status:200,contentType:"application/javascript",body:fakeScript(uid)});
   if(u.hostname.endsWith(".supabase.co"))return route.fulfill({status:200,contentType:"application/json",body:"{}"});
   return route.abort();
  });
- await page.goto(BASE+"/crm/conversaciones/",{waitUntil:"domcontentloaded"});
+ await page.goto(site+"/crm/conversaciones/",{waitUntil:"domcontentloaded"});
  await page.locator("#dashboard").waitFor({state:"visible",timeout:15000});
  return page;
 }
@@ -78,6 +95,22 @@ async function open(browser,uid){
   await other.locator("#gc-legacy-messenger").waitFor({state:"hidden"});
   assert.equal(await other.evaluate(()=>window.__gcTest.calls.filter(x=>x.name==="cl360_saas_messenger_my_inbox").length),0);
   await other.close();
+  const staff={submissions:[]},manual=await open(browser,actor,staff),manualPanel=manual.locator("#gc-legacy-messenger");
+  await manualPanel.getByRole("button",{name:/Contacto anterior QA/}).click();
+  await manualPanel.getByText(/La opción de responder aparece/).waitFor();
+  await manualPanel.getByRole("heading",{name:"Responder por Messenger"}).waitFor({state:"hidden"});
+  await manualPanel.getByRole("button",{name:/Contacto nuevo QA/}).click();
+  await manualPanel.getByText(/tú tomas el control/).waitFor();
+  await manualPanel.getByText(/Ventana Messenger:/).waitFor();
+  await manualPanel.getByLabel("Mensaje",{exact:true}).fill("Respuesta manual ficticia");
+  assert.equal(staff.submissions.length,0);
+  await manualPanel.getByRole("button",{name:"Enviar respuesta"}).click();
+  await manualPanel.getByText(/No reenviar/).waitFor();
+  assert.equal(staff.submissions.length,1);
+  assert.equal(staff.submissions[0].conversationId,newer);
+  assert.equal(staff.submissions[0].body,"Respuesta manual ficticia");
+  assert.equal(await manualPanel.getByRole("button",{name:"Enviar respuesta"}).isDisabled(),true);
+  await manual.close();
   console.log("Legacy G&C: latest canonical list, read-only history, separate legacy, navigation race and denial PASS");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
