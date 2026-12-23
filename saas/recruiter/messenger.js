@@ -9,7 +9,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null){
  const text=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
  function context(){const s=scope();return s.user&&s.workspace&&s.role==='recruiter'&&s.active?s:null;}
  function matches(n,s){const now=context();return n===generation&&now?.user===s.user&&now?.workspace===s.workspace;}
- const composer=window.cl360MessengerComposer?.mount({history,context,selected:()=>selected,transport:sendTransport,onRecorded:r=>void open(r,'Respuesta registrada en historial.')});
+ const composer=window.cl360MessengerComposer?.mount({history,context,selected:()=>selected,transport:sendTransport,onRecorded:r=>void refreshAfterSend(r)});
  function resetDetail(){composer?.reset();selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');controls();}
  function reset(){generation++;key=null;threads=[];list.replaceChildren();$('messenger-search').value='';resetDetail();status('');}
  function controls(){
@@ -60,6 +60,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null){
    detailReady=true;detailStatus(after||'Historial autorizado actualizado.');controls();void composer?.open(s,r);
   }catch{if(matches(n,s)){resetDetail();renderList();status('No se pudo verificar el historial o expediente. Actualiza la bandeja.');}}
  }
+ async function refreshAfterSend(r){const s=context(),n=generation;if(!s||selected?.id!==r.id)return;await load();if(!matches(n+1,s))return;const updated=threads.find(t=>t.id===r.id);if(updated)await open(updated,'Respuesta registrada en historial.');}
  async function command(action){
   const s=context(),r=selected,application=action==='unlink'?activeLink:choice.value;
   if(!s||!r||!detailReady||busy||!confirmBox.checked||!application||!applications().some(a=>a.id===application))return;
