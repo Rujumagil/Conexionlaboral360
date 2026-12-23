@@ -13,9 +13,10 @@ const messengerTransport=messengerTransportEndpoint?async(action,payload)=>{
  const r=await fetch(messengerTransportEndpoint+'/'+action,{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});return r.json();
 }:null;
 const messenger=window.cl360SaasMessenger?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='conversaciones'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>rows,a=>{showWorkbench('candidatos',false,true);void history(a);$('history').scrollIntoView({block:'nearest'});},messengerTransport);
+const gcCampaign=window.cl360GcCampaignReport?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='reportes'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args));
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
 const hideHistory=()=>{hseq++;$('history').hidden=true;$('history-name').textContent='';$('events').replaceChildren();};
-function clear(){messenger?.reset();$('recruiter-nav').hidden=true;$('workbench-vacancies-list').replaceChildren();$('workbench-vacancy-count').textContent='0';$('workbench-first-step').hidden=true;$('workbench-pipeline-wrap').hidden=true;$('andy-home-summary').textContent='Revisa tu operación para ver el siguiente paso.';resetThay();supervisor.reset();hideAndyReminders();hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];executiveTotal=0;$('executive-vacancy').options.length=1;$('executive-stage').value='';$('executive-pipeline').replaceChildren();$('executive-updated').textContent='';$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
+function clear(){messenger?.reset();gcCampaign?.reset();$('recruiter-nav').hidden=true;$('workbench-vacancies-list').replaceChildren();$('workbench-vacancy-count').textContent='0';$('workbench-first-step').hidden=true;$('workbench-pipeline-wrap').hidden=true;$('andy-home-summary').textContent='Revisa tu operación para ver el siguiente paso.';resetThay();supervisor.reset();hideAndyReminders();hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];executiveTotal=0;$('executive-vacancy').options.length=1;$('executive-stage').value='';$('executive-pipeline').replaceChildren();$('executive-updated').textContent='';$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
 function resetForm(){pending=null;$('create-form').reset();}
 function resetAuth(){seq++;executivePrevious=null;kpiPrevious=null;user=null;workspace=null;workspaceRoles.clear();busy=false;clear();resetForm();$('workspace').replaceChildren();$('app').hidden=true;$('logout').hidden=true;$('login').hidden=false;}
 function td(tr,text){const x=document.createElement('td');x.textContent=String(text??'—');tr.append(x);return x;}
@@ -168,6 +169,7 @@ function syncWorkbench(){
  $('inicio').classList.toggle('workbench-inner',activeWorkbench!=='inicio');
  document.querySelectorAll('[data-messenger-nav]').forEach(a=>a.hidden=workspaceRoles.get(workspace)!=='recruiter');
  if(activeWorkbench==='conversaciones')messenger?.enter();else messenger?.reset();
+ if(activeWorkbench==='reportes')void gcCampaign?.load();else gcCampaign?.reset();
  document.querySelectorAll('.rail-nav a,.dock-nav a').forEach(a=>{
   if(a.getAttribute('href')==='#'+activeWorkbench)a.setAttribute('aria-current','location');
   else a.removeAttribute('aria-current');

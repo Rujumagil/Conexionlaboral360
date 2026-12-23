@@ -1,0 +1,30 @@
+name: CL360 · Campañas G&C (lectura aislada)
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-saas-gc-campaign-report.sql'
+      - 'tests/cl360-gc-campaign-report.test.mjs'
+      - 'tests/fixtures/cl360-gc-campaign-report-schema.sql'
+      - 'saas/recruiter/gc-campaign-report.js'
+      - 'saas/recruiter/recruiter.js'
+      - 'saas/recruiter/index.html'
+      - '.github/workflows/cl360-saas-gc-campaign-report.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: SQL aislado y verificación de permisos
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.4
+          node --test tests/cl360-gc-campaign-report.test.mjs
+      - name: Verificar sintaxis del panel
+        run: |
+          node --check saas/recruiter/gc-campaign-report.js
+          node --check saas/recruiter/recruiter.js

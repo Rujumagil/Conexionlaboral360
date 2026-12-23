@@ -1,0 +1,17 @@
+create role anon; create role authenticated; create role service_role bypassrls;
+create schema auth; create schema cl360_saas_private;
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('mock.actor',true),'')::uuid$$;
+create function cl360_saas_private.caller_recruitment_role(uuid) returns text language sql stable as $$select 'recruiter'::text$$;
+grant usage on schema auth,cl360_saas_private to authenticated;
+create table public.meta_ad_connections(id uuid primary key,workspace_id uuid,ad_account_id text,status text,currency text,last_synced_at timestamptz);
+create table public.meta_ad_campaigns(id uuid primary key,workspace_id uuid,connection_id uuid,external_campaign_id text,name text,effective_status text,unique(workspace_id,id));
+create table public.meta_ad_insights_daily(workspace_id uuid,connection_id uuid,external_entity_id text,insight_level text,currency text,insight_date date,spend_minor bigint,impressions bigint,clicks bigint);
+create table public.conversations(id uuid,workspace_id uuid,contact_id uuid,assigned_user_id uuid,channel text);
+create table public.conversation_messages(id uuid,workspace_id uuid,conversation_id uuid,contact_id uuid,direction text,external_message_id text,metadata jsonb,sent_at timestamptz);
+create table public.cl360_saas_messenger_thread_access(workspace_id uuid,conversation_id uuid,enabled bool);
+create table public.webhook_receipts(provider text,external_event_id text,page_id text,status text,payload jsonb);
+create table public.messenger_channel_configs(workspace_id uuid,page_id text,status text);
+create table public.contact_channels(workspace_id uuid,contact_id uuid,channel text,external_id text);
+create table public.cl360_saas_messenger_application_links(workspace_id uuid,conversation_id uuid,contact_id uuid,application_id uuid,confirmed_at timestamptz,revoked_at timestamptz);
+create table public.cl360_saas_applications(workspace_id uuid,id uuid,assigned_user_id uuid,created_at timestamptz,stage text,hired_at timestamptz);
+create table public.cl360_saas_interviews(workspace_id uuid,application_id uuid,created_at timestamptz,status text,outcome_at timestamptz);
