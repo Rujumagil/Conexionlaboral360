@@ -1009,3 +1009,17 @@ body{background:#edf2f8}
 #cl360-team-pilot .pilot-connection-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:auto}
 #cl360-team-pilot .pilot-connection-actions .btn{min-height:40px}
 @media(max-width:600px){#cl360-team-pilot .pilot-connection-actions .btn{min-height:44px}}
+
+/* G&C canonical-only manual composer: shared SaaS position/styles stay unchanged. */
+#gc-legacy-messenger .gc-messenger-history{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 1 auto}
+#gc-legacy-messenger .gc-messenger-chat>.messenger-composer{width:100%;box-sizing:border-box;padding:14px clamp(12px,2vw,20px);border-top:1px solid var(--line);background:#fff;margin:0;margin-top:auto}
+#gc-legacy-messenger .messenger-composer h3{margin:0 0 6px}
+#gc-legacy-messenger .messenger-composer p{margin:4px 0;font-size:.84rem}
+#gc-legacy-messenger .messenger-composer form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px 12px;margin-top:10px}
+#gc-legacy-messenger .messenger-composer[hidden],#gc-legacy-messenger .messenger-composer form[hidden]{display:none}
+#gc-legacy-messenger .messenger-composer label{grid-column:1/-1;font-weight:650;font-size:.87rem}
+#gc-legacy-messenger .messenger-composer textarea{width:100%;min-width:0;min-height:76px;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;resize:vertical}
+#gc-legacy-messenger .messenger-composer button{min-height:44px;padding:9px 17px;border:0;border-radius:10px;background:#142e63;color:white;font:inherit;font-weight:650;cursor:pointer}
+#gc-legacy-messenger .messenger-composer button:disabled{opacity:.52;cursor:default}
+#gc-legacy-messenger .messenger-composer :focus-visible{outline:2px solid #285bbf;outline-offset:2px}
+@media(max-width:700px){#gc-legacy-messenger .messenger-composer form{grid-template-columns:minmax(0,1fr)}#gc-legacy-messenger .messenger-composer button{width:100%}}
