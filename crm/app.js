@@ -835,7 +835,7 @@ function showModernRecruiterEntry(choice){
  const home=$("view-inicio");$("cl360-modern-entry")?.remove();if(!home||!choice?.link)return;
  const panel=document.createElement("section"),heading=document.createElement("strong"),body=document.createElement("p"),link=document.createElement("a");
  panel.id="cl360-modern-entry";panel.className="panel";panel.setAttribute("aria-label","Centro de reclutamiento nuevo");
- heading.textContent="Mi centro de reclutamiento";body.textContent=choice.ready?"Abre la experiencia común de Conexión Laboral 360. El historial anterior sigue disponible desde el nuevo centro.":"El nuevo centro ya está disponible para tus conversaciones de G&C. Estamos conciliando las vacantes; la agenda, los reportes y el historial anterior siguen aquí sin cambios.";
+ heading.textContent="Mi centro de reclutamiento";body.textContent=choice.ready?"Abre la experiencia común de Conexión Laboral 360. El historial anterior sigue disponible desde el nuevo centro.":choice.reconciled?"Tus vacantes están conciliadas. La recepción web, la agenda anterior y los reportes siguen aquí durante la transición.":"Estamos conciliando las vacantes. El nuevo centro ya está disponible para tus conversaciones de G&C; la recepción web, agenda anterior y reportes siguen aquí.";
  link.className="btn ghost";link.href=choice.link;link.textContent="Abrir centro de reclutamiento nuevo";panel.append(heading,body,link);home.prepend(panel);
 }
 async function entryDecision(activeUser,membership){
@@ -849,7 +849,8 @@ async function entryDecision(activeUser,membership){
   }
   const {data:identity,error:identityError}=await db.auth.getUser();
   if(identityError||identity?.user?.id!==activeUser.id)return {stale:true};
-  return recruiterEntry.decision({location,member:membership,authorized,source,assigned});
+  // The current cl360-apply web flow still writes to the historical CRM. Never infer canonical readiness from a complete catalogue alone.
+  return recruiterEntry.decision({location,member:membership,authorized,source,assigned,canonicalIntakeReady:false});
  }catch{return null;}
 }
 async function checkAuth(){

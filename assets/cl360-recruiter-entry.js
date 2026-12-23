@@ -25,11 +25,12 @@
  }
  function canonicalUrl(workspace=null){return "/saas/recruiter/"+(workspace===GC?"?workspace="+GC:"")+"#inicio";}
  function plainHome(location){return ["/crm/","/crm","/crm/index.html"].includes(location?.pathname)&&!location?.search&&!location?.hash;}
- function decision({location,member,authorized,source,assigned}){
+ function decision({location,member,authorized,source,assigned,canonicalIntakeReady=false}){
   if(!legacyAllowed(member))return spaces(authorized).length?{redirect:canonicalUrl(),link:null,ready:false}:{redirect:null,link:null,ready:false};
   if(!gcRecruiter(authorized))return {redirect:null,link:null,ready:false};
-  const ready=catalogReady(source,assigned);
-  return {redirect:ready&&plainHome(location)?canonicalUrl(GC):null,link:canonicalUrl(GC),ready};
+  const reconciled=catalogReady(source,assigned);
+  const ready=reconciled&&canonicalIntakeReady===true;
+  return {redirect:ready&&plainHome(location)?canonicalUrl(GC):null,link:canonicalUrl(GC),ready,reconciled};
  }
  function selectWorkspace(authorized,prior,requested){
   const rows=spaces(authorized);

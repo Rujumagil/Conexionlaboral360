@@ -14,10 +14,11 @@ test("dual G&C has explicit bridge even while catalogue incomplete; never blind 
  for(const data of [{source:null},{source:[]},{assigned:[]},{source:[...source,{slug:"new-unmapped",status:"active"}]},{assigned:[...assigned.slice(1)]},{assigned:[...assigned,assigned[0]]}]){
   const d=decide(data);assert.equal(d.redirect,null);assert.equal(d.link,entry.canonicalUrl(entry.GC));assert.equal(d.ready,false);
  }
- assert.equal(decide({}).ready,true);assert.equal(decide({}).redirect,entry.canonicalUrl(entry.GC));
+ assert.equal(decide({}).reconciled,true);assert.equal(decide({}).ready,false);assert.equal(decide({}).redirect,null);
+ assert.equal(decide({canonicalIntakeReady:true}).ready,true);assert.equal(decide({canonicalIntakeReady:true}).redirect,entry.canonicalUrl(entry.GC));
 });
 test("deep links, explicit legacy, agenda and bookmarks stay on historical screen",()=>{
- for(const l of [{...location,search:"?legacy=1"},{...location,search:"?vista=resumen&tab=agenda"},{...location,pathname:"/crm/conversaciones/"},{...location,hash:"#old"}])assert.equal(decide({location:l}).redirect,null);
+ for(const l of [{...location,search:"?legacy=1"},{...location,search:"?vista=resumen&tab=agenda"},{...location,pathname:"/crm/conversaciones/"},{...location,hash:"#old"}])assert.equal(decide({location:l,canonicalIntakeReady:true}).redirect,null);
 });
 test("no foreign company history, no workspace selector spoof or role bypass",()=>{
  assert.equal(decide({authorized:[B]}).link,null);

@@ -57,7 +57,7 @@ async function modern(p,workspace,expected){
  await p.getByRole("link",{name:"Abrir operación anterior"}).click();await p.locator("#dashboard").waitFor({state:"visible"});assert.match(p.url(),/legacy=1/);
  await p.evaluate(()=>document.querySelector('[data-nav="conversaciones"]').click());await p.locator("#inbox-threads").getByText("Historial anterior QA visible").waitFor();assert.match(p.url(),/legacy=1/);
  assert.equal(await p.evaluate(()=>window.__entryQA.mutations.length),0);await p.close();
- const complete=await open(browser,A,true,"/crm/",390);await complete.waitForURL("**/saas/recruiter/?workspace=**");await modern(complete,entry.GC,5);
+ const complete=await open(browser,A,true,"/crm/",390);await complete.locator("#dashboard").waitFor({state:"visible"});await complete.getByText("Tus vacantes están conciliadas.",{exact:false}).waitFor();assert.match(complete.url(),/\/crm\/$/);await complete.getByRole("link",{name:"Abrir centro de reclutamiento nuevo"}).click();await modern(complete,entry.GC,5);
  await complete.getByRole("navigation",{name:"Menú de reclutamiento móvil"}).waitFor();assert.equal(await complete.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await complete.locator("#legacy-operations-bridge").waitFor({state:"visible"});await complete.getByRole("link",{name:"Abrir operación anterior"}).click();await complete.locator("#dashboard").waitFor({state:"visible"});assert.match(complete.url(),/legacy=1/);await complete.close();
  const b=await open(browser,B,false);await modern(b,OTHER,1);await b.locator("#legacy-operations-bridge").waitFor({state:"hidden"});
