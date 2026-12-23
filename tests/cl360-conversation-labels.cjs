@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),A='00000000-0000-0000-0000-00000000000a'
 const uid=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0'),tid=n=>'30000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=(file,stop)=>fs.readFileSync(file,'utf8').split(stop||'__NOT_FOUND__')[0].replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,p)=>flatten(path.resolve(path.dirname(file),p.trim())));
 (async()=>{const {PGlite}=await import('@electric-sql/pglite');const db=new PGlite();try{
- await db.exec(flatten(path.join(root,'tests/cl360-saas-recruiter-applications.sql'),'\\ir cl360-saas-recruiter-inbox.sql'));
+ await db.exec(flatten(path.join(root,'tests/cl360-saas-recruiter-applications.sql'),'set role authenticated;'));
  await db.exec(flatten(path.join(root,'tests/cl360-saas-recruiter-inbox.sql'),'update public.conversations set assigned_user_id=null'));
  const ddl=fs.readFileSync(path.join(root,'docs/cl360-saas-conversation-labels.candidate.sql'),'utf8');await db.exec(ddl);await db.exec(ddl);
  async function as(user,sql,params=[],role='authenticated'){try{await db.exec('set role '+role);await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);return (await db.query(sql,params)).rows[0]?.value;}finally{await db.exec('reset role');}}
@@ -26,7 +26,7 @@ const flatten=(file,stop)=>fs.readFileSync(file,'utf8').split(stop||'__NOT_FOUND
  await db.query("update public.cl360_saas_messenger_thread_access set enabled=true where workspace_id=$1 and conversation_id=$2",[A,tid(1)]);await db.query("update public.conversations set assigned_user_id=null where id=$1",[tid(1)]);await deny(set(uid(6),A,tid(1),2,'new'));assert.deepEqual((await list(uid(6),A)).labels,[]);
  const audit=await db.query('select before_label,after_label,version from cl360_saas_private.conversation_label_audit where workspace_id=$1 order by version',[A]);assert.deepEqual(audit.rows,[{before_label:null,after_label:'contact',version:1},{before_label:'contact',after_label:null,version:2}]);
  assert.equal((await db.query('select count(*)::int n from public.conversation_messages')).rows[0].n,2);
- assert.equal((await db.query('select count(*)::int n from public.cl360_saas_application_events')).rows[0].n,6);
+ assert.equal((await db.query('select count(*)::int n from public.cl360_saas_application_events')).rows[0].n,0);
  await db.query("update public.organizations set status='suspended' where id='00000000-0000-0000-0001-00000000000a'");await deny(list(uid(6),A));
  console.log('CL360 private manual labels: two companies, wrong channel, disabled/removed assignment, stale/invalid, audit/no side effects PASS');
 }finally{await db.close()}})().catch(e=>{console.error(e);process.exit(1)});
