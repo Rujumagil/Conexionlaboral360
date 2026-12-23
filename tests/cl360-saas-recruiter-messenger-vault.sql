@@ -78,3 +78,5 @@ reset role;
 select public.test_expect((select count(*)=1 from vault.decrypted_secrets),'no new secret written');
 select public.test_expect((select count(*)=5 from public.cl360_saas_messenger_send_claims),'credential lookups never create or release claim');
 select 'PASS: Phase 1C.4c workspace-qualified Vault resolver';
+
+\ir cl360-saas-recruiter-multiple-replies.sql
