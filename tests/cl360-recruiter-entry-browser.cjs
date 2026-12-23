@@ -41,7 +41,7 @@ async function open(browser,uid,ready,path="/crm/",width=1280){
  return p;
 }
 async function modern(p,workspace,expected){
- await p.getByRole("heading",{name:"Mi centro de reclutamiento",exact:true}).waitFor();
+ await p.locator("#product-toolbar").waitFor({state:"visible"});assert.equal(await p.locator(".executive-heading").count(),0);
  await p.getByText("Información autorizada actualizada.").waitFor();
  assert.equal(await p.locator("#workspace").inputValue(),workspace);
  assert.equal(await p.locator("#workbench-vacancy-count").textContent(),String(expected));
@@ -50,7 +50,7 @@ async function modern(p,workspace,expected){
  const p=await open(browser,A,false);await p.locator("#dashboard").waitFor({state:"visible"});assert.match(p.url(),/\/crm\/$/);
  await p.getByText("Estamos conciliando las vacantes",{exact:false}).waitFor();
  await p.getByRole("link",{name:"Abrir centro de reclutamiento nuevo"}).click();await modern(p,entry.GC,0);
- await p.locator("#legacy-operations-bridge").waitFor({state:"visible"});assert.equal(await p.getByRole("link",{name:"Abrir operación anterior"}).getAttribute("href"),"/crm/?legacy=1");
+ await p.locator("#legacy-operations-bridge").waitFor({state:"hidden"});await p.locator(".rail-nav a[href=\"#reportes\"]").click();await p.locator("#legacy-operations-bridge").waitFor({state:"visible"});assert.equal(await p.getByRole("link",{name:"Abrir operación anterior"}).getAttribute("href"),"/crm/?legacy=1");
  await p.locator("#workspace").selectOption(OTHER);await modern(p,OTHER,1);await p.locator("#legacy-operations-bridge").waitFor({state:"hidden"});
  assert.equal(await p.locator("#workbench-vacancy-count").textContent(),"1");
  await p.locator("#workspace").selectOption(entry.GC);await modern(p,entry.GC,0);await p.locator("#legacy-operations-bridge").waitFor({state:"visible"});
@@ -59,10 +59,10 @@ async function modern(p,workspace,expected){
  assert.equal(await p.evaluate(()=>window.__entryQA.mutations.length),0);await p.close();
  const complete=await open(browser,A,true,"/crm/",390);await complete.locator("#dashboard").waitFor({state:"visible"});await complete.getByText("Tus vacantes están conciliadas.",{exact:false}).waitFor();assert.match(complete.url(),/\/crm\/$/);await complete.getByRole("link",{name:"Abrir centro de reclutamiento nuevo"}).click();await modern(complete,entry.GC,5);
  await complete.getByRole("navigation",{name:"Menú de reclutamiento móvil"}).waitFor();assert.equal(await complete.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await complete.locator("#legacy-operations-bridge").waitFor({state:"visible"});await complete.getByRole("link",{name:"Abrir operación anterior"}).click();await complete.locator("#dashboard").waitFor({state:"visible"});assert.match(complete.url(),/legacy=1/);await complete.close();
- const b=await open(browser,B,false);await modern(b,OTHER,1);await b.locator("#legacy-operations-bridge").waitFor({state:"hidden"});
+ await complete.locator("#legacy-operations-bridge").waitFor({state:"hidden"});await complete.locator(".dock-nav a[href=\"#reportes\"]").click();await complete.locator("#legacy-operations-bridge").waitFor({state:"visible"});await complete.getByRole("link",{name:"Abrir operación anterior"}).click();await complete.locator("#dashboard").waitFor({state:"visible"});assert.match(complete.url(),/legacy=1/);await complete.close();
+ const b=await open(browser,B,false);await modern(b,OTHER,1);await b.locator(".rail-nav a[href=\"#reportes\"]").click();await b.locator("#legacy-operations-bridge").waitFor({state:"hidden"});
  assert.ok(await b.evaluate(({gc})=>window.__entryQA.rpc.every(x=>x.args?.p_workspace!==gc),{gc:entry.GC}));await b.close();
- const forged=await open(browser,B,false,"/saas/recruiter/?workspace="+entry.GC+"#inicio");await modern(forged,OTHER,1);await forged.locator("#legacy-operations-bridge").waitFor({state:"hidden"});await forged.close();
+ const forged=await open(browser,B,false,"/saas/recruiter/?workspace="+entry.GC+"#inicio");await modern(forged,OTHER,1);await forged.locator(".rail-nav a[href=\"#reportes\"]").click();await forged.locator("#legacy-operations-bridge").waitFor({state:"hidden"});await forged.close();
  const legacy=await open(browser,OLD,false);await legacy.locator("#dashboard").waitFor({state:"visible"});assert.equal(await legacy.locator("#cl360-modern-entry").count(),0);assert.match(legacy.url(),/\/crm\/$/);await legacy.close();
  const denied=await open(browser,DENIED,false);await denied.getByText("Tu cuenta todavía no tiene acceso a este CRM.").waitFor();assert.equal(await denied.locator("#dashboard").isVisible(),false);await denied.close();
  console.log("Common recruiter entry: incomplete/complete catalogue, desktop/mobile, historical route, tenant isolation and roles PASS");

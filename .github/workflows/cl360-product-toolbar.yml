@@ -1,0 +1,28 @@
+name: CL360 · barra compacta y avisos de operación
+on:
+  pull_request:
+    paths:
+      - 'saas/recruiter/**'
+      - 'tests/cl360-product-toolbar-*'
+      - '.github/workflows/cl360-product-toolbar.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check saas/recruiter/product-toolbar.js && node --check saas/recruiter/recruiter.js && node --check saas/recruiter/messenger-composer.js && node --check tests/cl360-product-toolbar-browser.cjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - run: node tests/cl360-product-toolbar-browser.cjs
+      - run: node --test tests/cl360-saas-messenger-composer-pilot.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-toolbar-qa
+          path: test-results/product-toolbar/*.png
+          if-no-files-found: ignore
