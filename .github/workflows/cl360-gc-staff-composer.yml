@@ -1,0 +1,14 @@
+name: CL360 G&C staff composer
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  isolated-composer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --check crm/app.js
+      - run: node --test tests/cl360-gc-staff-composer.test.mjs
