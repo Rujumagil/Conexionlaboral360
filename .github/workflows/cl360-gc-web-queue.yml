@@ -1,0 +1,23 @@
+name: CL360 · recepción web canónica G&C (aislada)
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-gc-web-queue.candidate.sql'
+      - 'tests/cl360-gc-web-queue-sql.cjs'
+      - '.github/workflows/cl360-gc-web-queue.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cl360-gc-web-queue-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1
+      - run: node tests/cl360-gc-web-queue-sql.cjs
