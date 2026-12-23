@@ -1,0 +1,29 @@
+name: CL360 · centro de vacantes y editor
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-saas-vacancy-center.candidate.sql'
+      - 'saas/recruiter/**'
+      - 'saas/team/**'
+      - 'tests/cl360-vacancy-center-*'
+      - '.github/workflows/cl360-vacancy-center.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check saas/recruiter/vacancy-center.js && node --check saas/recruiter/vacancy-editor.js && node --check saas/recruiter/recruiter.js && node --check saas/team/vacancy-admin.js && node --check tests/cl360-vacancy-center-browser.cjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1 playwright-core@1.56.1
+      - run: node tests/cl360-vacancy-center-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vacancy-center-qa-synthetic
+          path: test-results/vacancy-center/*.png
+          if-no-files-found: ignore
