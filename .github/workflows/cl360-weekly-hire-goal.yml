@@ -1,0 +1,29 @@
+name: CL360 · meta semanal de contrataciones
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-saas-weekly-hire-goal.candidate.sql'
+      - 'saas/recruiter/weekly-hire-goal.js'
+      - 'saas/recruiter/recruiter.js'
+      - 'saas/recruiter/index.html'
+      - 'saas/team/**'
+      - 'tests/cl360-weekly-hire-goal*'
+      - '.github/workflows/cl360-weekly-hire-goal.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cl360-weekly-hire-goal-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check saas/recruiter/weekly-hire-goal.js && node --check saas/recruiter/recruiter.js && node --check saas/team/team.js
+      - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1 playwright-core@1.56.1
+      - run: node tests/cl360-weekly-hire-goal-sql.cjs
+      - run: node tests/cl360-weekly-hire-goal-browser.cjs
