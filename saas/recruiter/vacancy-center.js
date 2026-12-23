@@ -6,8 +6,28 @@ const stageNames={new_count:'Nuevo',contacted_count:'Contactado',interview_count
 const icon=k=>window.cl360Dashboard?.icon(k)||el('span');
 function mount(context,rpc,actions){
  const root=document.getElementById('workbench-vacancies-list'),summary=document.getElementById('vacancy-center-summary'),filters=document.getElementById('vacancy-center-filters'),query=document.getElementById('vacancy-center-search'),status=document.getElementById('vacancy-center-status'),notice=document.getElementById('vacancy-center-notice');
- if(!root||!summary||!filters)return null;let gen=0,result=null;
- function reset(){gen++;result=null;summary.replaceChildren();filters.hidden=true;query.value='';status.value='all';notice.textContent='';}
+ if(!root||!summary||!filters)return null;let gen=0,result=null;const staffingHost=el('section');staffingHost.hidden=true;staffingHost.className='staffing-coverage';summary.before(staffingHost);
+ async function readStaffing(n,c){
+  if(c.workspace!==window.cl360Staffing?.gcWorkspace)return;
+  try{
+   const r=await rpc('cl360_saas_my_gc_staffing_snapshot',{p_workspace:c.workspace});if(!same(n,c))return;
+   if(!r.error&&window.cl360Staffing.valid(r.data,c)){window.cl360Staffing.render(staffingHost,r.data,'vacancies');return;}
+   const p=await rpc('cl360_saas_my_gc_staffing_pending',{p_workspace:c.workspace}),d=p.data;
+   if(!same(n,c)||p.error||!d||d.source!=='gc_staffing_pending_v1'||d.workspace_id!==c.workspace||d.actor_id!==c.user||!uuid(d.snapshot_id))return;
+   const x=d.summary;if(!x||!['services','authorized','covered','day','night','open_services','existing','new_services'].every(k=>int(x[k]))||x.services<1||x.services>1000||x.open_services!==x.existing+x.new_services||x.open_services>x.services||x.authorized!==x.covered+x.day+x.night)return;
+   staffingHost.replaceChildren();staffingHost.hidden=false;
+   const h=el('h3','Actualización de cobertura pendiente'),note=el('p','Archivo revisado: '+x.services+' servicios, '+x.authorized+' autorizados, '+x.covered+' cubiertos, '+x.day+' plazas de día y '+x.night+' de noche. Aplicar actualiza '+x.existing+' fichas existentes y agrega '+x.new_services+' servicios abiertos con asignación a tu cuenta. Los servicios cubiertos permanecen en cobertura. No publica anuncios ni modifica postulaciones anteriores.'),msg=el('p');msg.setAttribute('role','status');
+   const button=el('button','Aplicar actualización de '+x.open_services+' vacantes');button.type='button';button.className='primary';staffingHost.append(h,note,button,msg);
+   let attempted=false;button.onclick=async()=>{if(attempted||!same(n,c))return;if(!window.confirm('¿Aplicar la actualización de cartera ('+x.open_services+' vacantes, '+(x.day+x.night)+' plazas abiertas) sin publicar anuncios?'))return;
+    attempted=true;button.disabled=true;msg.textContent='Aplicando actualización…';
+    try{const a=await rpc('cl360_saas_apply_gc_staffing_snapshot',{p_workspace:c.workspace,p_snapshot:d.snapshot_id,p_add_new:true});if(!same(n,c))return;
+      if(a.error||a.data?.created!==x.new_services||a.data?.updated!==x.existing||typeof a.data.already_applied!=='boolean')throw Error('update');
+      msg.textContent='Actualización registrada.';actions.refresh?.();
+    }catch{if(same(n,c))msg.textContent='Resultado no confirmado. Actualiza la página antes de continuar; no repitas el envío.';}
+   };
+  }catch{}
+ }
+ function reset(){gen++;result=null;staffingHost.hidden=true;staffingHost.replaceChildren();summary.replaceChildren();filters.hidden=true;query.value='';status.value='all';notice.textContent='';}
  const same=(n,c)=>n===gen&&context()?.active&&context()?.workspace===c.workspace&&context()?.user===c.user;
  function action(label,path,call){const a=el('a',label);a.href=path;a.className='vacancy-action';a.onclick=e=>{if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();call()};return a}
  function metric(label,v,key){const n=el('article');n.append(icon(key),el('span',label),el('strong',int(v)?String(v):'Sin datos'));return n;}
@@ -23,10 +43,10 @@ function mount(context,rpc,actions){
  }
  function render(){if(!result)return;root.replaceChildren();const q=norm(query.value.trim()),selected=status.value;const active=result.vacancies.filter(v=>v.status==='active'),closed=result.vacancies.length-active.length;
   const sum=k=>active.reduce((s,v)=>s+v[k],0);
-  summary.replaceChildren(metric('Activas asignadas',active.length,'vacantes'),metric('Cerradas asignadas',closed,'vacantes'),metric('Plazas objetivo activas',sum('target'),'positions'),metric('Postulaciones vinculadas activas',sum('total'),'candidatos'),metric('Contratos confirmados por mí · activas',sum('confirmed_hires'),'positions'),metric('Próximas entrevistas · activas',sum('upcoming_interviews'),'agenda'));
+  summary.replaceChildren(metric('Activas asignadas',active.length,'vacantes'),metric('Cerradas asignadas',closed,'vacantes'),metric('Meta catálogo · no cobertura',sum('target'),'positions'),metric('Postulaciones vinculadas activas',sum('total'),'candidatos'),metric('Contratos confirmados por mí · activas',sum('confirmed_hires'),'positions'),metric('Próximas entrevistas · activas',sum('upcoming_interviews'),'agenda'));
   const visible=result.vacancies.filter(v=>(selected==='all'||v.status===selected)&&(!q||norm(v.code+' '+v.title+' '+v.location).includes(q)));
   notice.textContent='Mostrando '+visible.length+' de '+result.vacancies.length+' vacantes con asignación vigente. Las plazas objetivo son del catálogo; los contratos y candidatos son de tu cartera vinculada.';
-  for(const v of visible){const li=el('li');li.className='vacancy-card';const top=el('div');top.className='vacancy-card-heading';const intro=el('div'),code=el('p',v.code),h=el('h3',v.title),loc=el('p',v.location),badge=el('span',v.status==='active'?'Activa':'Cerrada');code.className='vacancy-code';badge.className='vacancy-state '+v.status;intro.append(code,h,loc);top.append(intro,badge);const disclosure=el('details');disclosure.className='vacancy-disclosure';const toggle=el('summary');toggle.setAttribute('aria-expanded','false');const quick=el('div');quick.className='vacancy-quick-facts';quick.append(el('span',v.target+' plazas objetivo'),el('span',v.total+' postulaciones'),el('span',v.confirmed_hires+' contratos propios'));toggle.append(top,quick);disclosure.append(toggle);disclosure.addEventListener('toggle',()=>toggle.setAttribute('aria-expanded',String(disclosure.open)));const detail=el('div');detail.className='vacancy-detail';
+  for(const v of visible){const li=el('li');li.className='vacancy-card';li.id='vacancy-id-'+v.id;const top=el('div');top.className='vacancy-card-heading';const intro=el('div'),code=el('p',v.code),h=el('h3',v.title),loc=el('p',v.location),badge=el('span',v.status==='active'?'Activa':'Cerrada');code.className='vacancy-code';badge.className='vacancy-state '+v.status;intro.append(code,h,loc);top.append(intro,badge);const disclosure=el('details');disclosure.className='vacancy-disclosure';const toggle=el('summary');toggle.setAttribute('aria-expanded','false');const quick=el('div');quick.className='vacancy-quick-facts';quick.append(el('span',v.target+' plazas objetivo'),el('span',v.total+' postulaciones'),el('span',v.confirmed_hires+' contratos propios'));toggle.append(top,quick);disclosure.append(toggle);disclosure.addEventListener('toggle',()=>toggle.setAttribute('aria-expanded',String(disclosure.open)));const detail=el('div');detail.className='vacancy-detail';
    const stats=el('div');stats.className='vacancy-card-stats';for(const [label,val] of [['Plazas objetivo',v.target],['Postulaciones vinculadas',v.total],['Contratos confirmados por mí',v.confirmed_hires],['Entrevistas próximas',v.upcoming_interviews]]){const n=el('div');n.append(el('span',label),el('strong',String(val)));stats.append(n);}detail.append(stats);
    const progress=el('div');progress.className='vacancy-card-progress';const meter=el('progress');meter.max=v.target;meter.value=Math.min(v.target,v.confirmed_hires);meter.setAttribute('aria-label',v.confirmed_hires+' contratos propios confirmados frente a '+v.target+' plazas objetivo');progress.append(el('strong','Avance de contratos propios / plazas objetivo'),meter,el('span',v.confirmed_hires+' / '+v.target+' · '+new Intl.NumberFormat('es-MX',{maximumFractionDigits:1}).format(v.confirmed_hires*100/v.target)+'%'),el('p','No es cobertura total: excluye contrataciones de otros reclutadores o historial sin vínculo a vacante.'));detail.append(progress);
    const pipe=el('div');pipe.className='vacancy-stage-mini';for(const [k,label] of Object.entries(stageNames)){const n=el('div');n.append(el('span',label),el('b',String(v[k])));pipe.append(n);}detail.append(pipe);
@@ -36,7 +56,7 @@ function mount(context,rpc,actions){
   }
   if(!visible.length)root.append(el('li','No hay vacantes que coincidan con estos filtros.'));
  }
- async function enter(){reset();const c=context(),n=gen;if(!c?.active||!c.workspace||!c.user||!Array.isArray(c.catalog))return;fallback(c);notice.textContent='Verificando plazas y resultados de tus vacantes…';
+ async function enter(){reset();const c=context(),n=gen;if(!c?.active||!c.workspace||!c.user||!Array.isArray(c.catalog))return;fallback(c);void readStaffing(n,c);notice.textContent='Verificando plazas y resultados de tus vacantes…';
   try{const r=await rpc('cl360_saas_my_vacancy_center',{p_workspace:c.workspace}),d=r.data;if(!same(n,c))return;if(r.error||!verify(d,c))throw Error();result=d;filters.hidden=false;render();}catch{if(same(n,c)){notice.textContent='No se pudo verificar el detalle de resultados. Las vacantes activas cargadas siguen disponibles.';}}
  }
  query.addEventListener('input',render);status.addEventListener('change',render);
@@ -44,3 +64,4 @@ function mount(context,rpc,actions){
 }
 window.cl360VacancyCenter={mount};
 })();
+
