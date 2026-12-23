@@ -8,6 +8,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null){
  const status=t=>{$('messenger-status').textContent=t;};
  const detailStatus=t=>{$('messenger-detail-status').textContent=t;};
  const date=value=>{const d=new Date(value);return value&&Number.isFinite(d.getTime())?d.toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Mexico_City'}):'Fecha no disponible';};
+ const compactDate=v=>{const d=new Date(v);return v&&Number.isFinite(+d)?d.toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Mexico_City'}):'Sin fecha';};
  const text=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
  function context(){const s=scope();return s.user&&s.workspace&&s.role==='recruiter'&&s.active?s:null;}
  function matches(n,s){const now=context();return n===generation&&now?.user===s.user&&now?.workspace===s.workspace;}
@@ -43,7 +44,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null){
   for(const r of visible){
    const b=text('button',''),row=text('span','');b.type='button';b.className='messenger-thread';b.setAttribute('aria-pressed',String(r.id===selected?.id));b.dataset.channel='messenger';b.dataset.threadId=r.id;row.className='inbox-thread-row';
    const avatar=text('span',initial(r.display_name));avatar.className='inbox-avatar';avatar.setAttribute('aria-hidden','true');const body=text('span','');body.className='inbox-thread-content';
-   const title=text('span','');title.className='inbox-thread-title';title.append(text('strong',r.display_name),text('small',date(r.last_message_at)));const preview=text('span',r.last_message_preview||'Sin vista previa');preview.className='inbox-preview';
+   const title=text('span','');title.className='inbox-thread-title';const timestamp=text('small',compactDate(r.last_message_at));timestamp.title=date(r.last_message_at);title.append(text('strong',r.display_name),timestamp);const preview=text('span',r.last_message_preview||'Sin vista previa');preview.className='inbox-preview';
    const badges=text('span','');badges.className='inbox-thread-badges';const badge=text('small','Messenger');badge.className='inbox-channel-badge';badges.append(badge);
    if(labelsReady&&labelValue(r)){const t=text('small',tags[labelValue(r)]);t.className='inbox-tag';t.dataset.tag=labelValue(r);badges.append(t);}
    body.append(title,preview,badges);row.append(avatar,body);b.append(row);b.addEventListener('click',()=>{if(!busy&&!labelBusy&&context())void open(r);});const item=text('div','');item.setAttribute('role','listitem');item.append(b);list.append(item);
