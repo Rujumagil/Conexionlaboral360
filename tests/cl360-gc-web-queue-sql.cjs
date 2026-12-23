@@ -1,0 +1,56 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
+const A='757925c7-5dc1-4a29-bdd8-f96e5d2dda0e',GC='055b611b-aefe-4f3b-a80e-74042f7ff166',OLD='c7ab2a78-08e0-4a29-8a3b-fadaf244002f',B='10000000-0000-0000-0000-000000000005',BW='00000000-0000-0000-0000-00000000000b',SAME='10000000-0000-0000-0000-000000000006';
+const V='22222222-2222-4222-8222-222222222222',V2='33333333-3333-4333-8333-333333333333',request=i=>'44444444-4444-4444-8444-'+String(i).padStart(12,'0');
+(async()=>{const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');const db=new PGlite();
+try{
+ await db.exec(flatten(path.join(root,'tests/cl360-saas-vacancies.sql')).split('set role authenticated;')[0]);
+ // Deterministic hosted-pgcrypto stand-in for this isolated fixture; no keys enter production.
+ await db.exec("create schema if not exists extensions; create or replace function extensions.gen_random_bytes(n int) returns bytea language sql as $$select decode(repeat('0a',n),'hex')$$; create or replace function extensions.hmac(data bytea,secret bytea,algorithm text) returns bytea language sql as $$select decode(repeat(md5(encode(data,'hex')||encode(secret,'hex')||algorithm),2),'hex')$$;");
+ await db.query("insert into auth.users values($1,'fixture-astrid@example.invalid',now())",[A]);await db.query("insert into public.profiles values($1,'Fixture exact actor',null)",[A]);
+ await db.exec("insert into public.organizations(id,name,slug,status) values('00000000-0000-0000-0001-00000000000c','G&C fixture','gc-fixture','active');");
+ await db.query("insert into public.workspaces(id,organization_id,name,slug,workspace_type,status) values($1,'00000000-0000-0000-0001-00000000000c','Modern GC','gc-modern','client','active'),($2,'00000000-0000-0000-0001-00000000000c','Legacy GC','gc-old','client','active')",[GC,OLD]);
+ await db.query("insert into public.cl360_saas_workspaces(workspace_id,status) values($1,'active')",[GC]);
+ await db.query("insert into public.workspace_members values($1,$2,'chat_agent','active'),($3,$2,'manager','active'),($1,$4,'chat_agent','active')",[GC,A,OLD,SAME]);
+ await db.query("insert into public.cl360_saas_memberships(workspace_id,user_id,role,status) values($1,$2,'recruiter','active'),($1,$3,'recruiter','active')",[GC,A,SAME]);
+ await db.exec("create table public.cl360_jobs(id uuid primary key default gen_random_uuid(),workspace_id uuid not null,slug text not null,title text not null,status text not null);");
+ for(const slug of ['coto-la-cima','obra-sutaj'])await db.query("insert into public.cl360_jobs(workspace_id,slug,title,status) values($1,$2,$3,'active')",[OLD,slug,'Guardia fixture '+slug]);
+ await db.query("insert into public.cl360_jobs(workspace_id,slug,title,status) values($1,'foreign','Unrelated QA','active')",[BW]);
+ await db.query("insert into public.cl360_saas_vacancies(workspace_id,id,code,title,location,target,created_by) values($1,$2,'GC-COTO-LA-CIMA','Guardia QA','Miravalle',10,$4),($1,$3,'GC-OBRA-SUTAJ','Guardia QA 2','Revolución',10,$4)",[GC,V,V2,A]);
+ await db.query("insert into public.cl360_saas_vacancy_recruiters(workspace_id,vacancy_id,user_id,assigned_by) values($1,$2,$4,$4),($1,$3,$4,$4),($1,$2,$5,$4)",[GC,V,V2,A,SAME]);
+ const migration=fs.readFileSync(path.join(root,'docs/cl360-gc-web-queue.candidate.sql'),'utf8');await db.exec(migration);await db.exec(migration);
+ const q=async(sql,args=[])=>db.query(sql,args);const val=async(sql,args=[])=> (await q(sql,args)).rows[0].v;
+ const assume=async(role,uid='')=>{await db.exec('reset role; set role '+role+';');await q("select set_config('request.jwt.claim.sub',$1,false)",[uid]);};
+ const deny=async(fn,code='42501')=>assert.rejects(fn,e=>e.code===code);
+ const ready=slug=>val('select public.cl360_gc_web_queue_ready($1) v',[slug]);
+ const receive=(i,opts={})=>val('select public.cl360_gc_web_queue_receive($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10) v',[request(i),opts.slug||'coto-la-cima',opts.name||'Persona ficticia','5500000000',opts.consent??true,opts.version||'gc-candidatos-2026-12-23-v1',JSON.stringify(opts.screening||{experience_level:'no',availability:'consultar'}),opts.live??false,opts.history??false,opts.fly??false]);
+ const list=async(ws=GC,vac=V)=>(await q('select * from public.cl360_gc_web_queue_my($1,$2)',[ws,vac])).rows;
+ const take=(i,ws=GC,vac=V)=>val('select public.cl360_gc_web_queue_take($1,$2,$3) v',[ws,vac,request(i)]);
+ await assume('service_role');assert.equal(await ready('coto-la-cima'),false);await deny(()=>receive(1));
+ await db.exec('reset role');await db.query("insert into cl360_saas_private.gc_web_queue_gate(workspace_id,notice_version,enabled,notice_verified,retention_verified,arco_verified) values($1,'gc-candidatos-2026-12-23-v1',true,true,true,true)",[GC]); // fixture only
+ await assume('service_role');assert.equal(await ready('coto-la-cima'),true);assert.equal(await ready('foreign'),false);
+ await deny(()=>receive(1,{consent:false}),'22023');await deny(()=>receive(1,{version:'wrong-notice'}),'22023');
+ for(const k of ['live','history','fly'])await deny(()=>receive(1,{[k]:true}),'22023');
+ await deny(()=>receive(1,{screening:{experience_level:'no',availability:'consultar',personal:'not needed'}}),'22023');
+ await deny(()=>receive(1,{slug:'foreign'}));
+ assert.equal(await receive(1),true);assert.equal(await receive(1),true);assert.equal(await receive(2),true);
+ await deny(()=>receive(1,{slug:'obra-sutaj'}),'22023');
+ await assume('anon');await deny(()=>ready('coto-la-cima'));await deny(()=>receive(1));
+ await assume('authenticated',SAME);assert.equal((await list()).length,0);await deny(()=>take(1));
+ await assume('authenticated',B);assert.equal((await list()).length,0);await deny(()=>take(1));
+ await assume('authenticated',A);assert.equal((await list(BW)).length,0);await deny(()=>take(1,BW));await deny(()=>take(1,GC,V2));
+ let items=await list();assert.equal(items.length,1);assert.equal(items[0].id,request(1));assert.equal('phone' in items[0],false);assert.equal(items[0].taken,false);
+ assert.equal(await take(1),true);assert.equal(await take(1),true);assert.equal((await list())[0].taken,true);
+ assert.equal((await val('select public.cl360_saas_recruiter_snapshot($1) v',[GC])).total,1);
+ await db.exec('reset role');assert.equal(await val('select count(*)::int v from public.cl360_saas_applications where workspace_id=$1',[GC]),1);
+ assert.equal(await val('select count(*)::int v from public.cl360_saas_applications where workspace_id=$1',[BW]),0);
+ assert.equal(await val('select count(*)::int v from public.cl360_jobs where workspace_id=$1',[OLD]),2);
+ assert.equal(await val('select count(*)::int v from cl360_saas_private.gc_web_queue where id=$1 and name is null and phone is null',[request(1)]),1);
+ await q("update cl360_saas_private.gc_web_queue_gate set enabled=false where workspace_id=$1",[GC]);await assume('service_role');assert.equal(await ready('coto-la-cima'),false);await deny(()=>receive(3));
+ await assume('authenticated',A);assert.equal((await list()).length,1);
+ await db.exec('reset role');await q("update public.cl360_saas_vacancy_recruiters set active=false where workspace_id=$1 and vacancy_id=$2 and user_id=$3",[GC,V,A]);
+ await assume('authenticated',A);assert.equal((await list()).length,0);await deny(()=>take(1));
+ console.log('G&C web staging: default closed, consent, exact route, dedupe, auth take, no phone before take, canonical only, legacy untouched and revocation PASS');
+}finally{await db.close();}
+})().catch(e=>{console.error(e);process.exit(1)});
