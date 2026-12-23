@@ -1,0 +1,31 @@
+name: CL360 · entrada de reclutamiento común
+on:
+  pull_request:
+    paths:
+      - 'assets/cl360-recruiter-entry.js'
+      - 'crm/app.js'
+      - 'crm/**/index.html'
+      - 'crm/index.html'
+      - 'saas/recruiter/**'
+      - 'tests/cl360-recruiter-entry*'
+      - '.github/workflows/cl360-recruiter-entry.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cl360-recruiter-entry-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check crm/app.js && node --check saas/recruiter/recruiter.js && node --test tests/cl360-recruiter-entry.test.cjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/cl360-entry-http.log 2>&1 &
+          sleep 2
+      - run: node tests/cl360-recruiter-entry-browser.cjs

@@ -68,3 +68,5 @@
 .messenger-check{display:flex!important;align-items:flex-start;gap:8px;margin:12px 0;font-size:.87rem}.messenger-check input{width:auto!important;flex:0 0 auto;margin-top:3px}
 @media(max-width:940px){.dock-nav:has([data-messenger-nav]:not([hidden])){grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media(max-width:660px){.messenger-layout{grid-template-columns:minmax(0,1fr)}#messenger-threads{max-height:245px}#messenger-history{max-height:340px}}
+
+.legacy-operations-bridge{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 14px;padding:14px 16px;border:1px solid #c9dceb;border-left:4px solid #145989;background:#fff;border-radius:14px}.legacy-operations-bridge[hidden]{display:none!important}.legacy-operations-bridge a{display:inline-flex;flex:none;align-items:center;min-height:44px;border:1px solid #b7d1e7;border-radius:9px;padding:8px 13px;color:#163d61;text-decoration:none;font-weight:700}.legacy-operations-bridge p{margin:6px 0 0}@media(max-width:700px){.legacy-operations-bridge{align-items:stretch;flex-direction:column}.legacy-operations-bridge a{justify-content:center}}
