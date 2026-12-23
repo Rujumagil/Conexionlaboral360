@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const A='10000000-0000-0000-0000-000000000001',B='10000000-0000-0000-0000-000000000002',G='20000000-0000-0000-0000-000000000001',E='20000000-0000-0000-0000-000000000002',S='10000000-0000-0000-0000-000000000003';
+const A='10000000-0000-0000-0000-000000000001',B='10000000-0000-0000-0000-000000000002',G='055b611b-aefe-4f3b-a80e-74042f7ff166',E='20000000-0000-0000-0000-000000000002',S='10000000-0000-0000-0000-000000000003';
 (async()=>{const {PGlite}=await import('@electric-sql/pglite');const db=new PGlite();try{
  await db.exec(`
  create role anon;create role authenticated;create role service_role;create schema auth;create schema cl360_saas_private;
@@ -17,14 +17,17 @@ const A='10000000-0000-0000-0000-000000000001',B='10000000-0000-0000-0000-000000
  insert into cl360_saas_vacancy_recruiters values('${G}','${A}','${A}',true),('${G}','${B}','${A}',true),('${E}','${A}','${B}',true);
  insert into conversations values('${G}','${A}','messenger','${A}','open'),('${G}','${B}','messenger','${A}','open'),('${G}','${S}','messenger','${B}','open'),('${E}','${A}','messenger','${B}','open');
  insert into cl360_saas_messenger_thread_access values('${G}','${A}',true),('${G}','${B}',false),('${G}','${S}',true),('${E}','${A}',true);
+ insert into conversations values('${G}','82af9367-1c12-4841-8804-68297d05469f','messenger','${A}','open'),('${G}','b02dc7fc-b5a9-4a75-82d0-90a8c1ce5829','messenger','${A}','open'),('${E}','82af9367-1c12-4841-8804-68297d05469f','messenger','${B}','open');
+ insert into cl360_saas_messenger_thread_access values('${G}','82af9367-1c12-4841-8804-68297d05469f',true),('${G}','b02dc7fc-b5a9-4a75-82d0-90a8c1ce5829',true),('${E}','82af9367-1c12-4841-8804-68297d05469f',true);
+ insert into conversation_messages values('${G}','82af9367-1c12-4841-8804-68297d05469f','incoming','received','2026-12-21 01:00Z'),('${G}','b02dc7fc-b5a9-4a75-82d0-90a8c1ce5829','incoming','received','2026-12-21 01:00Z'),('${E}','82af9367-1c12-4841-8804-68297d05469f','incoming','received','2026-12-21 01:00Z');
  insert into conversation_messages values('${G}','${A}','incoming','received','2026-12-21 01:00Z'),('${G}','${A}','outgoing','failed','2026-12-21 02:00Z'),('${G}','${B}','incoming','received','2026-12-21 01:00Z'),('${G}','${S}','incoming','received','2026-12-21 01:00Z'),('${E}','${A}','incoming','received','2026-12-21 01:00Z'),('${E}','${A}','outgoing','sent','2026-12-21 02:00Z');
  `);
  const migration=fs.readFileSync(path.join(__dirname,'../docs/cl360-saas-dashboard-capacity.candidate.sql'),'utf8');await db.exec(migration);await db.exec(migration);
  const actor=async id=>db.exec("select set_config('request.jwt.claim.sub','"+id+"',false)");
  const read=async w=>(await db.query('select public.cl360_saas_recruiter_dashboard_capacity($1) d',[w])).rows[0].d;
- await db.exec('set role authenticated');await actor(A);let d=await read(G);assert.equal(d.assigned_vacancies,1);assert.equal(d.assigned_positions,50);assert.equal(d.last_inbound_threads,1);await assert.rejects(read(E));
- await actor(B);d=await read(E);assert.equal(d.assigned_positions,10);assert.equal(d.last_inbound_threads,0);await assert.rejects(read(G));
- await actor(S);d=await read(G);assert.equal(d.assigned_positions,0);assert.equal(d.last_inbound_threads,null);
- await db.exec('reset role;set role anon');await assert.rejects(read(G));await db.exec('reset role');assert.equal((await db.query('select count(*)::int n from conversation_messages')).rows[0].n,6);
+ await db.exec('set role authenticated');await actor(A);let d=await read(G);assert.equal(d.assigned_vacancies,1);assert.equal(d.assigned_positions,50);assert.equal(d.last_inbound_threads,1);assert.equal(d.excluded_test_threads,2);await assert.rejects(read(E));
+ await actor(B);d=await read(E);assert.equal(d.assigned_positions,10);assert.equal(d.last_inbound_threads,1);assert.equal(d.excluded_test_threads,0);await assert.rejects(read(G));
+ await actor(S);d=await read(G);assert.equal(d.assigned_positions,0);assert.equal(d.last_inbound_threads,null);assert.equal(d.excluded_test_threads,null);
+ await db.exec('reset role;set role anon');await assert.rejects(read(G));await db.exec('reset role');assert.equal((await db.query('select count(*)::int n from conversation_messages')).rows[0].n,9);
  console.log('PASS: assigned-only capacity, exact actor + workspace inbox, accepted output vs failed output, hidden thread, supervisor null, denied anon, no writes');
  }finally{await db.close()}})().catch(e=>{console.error(e);process.exitCode=1});

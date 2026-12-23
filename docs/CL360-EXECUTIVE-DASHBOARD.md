@@ -1,7 +1,7 @@
 # Dashboard ejecutivo y operacional compartido
 ## Composición
 - Cabecera más compacta, empresa autorizada y actualización; mismo layout para todos.
-- Seis tarjetas accionables: vacantes activas asignadas, postulaciones nuevas por contactar, entrevistas abiertas de hoy, seguimientos vencidos, plazas objetivo y conversaciones abiertas cuya última entrada no tiene una salida aceptada posterior. El último indicador no equivale a un candidato ni atribuye al humano/THAY.
+- Seis tarjetas accionables: vacantes activas asignadas, postulaciones nuevas por contactar, entrevistas abiertas de hoy, seguimientos vencidos, plazas objetivo y conversaciones abiertas cuya última entrada no tiene una salida aceptada posterior. El último indicador no equivale a un candidato ni atribuye al humano/THAY. Sólo se excluyen dos conversaciones de prueba confirmadas en el workspace G&C (no se excluyen las mismas claves en otras empresas); se muestra el conteo de exclusión, sin afectar la bandeja real. No inferir pruebas por nombres, números o texto.
 - Meta semanal fija por persona/empresa; si no existe, “Meta no configurada”. Si falla RPC, “Sin datos” y sin cifras antiguas.
 - Prioridades accionables y etapa actual asignada. Distribución por etapa no es un embudo de transiciones.
 - Resultados Día/Semana/Mes por actor y fecha efectiva, asistencia = asistieron / (asistieron + no asistieron); sin denominador no se calcula porcentaje. Tendencia 4 semanas, actual parcial, sin objetivo retrospectivo.
