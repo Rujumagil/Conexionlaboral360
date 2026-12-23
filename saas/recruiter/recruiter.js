@@ -17,7 +17,7 @@ const messenger=window.cl360SaasMessenger?.mount(()=>({user,workspace,role:works
 const gcCampaign=window.cl360GcCampaignReport?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='reportes'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args));
 const vacancyContext=()=>({user,workspace,role:workspaceRoles.get(workspace),catalog:vacancies,active:activeWorkbench==="vacantes"&&!$("content").hidden&&!$("recruiter-nav").hidden});
 const vacancyEditor=window.cl360VacancyEditor?.create(vacancyContext,(name,args)=>client.rpc(name,args),()=>snapshot());
-const vacancyCenter=window.cl360VacancyCenter?.mount(vacancyContext,(name,args)=>client.rpc(name,args),{register:id=>{showWorkbench('candidatos',true,true);$('vacancy').value=id;candidateWorkbench.registration(true);},focus:focusVacancy,agenda:()=>showWorkbench('agenda',true,true),edit:v=>vacancyEditor?.open(v)});
+const vacancyCenter=window.cl360VacancyCenter?.mount(vacancyContext,(name,args)=>client.rpc(name,args),{register:id=>{showWorkbench('candidatos',true,true);$('vacancy').value=id;candidateWorkbench.registration(true);},focus:focusVacancy,agenda:()=>showWorkbench('agenda',true,true),edit:v=>vacancyEditor?.open(v),refresh:()=>snapshot()});
 const gcCatalogAdmin=window.cl360GcCatalogAdmin?.mount($("gc-catalog-admin"),vacancyContext,(name,args)=>client.rpc(name,args),()=>snapshot(),v=>vacancyEditor?.open(v));
 const dashboard=window.cl360Dashboard?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='inicio'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>({vacancies:vacancies.length}));
 const candidateWorkbench=window.cl360CandidateWorkbench.mount(()=>({user,workspace,rows}),(name,args)=>client.rpc(name,args),()=>render());
@@ -46,7 +46,7 @@ function stats(data){
   ['Por contactar',c.new||0,'candidatos'],
   ['Entrevistas de hoy',null,'agenda'],
   ['Seguimientos vencidos',null,'seguimientos'],
-  ['Plazas objetivo',null,'vacantes','positions'],
+  ['Meta de plazas · catálogo',null,'vacantes','positions'],
   ['Última entrada sin respuesta registrada',null,'conversaciones','messages']
  ];
  const before=executivePrevious?.ws===workspace&&executivePrevious?.uid===user?executivePrevious.values:null;

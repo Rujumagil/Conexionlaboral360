@@ -16,6 +16,45 @@ await p.locator('.vacancy-disclosure').first().getByRole('button',{name:'Editar 
 await p.locator('#vacancy-center-search').fill('Parian');assert.equal(await p.locator('.vacancy-disclosure').count(),1);await p.locator('#vacancy-center-status').selectOption('closed');assert.equal(await p.locator('.vacancy-disclosure').count(),0);await p.locator('#vacancy-center-status').selectOption('all');await p.locator('#vacancy-center-search').fill('');
 await p.evaluate(({B,E})=>{ed.reset();ctx.workspace=E;ctx.user=B;allow=false;records=records.slice(0,2).map((v,i)=>({...v,code:'ET-'+(i+1),title:['Operario QA','Ayudante QA'][i],target:4,total:0,new_count:0}));ctx.catalog=records.map(v=>({id:v.id,code:v.code,title:v.title,location:v.location}));void panel.enter();},{B,E});await p.getByText('Operario QA',{exact:true}).waitFor();assert.equal(await p.locator('.vacancy-disclosure').count(),2);await p.locator('.vacancy-disclosure').first().locator('summary').click();assert.equal(await p.getByRole('button',{name:'Editar vacante'}).count(),0);assert.equal(await p.getByText('Coto La Cima ajustada QA',{exact:true}).count(),0);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await p.close();
 }
+
+// Synthetic staffing data only; no operational source workbook or production identifiers.
+for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
+ const p=await browser.newPage({viewport});await p.route('**/*',r=>r.abort());await p.setContent(html);
+ for(const f of ['../team/team.css','recruiter.css','workbench.css','vacancy-center.css','staffing-coverage.css'])await p.addStyleTag({path:path.join(dir,f)});
+ for(const f of ['staffing-coverage.js','dashboard.js','vacancy-editor.js','vacancy-center.js'])await p.addScriptTag({path:path.join(dir,f)});
+ await p.evaluate(({A,GC,B,E})=>{
+  const v='30000000-0000-0000-0000-000000001111',s='30000000-0000-0000-0000-000000001112';
+  window.ctx={workspace:GC,user:A,role:'recruiter',active:true,catalog:[{id:v,title:'Vacante QA',code:'QA-1',location:'Zona QA'}]};
+  window.staffFixture={workspace_id:GC,actor_id:A,snapshot_id:s,revision:1,source:'gc_staffing_snapshot_v1',received_at:'2026-01-02T12:00:00Z',effective_date:null,services:[
+   {service_key:'QA-A',name:'Servicio Alfa QA',zone:'Zona A',authorized_count:6,covered_count:1,open_day:2,open_night:3,canonical_vacancy_id:v},
+   {service_key:'QA-B',name:'Servicio Beta QA',zone:null,authorized_count:3,covered_count:1,open_day:0,open_night:2,canonical_vacancy_id:null},
+   {service_key:'QA-C',name:'Servicio Gamma QA',zone:'Zona C',authorized_count:3,covered_count:3,open_day:0,open_night:0,canonical_vacancy_id:null}]};window.staffActive=true;window.applied=0;
+  const rpc=async(name,args)=>{
+   if(name==='cl360_saas_my_gc_staffing_snapshot')return {data:staffActive?staffFixture:null};
+   if(name==='cl360_saas_my_gc_staffing_pending')return {data:{source:'gc_staffing_pending_v1',workspace_id:GC,actor_id:A,snapshot_id:s,summary:{services:3,authorized:12,covered:5,day:2,night:5,open_services:2,existing:1,new_services:1}}};
+   if(name==='cl360_saas_apply_gc_staffing_snapshot'){if(args.p_snapshot!==s||args.p_add_new!==true)throw Error('unexpected');applied++;staffActive=true;return {data:{created:1,updated:1,already_applied:false}};}
+   if(name==='cl360_saas_my_vacancy_center')return {data:{workspace_id:ctx.workspace,recruiter_id:ctx.user,source:'assigned_vacancies_linked_apps_v1',can_edit:true,vacancies:[{...ctx.catalog[0],target:5,status:'active',total:0,new_count:0,contacted_count:0,interview_count:0,evaluation_count:0,hired_stage_count:0,closed_count:0,confirmed_hires:0,upcoming_interviews:0}],recent_links:[]}};
+   return {error:{code:'42501'}};
+  };
+  for(const id of ['app','content','recruiter-nav','area-inicio','vacantes'])document.getElementById(id).hidden=false;
+  window.dash=cl360Dashboard.mount(()=>ctx,rpc,()=>({vacancies:1}));window.vac=cl360VacancyCenter.mount(()=>ctx,rpc,{register(){},focus(){},agenda(){},edit(){},refresh(){void vac.enter();}});dash.open();void vac.enter();
+ },{A,GC,B,E});
+ await p.locator('.staffing-coverage:not([hidden])').first().waitFor();
+ await p.waitForFunction(()=>document.querySelectorAll('.staffing-coverage:not([hidden])').length===2);
+ const coverage=p.locator('#vacantes .staffing-coverage'),dashboard=p.locator('#area-inicio .staffing-coverage');
+ assert.match(await dashboard.innerText(),/Faltantes\s*7/);assert.match(await dashboard.innerText(),/Turno día\s*2/);assert.match(await dashboard.innerText(),/Turno noche\s*5/);
+ assert.equal(await coverage.locator('.staffing-list > li').count(),3);
+ await coverage.getByLabel('Filtrar cobertura por turno').selectOption('filled');assert.match(await coverage.innerText(),/Día 0 \/ Noche 0/);
+ await coverage.getByLabel('Filtrar cobertura por turno').selectOption('unknown');assert.match(await coverage.innerText(),/Servicio Beta QA/);
+ await coverage.getByLabel('Filtrar cobertura por turno').selectOption('all');await coverage.getByLabel('Buscar servicio o zona').fill('Alfa');await coverage.locator('.staffing-list summary').click();await coverage.getByRole('button',{name:'Ver vacante vinculada'}).click();
+ assert.equal(await p.locator('#vacancy-id-30000000-0000-0000-0000-000000001111 details').getAttribute('open'),'');
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ await p.evaluate(()=>{staffActive=false;void vac.enter()});const btn=coverage.getByRole('button',{name:'Aplicar actualización de 2 vacantes'});await btn.waitFor();p.once('dialog',d=>d.accept());await btn.click();await coverage.locator('.staffing-list').waitFor();assert.equal(await p.evaluate(()=>applied),1);
+ await p.evaluate(({B,E})=>{ctx={...ctx,workspace:E,user:B};dash.open();void vac.enter()},{B,E});assert.equal(await p.locator('.staffing-coverage:not([hidden])').count(),0);await p.close();
+}
+console.log('PASS: staffing coverage and pending activation UI using synthetic data, desktop/mobile, tenant change');
+
 const team=await browser.newPage({viewport:{width:390,height:844}});await team.setContent('<section id="team" hidden></section>');await team.addScriptTag({path:path.join(dir,'vacancy-editor.js')});await team.addScriptTag({path:path.join(dir,'../team/vacancy-admin.js')});await team.evaluate(({B,E})=>{window.tctx={user:B,workspace:E,active:true};window.tallow=true;window.trecord={id:'90000000-0000-0000-0000-000000000001',code:'TEAM-QA',title:'Vacante admin QA',location:'Zona QA',target:5,status:'active'};window.tpanel=cl360TeamVacancies.mount(document.getElementById('team'),()=>tctx,async(name,args)=>{if(!tallow)return {error:{code:'42501'}};if(name==='cl360_saas_vacancy_edit_catalog')return {data:{workspace_id:tctx.workspace,actor_id:tctx.user,vacancies:[trecord]}};if(name==='cl360_saas_edit_vacancy'){trecord.title=args.p_title;return {data:{id:trecord.id,changed:true}}}throw Error(name)},()=>tpanel.enter());void tpanel.enter()},{B,E});await team.getByRole('button',{name:'Editar vacante'}).click();await team.getByLabel('Nombre de vacante',{exact:true}).fill('Admin editó QA');await team.getByRole('button',{name:'Guardar cambios'}).click();await team.getByText('Admin editó QA',{exact:true}).waitFor();await team.evaluate(()=>{tallow=false;return tpanel.enter()});assert.equal(await team.locator('#team').isVisible(),false);await team.close();
 console.log('PASS: expandable cards mobile/desktop, exact linked records, edit conflict then confirmed refresh, tenant change and read-only recruiter');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+

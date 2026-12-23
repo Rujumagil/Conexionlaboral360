@@ -11,12 +11,12 @@ function civil(v,delta=0,monday=false){const d=new Date(v+'T00:00:00Z');if(!Numb
 const dayLabel=v=>new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(v+'T12:00:00Z'));
 function mount(context,rpc,catalog){
  if(!by('dashboard-period'))return null;
- let gen=0,period='week',inventory=null,daily=null,capacity=null,current=null;
+ let gen=0,period='week',inventory=null,daily=null,capacity=null,current=null;const staffingHost=el('section');staffingHost.hidden=true;staffingHost.className='staffing-coverage';by('counts').before(staffingHost);
  let periodVersion=0,legacy=null,canonicalTrend=null;
  const names={day:'Hoy',week:'Semana',month:'Mes'};
  const same=(n,c)=>n===gen&&context()?.active&&context()?.workspace===c.workspace&&context()?.user===c.user;
  function clearLegacy(){legacy=null;canonicalTrend=null;for(const id of ['dashboard-legacy-hero','dashboard-legacy-goal','dashboard-legacy-distribution','dashboard-trend-legend']){const n=by(id);if(n){n.replaceChildren();n.hidden=true;}}document.querySelector('.dashboard-grid')?.classList.remove('legacy-integrated-ready');for(const n of by('counts')?.querySelectorAll('[data-legacy-note]')||[])n.remove();}
- function clearMetrics(){clearLegacy();by('dashboard-period-label').textContent='Consultando periodo…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();by('dashboard-trend').replaceChildren(el('p','Consultando tendencia…'));}
+ function clearMetrics(){staffingHost.hidden=true;staffingHost.replaceChildren();clearLegacy();by('dashboard-period-label').textContent='Consultando periodo…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();by('dashboard-trend').replaceChildren(el('p','Consultando tendencia…'));}
  function reset(){gen++;periodVersion++;period='week';inventory=daily=capacity=current=null;clearMetrics();by('dashboard-priority-list').replaceChildren(el('p','Consultando asignaciones y agenda…'));for(const b of by('dashboard-period').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.period===period));}
  function leave(){gen++;periodVersion++;current=null;clearMetrics();}
  function setInventory(data){inventory=int(data?.counts?.new)?data.counts.new:null;priority();}
@@ -79,9 +79,11 @@ function mount(context,rpc,catalog){
  }
  async function readTrend(n,c){const mon=civil(today(),0,true),weekStarts=[-21,-14,-7,0].map(v=>civil(mon,v));const data=await Promise.all(weekStarts.map(d=>get(c,d,'week')));if(!same(n,c))return;canonicalTrend={weekStarts,data};drawTrend(c);}
  async function readCapacity(n,c){try{const r=await rpc('cl360_saas_recruiter_dashboard_capacity',{p_workspace:c.workspace}),d=r.data;if(!same(n,c))return;if(r.error||!d||d.workspace_id!==c.workspace||d.recruiter_id!==c.user||d.source!=='assigned_capacity_and_verified_last_message_v1'||!int(d.assigned_vacancies)||d.assigned_vacancies!==catalog()?.vacancies||!int(d.assigned_positions)||(d.last_inbound_threads!==null&&!int(d.last_inbound_threads))||(d.excluded_test_threads!==null&&!int(d.excluded_test_threads)))throw Error('capacity');capacity=d;card('positions',d.assigned_positions);card('messages',d.last_inbound_threads);testNote(d.excluded_test_threads);priority()}catch{if(same(n,c)){capacity=null;card('positions',null);card('messages',null);testNote(null);priority()}}}
- function open(){const c=context();if(!c?.user||!c.workspace||!c.active)return;const n=++gen;current={n,c};priority();void readCapacity(n,c);void readPeriod(n,c,period);void readTrend(n,c);}
+ async function readStaffing(n,c){staffingHost.hidden=true;staffingHost.replaceChildren();if(c.workspace!==window.cl360Staffing?.gcWorkspace)return;try{const r=await rpc('cl360_saas_my_gc_staffing_snapshot',{p_workspace:c.workspace});if(same(n,c)&&!r.error&&window.cl360Staffing.valid(r.data,c))window.cl360Staffing.render(staffingHost,r.data,'dashboard');}catch{}}
+ function open(){const c=context();if(!c?.user||!c.workspace||!c.active)return;const n=++gen;current={n,c};priority();void readStaffing(n,c);void readCapacity(n,c);void readPeriod(n,c,period);void readTrend(n,c);}
  for(const b of by('dashboard-period').querySelectorAll('button'))b.addEventListener('click',()=>{if(!current||!same(current.n,current.c)||!Object.hasOwn(names,b.dataset.period))return;period=b.dataset.period;for(const x of by('dashboard-period').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));void readPeriod(current.n,current.c,period)});
  return {reset,leave,open,setInventory,setToday};
 }
 window.cl360Dashboard={mount,icon};
 })();
+
