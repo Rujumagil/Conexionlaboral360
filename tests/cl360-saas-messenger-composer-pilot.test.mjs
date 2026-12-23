@@ -32,3 +32,15 @@ test('reserved request shows warning but no form',async()=>{
  const f=fixture({canSend:false,reason:'ALREADY_RESERVED'});
  await f.composer.open(f.s,f.r);assert.equal(f.history.sibling.hidden,false);assert.equal(f.history.sibling.children[3].hidden,true);
 });
+
+test('identical authorization and window expiry render a single HH:MM:SS',async()=>{
+ const e=new Date(Date.now()+23*3600000).toISOString(),f=fixture({canSend:true,windowClosesAt:e,scopeClosesAt:e});
+ await f.composer.open(f.s,f.r);const timer=f.history.sibling.children[2].textContent;
+ assert.match(timer,/^Ventana de respuesta de Messenger: \d{2}:\d{2}:\d{2}$/);
+ assert.doesNotMatch(timer,/autorización restante/);
+});
+test('distinct authorization expiry uses hours, not unbounded minutes',async()=>{
+ const f=fixture({canSend:true,windowClosesAt:new Date(Date.now()+23*3600000).toISOString(),scopeClosesAt:new Date(Date.now()+10*3600000).toISOString()});
+ await f.composer.open(f.s,f.r);
+ assert.match(f.history.sibling.children[2].textContent,/^Ventana de respuesta de Messenger: \d{2}:\d{2}:\d{2} · autorización restante: \d{2}:\d{2}:\d{2}$/);
+});

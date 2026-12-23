@@ -1,5 +1,5 @@
 (()=>{'use strict';
-function mount(scope,rpc,applications,openCandidate,sendTransport=null){
+function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated=()=>{}){
  const $=id=>document.getElementById(id);
  let generation=0,key=null,threads=[],selected=null,activeLink=null,busy=false,detailReady=false,channel='all',labelsReady=false,labelBusy=false,labelRows=new Map();
  const tags=Object.freeze({new:'Nuevo',contact:'Por contactar',followup:'En seguimiento',interview:'Entrevista',hired:'Contratado'});const layout=$('inbox-layout'),labelFilter=$('inbox-label-filter'),labelEditor=$('inbox-label-editor'),labelSave=$('inbox-label-save'),labelStatus=$('inbox-label-status'),linkPanel=$('inbox-link');
@@ -58,7 +58,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null){
   const s=context();if(!s||busy)return;const n=++generation;threads=[];labelRows.clear();labelsReady=false;list.replaceChildren();resetDetail();status('Consultando conversaciones autorizadas…');
   try{const [{data,error},labels]=await Promise.all([rpc('cl360_saas_messenger_my_inbox',{p_workspace:s.workspace,p_conversation:null}),Promise.resolve().then(()=>rpc('cl360_saas_my_conversation_labels',{p_workspace:s.workspace})).catch(()=>({error:true}))]);if(!matches(n,s))return;if(error||!validList(data))throw Error();
    threads=data;const l=labels?.data;if(!labels?.error&&l?.workspace_id===s.workspace&&l.recruiter_id===s.user&&l.channel==='messenger'&&Array.isArray(l.labels)&&l.labels.length<=300&&l.labels.every(r=>r&&typeof r.conversation_id==='string'&&validTag(r.label)&&Number.isInteger(r.version)&&r.version>0)&&new Set(l.labels.map(r=>r.conversation_id)).size===l.labels.length){labelsReady=true;for(const row of l.labels)if(threads.some(t=>t.id===row.conversation_id))labelRows.set(row.conversation_id,row);}
-   if(!labelsReady)labelFilter.value='all';renderList();status(data.length?data.length+' conversaciones visibles.'+(!labelsReady?' Etiquetas aún sin verificar.':''):'No hay conversaciones habilitadas en este espacio.');
+   if(!labelsReady)labelFilter.value='all';renderList();status(data.length?data.length+' conversaciones visibles.'+(!labelsReady?' Etiquetas aún sin verificar.':''):'No hay conversaciones habilitadas en este espacio.');onUpdated();
   }catch{if(matches(n,s)){threads=[];list.replaceChildren();resetDetail();status('No se pudo verificar la bandeja. No se muestran datos anteriores.');}}
  }
  function enter(){const s=context();if(!s){reset();status('Disponible únicamente para reclutadores autorizados.');return;}const k=s.user+'|'+s.workspace;if(key===k)return;reset();key=k;void load();}
