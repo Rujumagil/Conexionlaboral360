@@ -27,7 +27,7 @@ function mount(context,rpc,catalog){
    ['candidatos',inventory,'Postulaciones nuevas por contactar'],
    ['conversaciones',capacity?.last_inbound_threads,'Conversaciones cuya última entrada sigue sin respuesta registrada']
   ];
-  for(const [area,n,label] of values){if(!int(n)||n===0)continue;const a=el('a');a.href='#'+area;a.className='dashboard-priority';a.append(icon(area),el('span',label),el('strong',String(n)));root.append(a);}
+  for(const [area,n,label] of values){if(!int(n)||n===0)continue;const a=el('a');a.href='#'+area;a.className='dashboard-priority';a.append(icon(area==='conversaciones'?'messages':area),el('span',label),el('strong',String(n)));root.append(a);}
   const verified=int(values[0][1])&&int(values[1][1])&&int(values[2][1]);if(!root.children.length)root.append(el('p',verified?'Sin pendientes verificados de agenda, contacto o seguimiento.':'Algunos datos de prioridades todavía no se han verificado.'));
   if(!int(capacity?.last_inbound_threads)&&context()?.role==='recruiter')root.append(el('p','Consulta la bandeja: indicador de respuestas pendientes sin verificar.'));
  }
