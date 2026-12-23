@@ -12,6 +12,10 @@ on:
       - assets/cl360-public-jobs.mjs
       - assets/cl360-thay-public.mjs
       - tests/cl360-public-jobs.test.mjs
+      - tests/cl360-gc-vacancy-privacy.test.mjs
+      - aviso-gc-candidatos/**
+      - saas/privacidad/**
+      - tests/cl360-gc-private-portal-browser.cjs
       - assets/cl360-employers/**
       - tests/cl360-national-board-browser.cjs
       - .github/workflows/cl360-national-board-browser.yml
@@ -28,7 +32,11 @@ jobs:
           node-version: '24'
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 @electric-sql/pglite@0.6.1
       - run: node --test tests/cl360-qualtia-board-sql.test.mjs
-      - run: node --test tests/cl360-public-jobs.test.mjs
+      - run: node --test tests/cl360-public-jobs.test.mjs tests/cl360-gc-vacancy-privacy.test.mjs
       - run: node tests/cl360-national-board-browser.cjs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - run: node tests/cl360-gc-private-portal-browser.cjs
         env:
           CHROME_PATH: /usr/bin/google-chrome
