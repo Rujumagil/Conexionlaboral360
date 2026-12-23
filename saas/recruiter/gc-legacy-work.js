@@ -45,7 +45,39 @@ function mount(context,rpc){
     const link=el('a','Gestionar registros en la operación anterior');link.href=n.dataset.legacyWork==='inicio'?'#reportes':routes[section];if(n.dataset.legacyWork==='inicio')link.textContent='Ver historial completo en Reportes';holder.append(link);
    }catch{if(same(n,c,id)&&holder.isConnected){holder.replaceChildren(el('h3',labels[section]),el('p','No se pudo verificar el historial. No se muestran cifras supuestas.'));}}
  }
- function enter(){reset();const c=context();if(c?.workspace!==GC||c?.user!==A||c.role!=='recruiter'||!sectionMap[c.area])return;area=c.area;const n=nodes.find(x=>x.dataset.legacyWork===area);if(!n)return;n.hidden=false;const id=gen;for(const s of sectionMap[area])void read(n,c,id,s,1);}
+ async function compactCandidates(n,c,id,section,start=1){
+ const holder=el('section');holder.className='legacy-work-card legacy-compact';holder.dataset.section=section;
+ const prior=n.querySelector('[data-section="'+section+'"]');if(prior)prior.replaceWith(holder);else n.append(holder);
+ const head=el('div');head.className='candidate-banner legacy-banner';const title=el('div');title.append(el('small','ORIGEN ANTERIOR · SOLO LECTURA'),el('h3',labels[section]));head.append(title);holder.append(head);
+ const status=el('p','Consultando registros autorizados…');status.setAttribute('role','status');holder.append(status);
+ try{
+  const rows=[];let total=null;
+  for(let p=start;p<start+4;p++){
+   const {data,error}=await rpc('cl360_gc_my_legacy_work',{p_workspace:c.workspace,p_section:section,p_page:p,p_week:null});
+   if(!same(n,c,id)||!holder.isConnected)return;
+   if(error||!data||data.workspace_id!==c.workspace||data.section!==section||data.page!==p||!Number.isSafeInteger(data.total)||data.total<0||!Array.isArray(data.records)||data.records.length>50||data.records.length>data.total)throw Error();
+   if(total===null)total=data.total;else if(total!==data.total)throw Error();
+   rows.push(...data.records);if(p*50>=total)break;
+  }
+  status.textContent=total+' registros de origen autorizados. No equivalen a personas únicas y no se suman a la cartera actual.';
+  const details=el('details'),summary=el('summary','Consultar '+rows.length+' registros cargados');details.open=section==='weekly'&&c.candidateCount===0&&rows.length>0;summary.setAttribute('aria-expanded',String(details.open));details.ontoggle=()=>summary.setAttribute('aria-expanded',String(details.open));details.append(summary);
+  const filters=el('div');filters.className='candidate-legacy-filters';const l=el('label','Buscar en registros de origen'),input=el('input');input.type='search';input.placeholder='Nombre, zona o vacante';l.append(input);const fl=el('label',section==='weekly'?'Resultado registrado':'Etapa registrada'),select=el('select');const value=r=>section==='weekly'?(r.hired_on&&['si','sí'].includes(String(r.hired).toLocaleLowerCase('es-MX').trim())?'Contratación con fecha':r.appointment_status||'Sin resultado de cita'):r.stage||'Sin etapa';const display=v=>({attended:'Asistió',no_show:'No asistió',pending:'Pendiente',cancelled:'Cancelada',new:'Nuevo',contacted:'Contactado',interview:'Entrevista',evaluation:'Evaluación',hired:'Contratado',closed:'Cerrado'})[v]||v;const options=[...new Set(rows.map(value))].sort((a,b)=>String(a).localeCompare(String(b),'es-MX'));for(const v of ['',...options]){const option=el('option',v?display(v):'Todos');option.value=v;select.append(option);}fl.append(select);filters.append(l,fl);details.append(filters);
+  const list=el('div');list.className='legacy-compact-list';details.append(list);const nav=el('div');nav.className='candidate-pager';const prev=el('button','Anterior'),next=el('button','Siguiente'),pageInfo=el('span');prev.type=next.type='button';pageInfo.setAttribute('aria-live','polite');nav.append(prev,pageInfo,next);details.append(nav);let page=1;
+  const norm=window.cl360CandidateWorkbench?.canon??(s=>String(s??'').toLocaleLowerCase('es-MX'));
+  function paint(){if(!same(n,c,id)||!holder.isConnected)return;const q=norm(input.value),match=rows.filter(r=>(!select.value||value(r)===select.value)&&norm([r.full_name,r.zone,r.area,r.job_slug].filter(Boolean).join(' ')).includes(q));const count=Math.max(1,Math.ceil(match.length/5));page=Math.min(page,count);list.replaceChildren();
+   for(const row of match.slice((page-1)*5,page*5)){const d=el('details'),s=el('summary'),name=el('strong',row.full_name||'Nombre no registrado'),subtitle=el('span',[section==='weekly'?row.zone:row.area||row.job_slug,display(value(row))].filter(Boolean).join(' · '));s.append(name,subtitle);s.setAttribute('aria-expanded','false');d.ontoggle=()=>s.setAttribute('aria-expanded',String(d.open));d.append(s);const dl=el('dl');
+    for(const [k,label] of fields[section]){const item=el('div');item.append(el('dt',label),el('dd',dateValue(k,row[k])));dl.append(item);}d.append(dl);
+    if(section==='weekly'&&row.record_owner==='Reclutador 1 (anterior)')d.append(el('p','Registro del origen anterior; no se cambia su responsable.'));
+    else{const link=el('a','Abrir gestión anterior');link.href=routes[section];d.append(link);}list.append(d);}
+   if(!match.length)list.append(el('p','No hay registros coincidentes.'));
+   pageInfo.textContent='Página '+page+' de '+count+' · '+match.length+' coincidencias de '+rows.length+' cargadas';prev.disabled=page<=1;next.disabled=page>=count;
+  }
+  input.oninput=select.onchange=()=>{page=1;paint()};prev.onclick=()=>{if(page>1){page--;paint()}};next.onclick=()=>{page++;paint()};paint();
+  if(start>1||start*50+150<total){const blocks=el('div');blocks.className='candidate-pager';const back=el('button','Bloque anterior'),forward=el('button','Bloque siguiente');back.type=forward.type='button';back.disabled=start<=1;forward.disabled=(start+3)*50>=total;back.onclick=()=>void compactCandidates(n,c,id,section,start-4);forward.onclick=()=>void compactCandidates(n,c,id,section,start+4);blocks.append(back,el('span','Registros cargados: '+((start-1)*50+1)+'–'+((start-1)*50+rows.length)+' de '+total),forward);details.append(blocks);}
+  holder.append(details);
+ }catch{if(same(n,c,id)&&holder.isConnected){status.textContent='No se pudo verificar el historial. No se muestran cifras supuestas.';}}
+ }
+ function enter(){reset();const c=context();if(c?.workspace!==GC||c?.user!==A||c.role!=='recruiter'||!sectionMap[c.area])return;area=c.area;const n=nodes.find(x=>x.dataset.legacyWork===area);if(!n)return;n.hidden=false;const id=gen;for(const s of sectionMap[area]){if(area==='candidatos')void compactCandidates(n,c,id,s);else void read(n,c,id,s,1);}}
  return {enter,reset};
 }
 window.cl360LegacyWork={mount};
