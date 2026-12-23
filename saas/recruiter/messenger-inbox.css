@@ -13,3 +13,7 @@
 
 /* Override the shared top-navigation header/field dimensions inside the chat. */
 .inbox-chat-head{height:auto;min-height:64px;align-content:start;position:relative;z-index:1}.inbox-label-edit select,.inbox-list select{margin:0}.inbox-chat-head button{margin-left:0}.inbox-list label{display:block}.inbox-chat #messenger-history{position:relative;z-index:0}@media(max-width:660px){.inbox-chat-head{min-height:0;height:auto;align-items:center}.inbox-chat-head .inbox-label-edit{margin-top:2px}}
+
+/* Local, never a confirmed provider message. */
+.inbox-chat #messenger-history li.messenger-local-pending{border-style:dashed;box-shadow:none;opacity:.85;}
+.inbox-chat #messenger-history li.messenger-local-pending small{font-weight:700;}
