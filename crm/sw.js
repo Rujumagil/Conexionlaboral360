@@ -1,5 +1,5 @@
 // Service worker CRM. Por privacidad no almacena HTML autenticado, respuestas de API ni expedientes.
-const CACHE_SCOPE="cl360-crm-v1";
+const CACHE_SCOPE="cl360-crm-v2";
 self.addEventListener("install",event=>{self.skipWaiting();});
 self.addEventListener("activate",event=>{event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith("cl360-crm-"))await caches.delete(name);await self.clients.claim();})());});
 self.addEventListener("fetch",event=>{
