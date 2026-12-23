@@ -1,0 +1,27 @@
+name: CL360 · G&C inbox legacy browser
+on:
+  pull_request:
+    paths:
+      - 'crm/app.js'
+      - 'crm/**/index.html'
+      - 'crm/index.html'
+      - 'tests/cl360-gc-legacy-inbox-browser.cjs'
+      - '.github/workflows/cl360-gc-legacy-inbox-browser.yml'
+permissions:
+  contents: read
+concurrency:
+  group: gc-legacy-inbox-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  isolated-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - name: Serve static CRM locally
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/gc-legacy-http.log 2>&1 &
+          sleep 2
+      - name: Test actual legacy conversation page using synthetic authorized and denied sessions
+        run: node tests/cl360-gc-legacy-inbox-browser.cjs

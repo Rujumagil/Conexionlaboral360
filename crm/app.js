@@ -112,7 +112,7 @@ function candidateIntakeSummary(candidate){
 const stageNames={new:"Sin contactar",contacted:"Contactado",screening:"Filtrado",interview:"Entrevista",qualified:"Calificado",hired:"Contratado",rejected:"No seleccionado",archived:"Archivado"};
 let user=null, staffRole=null, candidates=[], followups=[], jobs=[], selected=null, canLoad=false;
 const working=(msg)=>{if($("detail"))$("detail").innerHTML='<p class="loading">'+safe(msg)+'</p>'};
-function authScreen(show){if(show){$("andy-private-pane")?._andyStopVoice?.();$("cl360-team-pilot")?.remove();document.querySelectorAll("dialog.ds-dialog[open]").forEach(d=>d.close());candidateListMode="preliminary";candidateDossierCount=null;dossierVersion++;$("candidate-preliminary-panel")?.replaceChildren();$("candidate-source-tabs")?.classList.add("hide");$("view-expedientes")?.replaceChildren();document.querySelector('[data-nav="expedientes"]')?.classList.add("hide");$("dossier-mobile-link")?.classList.add("hide");for(const id of ["mobile-weekly-shortcut","home-weekly-shortcut","mobile-personal-shortcut","home-personal-shortcut","mobile-team-shortcut"]){const b=$(id);if(b){b.hidden=true;b.style.display="none";}}personalProfile=null;adminRecruiterProfiles=[];personalVersion++;$("view-personal")?.replaceChildren();document.querySelector('[data-nav="personal"]')?.classList.add("hide");$("view-equipo")?.replaceChildren();document.querySelector('[data-nav="equipo"]')?.classList.add("hide");$("view-resumen")?.replaceChildren();$("andy-private-launch")?.remove();$("andy-private-pane")?._andyStopVoice?.();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
+function authScreen(show){if(show){gcLegacyInbox.reset();$("andy-private-pane")?._andyStopVoice?.();$("cl360-team-pilot")?.remove();document.querySelectorAll("dialog.ds-dialog[open]").forEach(d=>d.close());candidateListMode="preliminary";candidateDossierCount=null;dossierVersion++;$("candidate-preliminary-panel")?.replaceChildren();$("candidate-source-tabs")?.classList.add("hide");$("view-expedientes")?.replaceChildren();document.querySelector('[data-nav="expedientes"]')?.classList.add("hide");$("dossier-mobile-link")?.classList.add("hide");for(const id of ["mobile-weekly-shortcut","home-weekly-shortcut","mobile-personal-shortcut","home-personal-shortcut","mobile-team-shortcut"]){const b=$(id);if(b){b.hidden=true;b.style.display="none";}}personalProfile=null;adminRecruiterProfiles=[];personalVersion++;$("view-personal")?.replaceChildren();document.querySelector('[data-nav="personal"]')?.classList.add("hide");$("view-equipo")?.replaceChildren();document.querySelector('[data-nav="equipo"]')?.classList.add("hide");$("view-resumen")?.replaceChildren();$("andy-private-launch")?.remove();$("andy-private-pane")?._andyStopVoice?.();$("andy-private-pane")?.remove();window.CL360Sound?.reset();operationsLoaded=false;operationsFilter="all";operationsScope="team";agendaFilter="all";agendaKind="all";agendaOwner="all";pipelineQuery="";pipelineJob="";pipelineScope="all";messengerContacts=[];threads=[];candidates=[];followups=[];$("andy-executive")?.remove();browserReminderEnabled=false;executiveAlertCounts={};executiveAlertOwner=null;previousReminderSignature="";$("crm-alerts-list")?.replaceChildren();}$("auth-screen").classList.toggle("hide",!show);$("dashboard").classList.toggle("hide",show);$("signout").classList.toggle("hide",show);}
 function err(error){alert(error?.message||"No se pudo completar la operación. Reintenta.");}
 async function checkFlyAvailability(){
  try{
@@ -3429,6 +3429,91 @@ function renderMarketing(){
 }
 
 let activeView="inicio",threads=[],messages=[],activeConversationId=null,conversationsLoadError=false;
+// Dedicated G&C workspace, displayed separately from legacy CL360 records.
+function mountGcLegacyInbox({client,getActor,isActive,host}){
+ const workspace="055b611b-aefe-4f3b-a80e-74042f7ff166",authorizedActor="757925c7-5dc1-4a29-bdd8-f96e5d2dda0e";
+ if(!host||!client?.auth)return {load:async()=>{},reset:()=>{}};
+ const create=(tag,value="",className="")=>{const e=document.createElement(tag);e.textContent=value;if(className)e.className=className;return e;};
+ const panel=create("section","","panel hide");
+ panel.id="gc-legacy-messenger";panel.hidden=true;panel.setAttribute("aria-label","Bandeja G&C Seguridad Privada RH");
+ const head=create("div","","panel-head"),heading=create("div"),title=create("h2","G&C Seguridad Privada RH · Messenger"),hint=create("p","Bandeja actual de Facebook asignada a tu cuenta. El historial anterior de CL360 permanece separado abajo.","small");
+ heading.append(title,hint);
+ const actions=create("div","","chat-actions"),refresh=create("button","Actualizar G&C","btn ghost"),link=create("a","Abrir espacio G&C completo ↗","btn yellow");
+ refresh.type="button";link.href="../saas/recruiter/#conversaciones";link.target="_blank";link.rel="noopener noreferrer";link.hidden=true;
+ actions.append(refresh,link);head.append(heading,actions);
+ const status=create("p","","small"),layout=create("div","","inbox-layout");
+ status.id="gc-legacy-status";status.setAttribute("role","status");
+ const list=create("section","","inbox-list"),history=create("section","","chat-pane");
+ list.id="gc-legacy-list";history.id="gc-legacy-history";list.setAttribute("aria-label","Conversaciones de G&C");history.setAttribute("aria-label","Historial G&C");
+ layout.append(list,history);panel.append(head,status,layout);
+ const legacyLayout=host.querySelector(".inbox-layout");if(legacyLayout)legacyLayout.before(panel);else host.append(panel);
+ let generation=0,rows=[],selected=null,reading=false;
+ const validActor=()=>getActor()===authorizedActor&&isActive();
+ const current=n=>n===generation&&validActor();
+ const verifyActor=async()=>{const {data,error}=await client.auth.getUser();return !error&&data?.user?.id===authorizedActor;};
+ const date=(v)=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString("es-MX",{timeZone:"America/Mexico_City",dateStyle:"medium",timeStyle:"short"}):"—";
+ const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+ const validRows=x=>Array.isArray(x)&&x.length<=300&&x.every(r=>r&&uuid(r.id)&&typeof r.display_name==="string"&&(r.last_message_preview==null||typeof r.last_message_preview==="string"))&&new Set(x.map(r=>r.id)).size===x.length;
+ const validHistory=x=>Array.isArray(x)&&x.length<=150&&x.every(m=>m&&uuid(m.id)&&["incoming","outgoing","internal"].includes(m.direction)&&(m.body==null||typeof m.body==="string"))&&new Set(x.map(m=>m.id)).size===x.length;
+ function reset(){
+  generation++;reading=false;selected=null;rows=[];list.replaceChildren();history.replaceChildren();status.textContent="";link.hidden=true;
+  panel.hidden=true;panel.classList.add("hide");refresh.disabled=false;
+ }
+ function fail(n,message){
+  if(!current(n))return;rows=[];selected=null;list.replaceChildren();history.replaceChildren();link.hidden=true;status.textContent=message;
+ }
+ function render(){
+  list.replaceChildren();
+  for(const r of rows){
+   const item=create("button","","inbox-item"+(selected===r.id?" active":""));item.type="button";item.setAttribute("aria-pressed",String(selected===r.id));
+   item.append(create("strong",r.display_name),create("span",r.last_message_preview||"Sin vista previa","small"),create("small",date(r.last_message_at),"small"));
+   item.addEventListener("click",()=>{if(!reading&&validActor())void open(r.id);});list.append(item);
+  }
+  if(!rows.length)list.append(create("p","No hay conversaciones asignadas en este espacio.","empty"));
+ }
+ async function open(id,n=++generation){
+  if(!current(n)||!rows.some(r=>r.id===id))return;
+  const row=rows.find(r=>r.id===id);selected=id;render();
+  history.replaceChildren(create("p","Consultando historial autorizado…","loading"));
+  try{
+   const verified=await verifyActor();if(!current(n))return;if(!verified){reset();return;}
+   const {data,error}=await client.rpc("cl360_saas_messenger_my_inbox",{p_workspace:workspace,p_conversation:id});
+   if(!current(n)||selected!==id)return;
+   if(error||!validHistory(data))throw Error("history unavailable");
+   const heading=create("div","","chat-header");heading.append(create("h3",row.display_name),create("p","G&C · Messenger · historial de lectura","small"));
+   const timeline=create("div","","chat-timeline");
+   for(const m of data){const box=create("div","","message "+(m.direction==="incoming"?"candidate":"staff"));box.append(create("b",m.direction==="incoming"?"Candidato":m.direction==="outgoing"?"Salida":"Nota interna"),create("div",m.body||"Contenido no textual"),create("small",date(m.created_at)));timeline.append(box);}
+   if(!data.length)timeline.append(create("p","No hay mensajes visibles.","empty"));
+   history.replaceChildren(heading,timeline,create("p","Para gestionar este chat, abre el espacio G&C completo. Aquí no se envían mensajes ni se aplican acciones del historial anterior.","small"));
+   timeline.scrollTop=timeline.scrollHeight;
+  }catch{if(current(n)&&selected===id){history.replaceChildren(create("p","No se pudo verificar el historial. Actualiza G&C.","empty"));}}
+ }
+ async function load(){
+  if(!validActor()){reset();return;}if(reading)return;
+  const n=++generation,prior=selected;reading=true;refresh.disabled=true;
+  panel.hidden=false;panel.classList.remove("hide");status.textContent="Verificando espacio y conversaciones asignadas…";
+  rows=[];selected=null;list.replaceChildren();history.replaceChildren();link.hidden=true;
+  try{
+   const verified=await verifyActor();if(!current(n))return;if(!verified){reset();return;}
+   const membership=await client.rpc("cl360_saas_my_workspaces");
+   if(!current(n))return;
+   if(membership.error||!Array.isArray(membership.data)||!membership.data.some(x=>x?.id===workspace&&x.role==="recruiter"))throw Error("scope unavailable");
+   const {data,error}=await client.rpc("cl360_saas_messenger_my_inbox",{p_workspace:workspace,p_conversation:null});
+   if(!current(n))return;
+   if(error||!validRows(data))throw Error("inbox unavailable");
+   rows=data.slice().sort((a,b)=>(Date.parse(b.last_message_at)||0)-(Date.parse(a.last_message_at)||0));link.hidden=false;status.textContent=rows.length?rows.length+" conversaciones autorizadas de G&C.":"No hay conversaciones asignadas de G&C.";
+   render();
+   if(prior&&rows.some(r=>r.id===prior))await open(prior,n);
+   else history.append(create("p","Selecciona una conversación de G&C para revisar su historial.","empty"));
+  }catch{fail(n,"No se pudo verificar la bandeja G&C. Intenta actualizar.");}
+  finally{if(current(n)){reading=false;refresh.disabled=false;}}
+ }
+ refresh.addEventListener("click",()=>void load());
+ client.auth.onAuthStateChange?.((_event,session)=>{if(session?.user?.id!==authorizedActor)reset();});
+ return {load,reset};
+}
+const gcLegacyInbox=mountGcLegacyInbox({client:db,getActor:()=>canLoad?user?.id:null,isActive:()=>activeView==="conversaciones",host:$("view-conversaciones")});
+
 const routeBase=new window.URL("./",document.baseURI);
 $("crm-sound-test")?.addEventListener("click",async()=>{
  try{await window.CL360Sound.test();$("crm-sound-status").textContent="Sonido activado. Debes escuchar dos tonos; sonará en nuevos mensajes mientras el CRM esté visible.";}
@@ -3478,7 +3563,7 @@ function navigate(view,candidateId=null,fromHistory=false){
  if(view==="candidatos"){setCandidateListMode(candidateId||selected?"formal":dossiersAllowed()?"preliminary":"formal");if(selected){const c=candidates.find(x=>x.id===selected);if(c)renderDetail(c);}}
  if(view==="pipeline")renderPipeline();
  if(view==="seguimientos"){renderOperationsCenter();renderFollowups();}
- if(view==="conversaciones")renderInbox();
+ if(view==="conversaciones"){renderInbox();void gcLegacyInbox.load();}else gcLegacyInbox.reset();
  if(view==="inicio"){renderHome();renderFlyAgents();}
  if(view==="fly")renderFlyAgents();
  if(view==="executive"){mountAndyExecutive();void refreshExecutiveBrief();void refreshExecutiveGoals();}
@@ -3877,6 +3962,7 @@ function conversationLabel(s){return({waiting:"Pendiente",bot:"Asistente virtual
 function conversationCandidate(t){return candidates.find(c=>c.id===t.candidate_id);}
 async function loadConversations(){
  if(!canLoad)return;
+ if(activeView==="conversaciones")void gcLegacyInbox.load();
  const actor=user?.id;
  const [internal,external]=await Promise.all([
   db.from("cl360_conversations").select("id,candidate_id,status,handler_id,taken_at,last_message_at,created_at,live_chat_enabled").eq("workspace_id",WS).order("last_message_at",{ascending:false}).limit(300),
