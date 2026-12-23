@@ -22,7 +22,7 @@ alter table cl360_saas_private.gc_legacy_alias_keys enable row level security;
 alter table cl360_saas_private.gc_legacy_alias_audit enable row level security;
 revoke all on cl360_saas_private.gc_legacy_alias_scope,cl360_saas_private.gc_legacy_alias_keys,cl360_saas_private.gc_legacy_alias_audit from public,anon,authenticated,service_role;
 create or replace function public.cl360_gc_legacy_alias_provision(p_enabled boolean,p_approval_reference text) returns boolean
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare a constant uuid:='757925c7-5dc1-4a29-bdd8-f96e5d2dda0e'; o constant uuid:='3d7a13a4-bc60-44dc-9927-9d8957ef88c4';
  w constant uuid:='055b611b-aefe-4f3b-a80e-74042f7ff166'; oldw constant uuid:='c7ab2a78-08e0-4a29-8a3b-fadaf244002f'; n integer; prior boolean;
 begin
@@ -46,12 +46,12 @@ begin
  insert into cl360_saas_private.gc_legacy_alias_audit(enabled,approval_reference,key_count)
  select p_enabled,p_approval_reference,count(*) from cl360_saas_private.gc_legacy_alias_keys;
  return true;
-end $;
+end $$;
 revoke all on function public.cl360_gc_legacy_alias_provision(boolean,text) from public,anon,authenticated,service_role;
 grant execute on function public.cl360_gc_legacy_alias_provision(boolean,text) to service_role;
 create or replace function public.cl360_gc_legacy_alias_keys(p_workspace uuid)
 returns table(week_start date,source_sheet text,source_row integer,imported_at timestamptz)
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $$
 select k.week_start,k.source_sheet,k.source_row,k.imported_at
 from cl360_saas_private.gc_legacy_alias_keys k
 where auth.uid()='757925c7-5dc1-4a29-bdd8-f96e5d2dda0e'::uuid and p_workspace='055b611b-aefe-4f3b-a80e-74042f7ff166'::uuid
@@ -61,7 +61,7 @@ and exists(select 1 from public.workspace_members where workspace_id=p_workspace
 and exists(select 1 from public.workspace_members where workspace_id='c7ab2a78-08e0-4a29-8a3b-fadaf244002f'::uuid and user_id=auth.uid() and role='manager' and status='active')
 and exists(select 1 from public.workspace_members where workspace_id='c7ab2a78-08e0-4a29-8a3b-fadaf244002f'::uuid and user_id='3d7a13a4-bc60-44dc-9927-9d8957ef88c4'::uuid and role='viewer' and status='inactive')
 and exists(select 1 from public.cl360_recruiter_profiles p join public.cl360_recruiter_profiles q on q.workspace_id=p.workspace_id and q.team_id=p.team_id where p.workspace_id='c7ab2a78-08e0-4a29-8a3b-fadaf244002f'::uuid and p.user_id=auth.uid() and q.user_id='3d7a13a4-bc60-44dc-9927-9d8957ef88c4'::uuid and p.status='active' and q.status='active')
-$;
+$$;
 revoke all on function public.cl360_gc_legacy_alias_keys(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.cl360_gc_legacy_alias_keys(uuid) to authenticated;
 

@@ -17,6 +17,7 @@ function dateValue(k,v){if(v===null||v===undefined||v==='')return 'Sin dato';if(
 function monday(v){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(+d))return null;d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
 function mount(context,rpc){
  const nodes=Array.from(document.querySelectorAll('[data-legacy-work]'));
+ for(const node of nodes)node.parentElement.append(node);
  let gen=0,area=null;
  function reset(){gen++;area=null;for(const n of nodes){n.hidden=true;n.replaceChildren();}}
  const same=(n,c,id)=>id===gen&&context()?.workspace===c.workspace&&context()?.user===c.user&&context()?.area===n.dataset.legacyWork;
