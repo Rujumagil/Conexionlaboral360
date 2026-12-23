@@ -11,3 +11,5 @@ Los roles owner/admin SaaS existentes pueden configurar metas de recruiters acti
 Pruebas PGlite usan fixtures reales de RPC y KPI existentes, dos actores/dos organizaciones, contratación confirmada y progreso 1/5, 2/5, 200% sobre meta reducida, no objetivo automático en otro espacio, servicio exacto y denial. Chromium prueba componente real y descarta respuestas mientras cambia la empresa.
 
 Instalación y provisión separadas después de revisar SQL/CI/backup. Verificar que el RPC se ejecuta con sesión Astrid y datos/semana correctos; confirmar 5, actual, restante y porcentaje sin información privada. Un error de lectura muestra meta sin verificar, nunca cero como supuesto. Rollback seguro: revertir presentación, preservar historial de metas y auditoría; no borrar resultados ni datos de candidato. La configuración es independiente de mensualidad o presupuesto de IA.
+
+Rebase sobre #198 integrado: todo rol y puente web legacy queda intacto. CI previa 16/16 aprobada; repetir checks exactos tras esta integración antes de revisión.
