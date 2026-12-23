@@ -1,17 +1,17 @@
 (()=>{'use strict';
 const GC='055b611b-aefe-4f3b-a80e-74042f7ff166';
 const A='757925c7-5dc1-4a29-bdd8-f96e5d2dda0e';
-const sectionMap={inicio:['summary'],reportes:['summary'],candidatos:['weekly','candidates'],agenda:['agenda'],seguimientos:['followups','activity']};
+const sectionMap={inicio:['summary'],reportes:['summary'],candidatos:['weekly','candidates'],agenda:['agenda'],seguimientos:['followups']};
 const fields={
- weekly:[['full_name','Nombre'],['phone','Teléfono'],['zone','Zona'],['week_start','Semana de origen'],['work_date','Fecha de trabajo'],['appointment_at','Cita'],['appointment_status','Resultado de cita'],['viable','Viabilidad declarada'],['hired','Contratación marcada'],['hired_on','Fecha de contratación'],['departure','Baja registrada']],
- agenda:[['full_name','Nombre'],['zone','Zona'],['appointment_at','Cita'],['appointment_status','Resultado']],
+ weekly:[['record_owner','Cuenta de origen'],['full_name','Nombre'],['phone','Teléfono'],['zone','Zona'],['week_start','Semana de origen'],['work_date','Fecha de trabajo'],['appointment_at','Cita'],['appointment_status','Resultado de cita'],['viable','Viabilidad declarada'],['hired','Contratación marcada'],['hired_on','Fecha de contratación'],['departure','Baja registrada']],
+ agenda:[['record_owner','Cuenta de origen'],['full_name','Nombre'],['zone','Zona'],['appointment_at','Cita'],['appointment_status','Resultado']],
  candidates:[['full_name','Nombre'],['phone','Teléfono'],['job_slug','Vacante de origen'],['area','Zona'],['stage','Etapa original'],['source','Origen'],['created_at','Registro'],['last_contact_at','Último contacto'],['next_followup_at','Siguiente seguimiento']],
  followups:[['full_name','Nombre'],['title','Seguimiento'],['due_at','Fecha'],['status','Estado original']],
  activity:[['full_name','Nombre'],['kind','Actividad'],['origin','Origen'],['created_at','Fecha']]
 };
 const labels={weekly:'Registros de trabajo anteriores',candidates:'Expedientes web anteriores',agenda:'Agenda anterior',followups:'Seguimientos anteriores',activity:'Actividad anterior',summary:'Trabajo registrado en operación anterior'};
 const routes={weekly:'/crm/?legacy=1&vista=personal',candidates:'/crm/?legacy=1&vista=expedientes',agenda:'/crm/?legacy=1&tab=agenda',followups:'/crm/?legacy=1&vista=personal',activity:'/crm/?legacy=1&vista=expedientes',summary:'/crm/?legacy=1&vista=resumen'};
-const metrics={records:'Registros anteriores (no personas únicas)',source_week_records:'Registros de la semana de origen',all_dated_hires:'Contrataciones confirmadas con fecha · acumulado',week_dated_hires:'Contrataciones confirmadas por fecha · semana',appointments:'Citas anteriores con fecha',week_appointments:'Citas por fecha · semana',attended:'Asistieron · acumulado',no_show:'No asistieron · acumulado',pending:'Citas pendientes · acumulado',cancelled:'Citas canceladas · acumulado',candidates:'Expedientes web asignados',followups:'Seguimientos asignados'};
+const metrics={records:'Registros anteriores (no personas únicas)',own_records:'Cuenta actual (origen)',prior_account_records:'Reclutador 1 (origen anterior)',confirmed_links:'Vínculos de identidad confirmados (no equivalen a duplicados de postulaciones)',source_week_records:'Registros de la semana de origen',all_dated_hires:'Contrataciones confirmadas con fecha · acumulado',week_dated_hires:'Contrataciones confirmadas por fecha · semana',appointments:'Citas anteriores con fecha',week_appointments:'Citas por fecha · semana',attended:'Asistieron · acumulado',no_show:'No asistieron · acumulado',pending:'Citas pendientes · acumulado',cancelled:'Citas canceladas · acumulado',candidates:'Expedientes web asignados',followups:'Seguimientos asignados'};
 const el=(tag,txt)=>{let n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n};
 function dateValue(k,v){if(v===null||v===undefined||v==='')return 'Sin dato';if(k.endsWith('_at')&&typeof v==='string'){const d=new Date(v);if(Number.isFinite(+d))return d.toLocaleString('es-MX',{timeZone:'America/Mexico_City'});}return String(v)}
 function monday(v){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(+d))return null;d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
