@@ -1,0 +1,50 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
+const A='00000000-0000-0000-0000-00000000000a',B='00000000-0000-0000-0000-00000000000b',ADMIN='10000000-0000-0000-0000-000000000001',RECRUITER='10000000-0000-0000-0000-000000000006',OTHER='10000000-0000-0000-0000-000000000005',ORIGINAL='10000000-0000-0000-0000-000000000002';
+const GC='055b611b-aefe-4f3b-a80e-74042f7ff166',ASTRID='757925c7-5dc1-4a29-bdd8-f96e5d2dda0e';
+(async()=>{const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');const db=new PGlite();
+try{
+ // Install real SQL fixtures one statement group at a time, then create an actual
+ // confirmed synthetic hiring transition via the same authenticated API.
+ await db.exec(flatten(path.join(root,'tests/cl360-saas-vacancies.sql')).split('set role authenticated;')[0]);
+ for(const step of ['interviews','calendar','followups','recruiter-kpis'])await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-'+step+'.sql'),'utf8'));
+ await db.exec('reset role;');await db.query("insert into auth.users values($1,'fixture-goal@example.invalid',now())",[ASTRID]);await db.query("insert into public.profiles values($1,'Fixture goal',null)",[ASTRID]);
+ await db.exec("insert into public.organizations(id,name,slug,status) values('00000000-0000-0000-0001-00000000000c','G&C fixture','gc-fixture','active');");
+ await db.query("insert into public.workspaces(id,organization_id,name,slug,workspace_type,status) values($1,'00000000-0000-0000-0001-00000000000c','Modern GC','gc-modern','client','active')",[GC]);
+ await db.query("insert into public.cl360_saas_workspaces(workspace_id,status) values($1,'active')",[GC]);
+ await db.query("insert into public.workspace_members values($1,$2,'chat_agent','active')",[GC,ASTRID]);
+ await db.query("insert into public.cl360_saas_memberships(workspace_id,user_id,role,status) values($1,$2,'recruiter','active')",[GC,ASTRID]);
+ const migration=fs.readFileSync(path.join(root,'docs/cl360-saas-weekly-hire-goal.candidate.sql'),'utf8');await db.exec(migration);await db.exec(migration);
+ const q=async(sql,args=[])=>db.query(sql,args);const val=async(sql,args=[])=> (await q(sql,args)).rows[0].v;
+ const assume=async(role,uid='')=>{await db.exec('reset role; set role '+role+';');await q("select set_config('request.jwt.claim.sub',$1,false)",[uid]);};
+ const deny=async(fn,code='42501')=>assert.rejects(fn,e=>e.code===code);
+ const get=ws=>val('select public.cl360_saas_my_weekly_hire_goal($1) v',[ws]);
+ const week=await val("select date_trunc('week',now() at time zone 'America/Mexico_City')::date::text v");
+ const set=(ws,uid,target,from=week)=>val('select public.cl360_saas_set_weekly_hire_goal($1,$2,$3::date,$4) v',[ws,uid,from,target]);
+ await assume('authenticated',ADMIN);
+ const vac=await val("select public.cl360_saas_create_vacancy($1,'GOAL-QA','Hiring proof QA','Zone QA',5) v",[A]);
+ assert.equal(await val('select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true) v',[A,vac,RECRUITER]),true);
+ await assume('authenticated',RECRUITER);
+ const initial=await val("select public.cl360_saas_create_linked_application($1,gen_random_uuid(),'Goal fixture 1',null,$2::uuid) v",[A,vac]);
+ for(const [version,stage] of [[1,'contacted'],[2,'evaluation'],[3,'hired']])await val('select public.cl360_saas_advance_application($1,$2,$3,$4) v',[A,initial.id,version,stage]);
+ let g=await get(A);assert.equal(g.target,null);assert.equal(g.remaining,null);assert.equal(g.percent,null);assert.equal(g.confirmed_hires,1);assert.equal(g.week_start,week);assert.equal(g.zone,'America/Mexico_City');
+ await deny(()=>set(A,RECRUITER,5));await deny(()=>get(B));await deny(()=>val("select public.cl360_gc_weekly_hire_goal_provision('fixture approval') v"));
+ await assume('authenticated',ADMIN);assert.equal(await set(A,RECRUITER,5),true);assert.equal(await set(A,RECRUITER,5),false);
+ await deny(()=>set(A,OTHER,5));await deny(()=>set(B,OTHER,5));await deny(()=>get(A));
+ await assume('authenticated',RECRUITER);g=await get(A);assert.equal(g.target,5);assert.equal(g.confirmed_hires,1);assert.equal(g.remaining,4);assert.equal(g.percent,20);
+ // A second real, synthetic application transition recorded by this recruiter.
+ const created=await val("select public.cl360_saas_create_linked_application($1,gen_random_uuid(),'Goal fixture 2',null,$2::uuid) v",[A,vac]);
+ for(const [version,stage] of [[1,'contacted'],[2,'evaluation'],[3,'hired']])await val('select public.cl360_saas_advance_application($1,$2,$3,$4) v',[A,created.id,version,stage]);
+ g=await get(A);assert.equal(g.confirmed_hires,2);assert.equal(g.remaining,3);assert.equal(g.percent,40);
+ await assume('authenticated',ADMIN);assert.equal(await set(A,RECRUITER,1),true);
+ await assume('authenticated',RECRUITER);g=await get(A);assert.equal(g.remaining,0);assert.equal(g.percent,200);
+ await assume('authenticated',ORIGINAL);g=await get(A);assert.equal(g.target,null);assert.equal(g.confirmed_hires,0);
+ await assume('authenticated',OTHER);g=await get(B);assert.equal(g.target,null);assert.equal(g.confirmed_hires,0);
+ await assume('service_role');assert.equal(await val("select public.cl360_gc_weekly_hire_goal_provision('fixture approval') v"),true);assert.equal(await val("select public.cl360_gc_weekly_hire_goal_provision('fixture approval') v"),false);
+ await assume('authenticated',ASTRID);g=await get(GC);assert.equal(g.confirmed_hires,0);if(week>='2026-12-21'){assert.equal(g.target,5);assert.equal(g.remaining,5);assert.equal(g.percent,0);}else assert.equal(g.target,null);
+ await assume('anon');await deny(()=>get(GC));
+ await db.exec('reset role;');assert.equal(await val('select target v from cl360_saas_private.recruiter_weekly_hire_goals where workspace_id=$1 and recruiter_id=$2 and effective_week=date \'2026-12-21\'',[GC,ASTRID]),5);
+ assert.equal(await val('select count(*)::int v from cl360_saas_private.recruiter_weekly_hire_goal_audit where workspace_id=$1',[GC]),1);
+ console.log('Weekly hiring goals: no default, period America/Mexico_City, real event hires, remaining/percentage, exact service goal, replay, roles and cross-tenant PASS');
+}finally{await db.close();}})().catch(e=>{console.error(e);process.exit(1)});

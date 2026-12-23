@@ -1,0 +1,15 @@
+# Meta semanal de contrataciones · centro común
+
+Candidato, deshabilitado por ausencia de filas. No migrar ni provisionar producción en este PR. Objetivo de Astrid G&C aprobado: **5 contrataciones efectivas por semana**, desde lunes 21/dic/2026; no confundir con **50 plazas**, 5 fichas de 10.
+
+Auditoría previa 23/dic, semana 21–27/dic, zona America/Mexico_City: 0 contrataciones canónicas confirmadas y 0 registros legacy con fecha hired_on esa semana. Los 26 registros de trabajo legados se mantienen en su operación y no se suman automáticamente. La tabla legacy cl360_weekly_goals existente sólo tiene applications_target/contacts_target por workspace y semana, no objetivo por reclutador ni contrataciones. No se altera.
+
+Nuevo registro privado de objetivos por workspace/reclutador/vigencia (lunes, hasta siguiente cambio). RLS, sin acceso directo, auditoría. La lectura toma actor auth.uid, el mismo KPI existente con evidencia de eventos reales `saas_recorded_events_v1` de transición confirmada evaluation→hired, actor que registró el resultado, sin PII ni conteos simulados. Semana actual civil lunes a domingo en America/Mexico_City. Restantes max(0,objetivo-confirmadas), porcentaje real puede superar 100; progreso visual no rebasa barra. La meta se muestra en todos los paneles sin inventar cinco para otros usuarios; sin meta, se distingue no configurada de error; no se mantiene ni combina una cifra de otro tenant. Historial legacy sigue separado.
+
+Los roles owner/admin SaaS existentes pueden configurar metas de recruiters activos de su espacio en Equipo, con fecha de lunes actual/futura y validación/auditoría. La capacidad exacta de catálogo G&C (#198) no da administración de membresías ni metas ajenas. Para la aprobación explícita de Junior, el RPC de provisión sólo service_role `cl360_gc_weekly_hire_goal_provision(referencia_aprobación)` registra la meta exacta 5 para Astrid/G&C desde la semana del 21/dic; no admite otro usuario/tenant/objetivo/fecha. Idempotente, aborta si ya existe una meta conflictiva para esa fecha. No cambiar roles ni cobrar.
+
+Pruebas PGlite usan fixtures reales de RPC y KPI existentes, dos actores/dos organizaciones, contratación confirmada y progreso 1/5, 2/5, 200% sobre meta reducida, no objetivo automático en otro espacio, servicio exacto y denial. Chromium prueba componente real y descarta respuestas mientras cambia la empresa.
+
+Instalación y provisión separadas después de revisar SQL/CI/backup. Verificar que el RPC se ejecuta con sesión Astrid y datos/semana correctos; confirmar 5, actual, restante y porcentaje sin información privada. Un error de lectura muestra meta sin verificar, nunca cero como supuesto. Rollback seguro: revertir presentación, preservar historial de metas y auditoría; no borrar resultados ni datos de candidato. La configuración es independiente de mensualidad o presupuesto de IA.
+
+Rebase sobre #198 integrado: todo rol y puente web legacy queda intacto. CI previa 16/16 aprobada; repetir checks exactos tras esta integración antes de revisión.
