@@ -34,7 +34,7 @@ function mount(context,rpc){
       const d=data.summary;if(!d||!Object.keys(metrics).every(k=>Number.isSafeInteger(d[k])&&d[k]>=0)||typeof d.week!=='string'||monday(d.week)!==d.week)throw Error('summary');
       const l=el('label','Consultar semana (lunes) '),input=el('input');input.type='date';input.value=d.week;l.append(input);holder.append(l);
       input.onchange=()=>{const date=monday(input.value);if(date&&same(n,c,id))void read(n,c,id,section,1,date);};
-      const list=el('dl');list.className='legacy-summary';for(const [k,label] of Object.entries(metrics)){let item=el('div');item.append(el('dt',label),el('dd',String(d[k])));list.append(item);}holder.append(list);
+      const list=el('dl');list.className='legacy-summary';for(const [k,label] of Object.entries(metrics)){if(n.dataset.legacyWork==='inicio'&&!['records','appointments','all_dated_hires','week_dated_hires'].includes(k))continue;let item=el('div');item.append(el('dt',label),el('dd',String(d[k])));list.append(item);}holder.append(list);
     }else{
       if(!Array.isArray(data.records)||data.page!==page||!Number.isSafeInteger(data.total)||data.total<0||data.records.length>50||data.records.length>data.total)throw Error('records');
       holder.append(el('p','Registros de origen: '+data.total+'. Cada fila conserva su fuente; no equivale necesariamente a un candidato único.'));
@@ -42,7 +42,7 @@ function mount(context,rpc){
       if(!data.records.length)holder.append(el('p','No hay registros autorizados de este tipo.'));
       const nav=el('div'),prev=el('button','Anterior'),next=el('button','Siguiente');prev.type=next.type='button';prev.disabled=page<=1;next.disabled=page*50>=data.total;prev.onclick=()=>{if(same(n,c,id))void read(n,c,id,section,page-1)};next.onclick=()=>{if(same(n,c,id))void read(n,c,id,section,page+1)};nav.append(prev,el('span',' Página '+page+' '),next);holder.append(nav);
     }
-    const link=el('a','Gestionar registros en la operación anterior');link.href=routes[section];holder.append(link);
+    const link=el('a','Gestionar registros en la operación anterior');link.href=n.dataset.legacyWork==='inicio'?'#reportes':routes[section];if(n.dataset.legacyWork==='inicio')link.textContent='Ver historial completo en Reportes';holder.append(link);
    }catch{if(same(n,c,id)&&holder.isConnected){holder.replaceChildren(el('h3',labels[section]),el('p','No se pudo verificar el historial. No se muestran cifras supuestas.'));}}
  }
  function enter(){reset();const c=context();if(c?.workspace!==GC||c?.user!==A||c.role!=='recruiter'||!sectionMap[c.area])return;area=c.area;const n=nodes.find(x=>x.dataset.legacyWork===area);if(!n)return;n.hidden=false;const id=gen;for(const s of sectionMap[area])void read(n,c,id,s,1);}

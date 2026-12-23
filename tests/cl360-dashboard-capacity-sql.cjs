@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const A='10000000-0000-0000-0000-000000000001',B='10000000-0000-0000-0000-000000000002',G='20000000-0000-0000-0000-000000000001',E='20000000-0000-0000-0000-000000000002',S='10000000-0000-0000-0000-000000000003';
+(async()=>{const {PGlite}=await import('@electric-sql/pglite');const db=new PGlite();try{
+ await db.exec(`
+ create role anon;create role authenticated;create role service_role;create schema auth;create schema cl360_saas_private;
+ grant usage on schema auth,cl360_saas_private to authenticated;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ create table membership(workspace_id uuid,user_id uuid,role text,status text);
+ create function cl360_saas_private.caller_recruitment_role(uuid) returns text language sql stable security definer set search_path='' as $$select role from public.membership where workspace_id=$1 and user_id=auth.uid() and status='active'$$;
+ create table cl360_saas_vacancies(workspace_id uuid,id uuid,status text,target int);
+ create table cl360_saas_vacancy_recruiters(workspace_id uuid,vacancy_id uuid,user_id uuid,active bool);
+ create table conversations(workspace_id uuid,id uuid,channel text,assigned_user_id uuid,status text);
+ create table cl360_saas_messenger_thread_access(workspace_id uuid,conversation_id uuid,enabled bool);
+ create table conversation_messages(workspace_id uuid,conversation_id uuid,direction text,status text,created_at timestamptz);
+ insert into membership values('${G}','${A}','recruiter','active'),('${E}','${B}','recruiter','active'),('${G}','${S}','supervisor','active');
+ insert into cl360_saas_vacancies values('${G}','${A}','active',50),('${G}','${B}','closed',20),('${E}','${A}','active',10);
+ insert into cl360_saas_vacancy_recruiters values('${G}','${A}','${A}',true),('${G}','${B}','${A}',true),('${E}','${A}','${B}',true);
+ insert into conversations values('${G}','${A}','messenger','${A}','open'),('${G}','${B}','messenger','${A}','open'),('${G}','${S}','messenger','${B}','open'),('${E}','${A}','messenger','${B}','open');
+ insert into cl360_saas_messenger_thread_access values('${G}','${A}',true),('${G}','${B}',false),('${G}','${S}',true),('${E}','${A}',true);
+ insert into conversation_messages values('${G}','${A}','incoming','received','2026-12-21 01:00Z'),('${G}','${A}','outgoing','failed','2026-12-21 02:00Z'),('${G}','${B}','incoming','received','2026-12-21 01:00Z'),('${G}','${S}','incoming','received','2026-12-21 01:00Z'),('${E}','${A}','incoming','received','2026-12-21 01:00Z'),('${E}','${A}','outgoing','sent','2026-12-21 02:00Z');
+ `);
+ const migration=fs.readFileSync(path.join(__dirname,'../docs/cl360-saas-dashboard-capacity.candidate.sql'),'utf8');await db.exec(migration);await db.exec(migration);
+ const actor=async id=>db.exec("select set_config('request.jwt.claim.sub','"+id+"',false)");
+ const read=async w=>(await db.query('select public.cl360_saas_recruiter_dashboard_capacity($1) d',[w])).rows[0].d;
+ await db.exec('set role authenticated');await actor(A);let d=await read(G);assert.equal(d.assigned_vacancies,1);assert.equal(d.assigned_positions,50);assert.equal(d.last_inbound_threads,1);await assert.rejects(read(E));
+ await actor(B);d=await read(E);assert.equal(d.assigned_positions,10);assert.equal(d.last_inbound_threads,0);await assert.rejects(read(G));
+ await actor(S);d=await read(G);assert.equal(d.assigned_positions,0);assert.equal(d.last_inbound_threads,null);
+ await db.exec('reset role;set role anon');await assert.rejects(read(G));await db.exec('reset role');assert.equal((await db.query('select count(*)::int n from conversation_messages')).rows[0].n,6);
+ console.log('PASS: assigned-only capacity, exact actor + workspace inbox, accepted output vs failed output, hidden thread, supervisor null, denied anon, no writes');
+ }finally{await db.close()}})().catch(e=>{console.error(e);process.exitCode=1});
