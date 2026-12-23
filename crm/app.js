@@ -3447,7 +3447,23 @@ function mountGcLegacyInbox({client,getActor,isActive,host}){
  list.id="gc-legacy-list";history.id="gc-legacy-history";list.setAttribute("aria-label","Conversaciones de G&C");history.setAttribute("aria-label","Historial G&C");
  layout.append(list,history);panel.append(head,status,layout);
  const legacyLayout=host.querySelector(".inbox-layout");if(legacyLayout)legacyLayout.before(panel);else host.append(panel);
- let generation=0,rows=[],selected=null,reading=false;
+ let generation=0,rows=[],selected=null,reading=false,composer=null,composerLoad=null;
+ function loadComposer(){
+  if(location.origin!=="https://conexionlaboral360.app")return Promise.resolve(null);
+  if(window.cl360MessengerComposer)return Promise.resolve(window.cl360MessengerComposer);
+  if(!composerLoad)composerLoad=new Promise(resolve=>{
+   const script=document.createElement("script");script.src="/saas/recruiter/messenger-composer.js?v=gc-staff1";
+   script.onload=()=>resolve(window.cl360MessengerComposer??null);script.onerror=()=>resolve(null);document.head.append(script);
+  });
+  return composerLoad;
+ }
+ async function sendTransport(action,payload){
+  if(!validActor()||!["availability","send"].includes(action)||payload.workspaceId!==workspace||payload.conversationId!==selected)throw Error("scope");
+  const n=generation,{data,error}=await client.auth.getSession();
+  if(error||!current(n)||data?.session?.user?.id!==authorizedActor||typeof data.session.access_token!=="string")throw Error("auth");
+  const r=await fetch("https://app.proyectocompas.app/api/cl360/saas/messenger/"+action,{method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(action==="send"?45000:7000)});
+  const result=await r.json();if(!current(n))throw Error("scope changed");return result;
+ }
  const validActor=()=>getActor()===authorizedActor&&isActive();
  const current=n=>n===generation&&validActor();
  const verifyActor=async()=>{const {data,error}=await client.auth.getUser();return !error&&data?.user?.id===authorizedActor;};
@@ -3456,11 +3472,11 @@ function mountGcLegacyInbox({client,getActor,isActive,host}){
  const validRows=x=>Array.isArray(x)&&x.length<=300&&x.every(r=>r&&uuid(r.id)&&typeof r.display_name==="string"&&(r.last_message_preview==null||typeof r.last_message_preview==="string"))&&new Set(x.map(r=>r.id)).size===x.length;
  const validHistory=x=>Array.isArray(x)&&x.length<=150&&x.every(m=>m&&uuid(m.id)&&["incoming","outgoing","internal"].includes(m.direction)&&(m.body==null||typeof m.body==="string"))&&new Set(x.map(m=>m.id)).size===x.length;
  function reset(){
-  generation++;reading=false;selected=null;rows=[];list.replaceChildren();history.replaceChildren();status.textContent="";link.hidden=true;
+  composer?.reset();generation++;reading=false;selected=null;rows=[];list.replaceChildren();history.replaceChildren();status.textContent="";link.hidden=true;
   panel.hidden=true;panel.classList.add("hide");refresh.disabled=false;
  }
  function fail(n,message){
-  if(!current(n))return;rows=[];selected=null;list.replaceChildren();history.replaceChildren();link.hidden=true;status.textContent=message;
+  if(!current(n))return;composer?.reset();rows=[];selected=null;list.replaceChildren();history.replaceChildren();link.hidden=true;status.textContent=message;
  }
  function render(){
   list.replaceChildren();
@@ -3473,6 +3489,7 @@ function mountGcLegacyInbox({client,getActor,isActive,host}){
  }
  async function open(id,n=++generation){
   if(!current(n)||!rows.some(r=>r.id===id))return;
+  composer?.reset();
   const row=rows.find(r=>r.id===id);selected=id;render();
   history.replaceChildren(create("p","Consultando historial autorizado…","loading"));
   try{
@@ -3480,17 +3497,20 @@ function mountGcLegacyInbox({client,getActor,isActive,host}){
    const {data,error}=await client.rpc("cl360_saas_messenger_my_inbox",{p_workspace:workspace,p_conversation:id});
    if(!current(n)||selected!==id)return;
    if(error||!validHistory(data))throw Error("history unavailable");
-   const heading=create("div","","chat-header");heading.append(create("h3",row.display_name),create("p","G&C · Messenger · historial de lectura","small"));
+   const heading=create("div","","chat-header");heading.append(create("h3",row.display_name),create("p","G&C · Messenger","small"));
    const timeline=create("div","","chat-timeline");
    for(const m of data){const box=create("div","","message "+(m.direction==="incoming"?"candidate":"staff"));box.append(create("b",m.direction==="incoming"?"Candidato":m.direction==="outgoing"?"Salida":"Nota interna"),create("div",m.body||"Contenido no textual"),create("small",date(m.created_at)));timeline.append(box);}
    if(!data.length)timeline.append(create("p","No hay mensajes visibles.","empty"));
-   history.replaceChildren(heading,timeline,create("p","Para gestionar este chat, abre el espacio G&C completo. Aquí no se envían mensajes ni se aplican acciones del historial anterior.","small"));
+   history.replaceChildren(heading,timeline,create("p","La opción de responder aparece solo cuando Messenger y tu cuenta autorizan el envío.","small"));
    timeline.scrollTop=timeline.scrollHeight;
+   const shared=await loadComposer();if(!current(n)||selected!==id||!shared)return;
+   composer??=shared.mount({history,context:()=>validActor()?{user:authorizedActor,workspace}:null,selected:()=>selected?{id:selected}:null,transport:sendTransport,onRecorded:r=>void open(r.id)});
+   await composer?.open({user:authorizedActor,workspace},row);
   }catch{if(current(n)&&selected===id){history.replaceChildren(create("p","No se pudo verificar el historial. Actualiza G&C.","empty"));}}
  }
  async function load(){
   if(!validActor()){reset();return;}if(reading)return;
-  const n=++generation,prior=selected;reading=true;refresh.disabled=true;
+  composer?.reset();const n=++generation,prior=selected;reading=true;refresh.disabled=true;
   panel.hidden=false;panel.classList.remove("hide");status.textContent="Verificando espacio y conversaciones asignadas…";
   rows=[];selected=null;list.replaceChildren();history.replaceChildren();link.hidden=true;
   try{
