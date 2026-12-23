@@ -29,6 +29,10 @@ begin
     'no_show',count(*) filter(where appointment_at is not null and appointment_status='no_show'),
     'viable_yes',count(*) filter(where viability='yes'),'viable_no',count(*) filter(where viability='no'),'viable_unknown',count(*) filter(where viability='unknown'),
     'confirmed_week_hires',count(*) filter(where confirmed_hire_date>=week_day and confirmed_hire_date<week_day+7),
+    'prior_week_hires',count(*) filter(where confirmed_hire_date>=week_day-7 and confirmed_hire_date<week_day),
+    'prior_week_appointments',count(*) filter(where appointment_date>=week_day-7 and appointment_date<week_day),
+    'prior_week_attended',count(*) filter(where appointment_date>=week_day-7 and appointment_date<week_day and appointment_status='attended'),
+    'prior_week_no_show',count(*) filter(where appointment_date>=week_day-7 and appointment_date<week_day and appointment_status='no_show'),
     'today_pending_appointments',count(*) filter(where appointment_date=today and appointment_status='pending'),
     'overdue_appointments_no_result',count(*) filter(where appointment_at<statement_timestamp() and appointment_status='pending')) value
   from scoped
