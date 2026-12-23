@@ -16,11 +16,12 @@ const messengerTransport=messengerTransportEndpoint?async(action,payload)=>{
 const messenger=window.cl360SaasMessenger?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='conversaciones'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>rows,a=>{showWorkbench('candidatos',false,true);void history(a);$('history').scrollIntoView({block:'nearest'});},messengerTransport);
 const gcCampaign=window.cl360GcCampaignReport?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='reportes'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args));
 const gcCatalogAdmin=window.cl360GcCatalogAdmin?.mount($("gc-catalog-admin"),()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==="vacantes"&&!$("content").hidden&&!$("recruiter-nav").hidden}),(name,args)=>client.rpc(name,args),()=>snapshot());
+const dashboard=window.cl360Dashboard?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='inicio'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>({vacancies:vacancies.length}));
 const gcLegacyWork=window.cl360LegacyWork?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),area:activeWorkbench}),(name,args)=>client.rpc(name,args));
 const weeklyHireGoal=window.cl360WeeklyHireGoal?.mount($("weekly-hire-goal"),()=>({user,workspace}),(name,args)=>client.rpc(name,args));
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
 const hideHistory=()=>{hseq++;$('history').hidden=true;$('history-name').textContent='';$('events').replaceChildren();};
-function clear(){gcLegacyWork?.reset();weeklyHireGoal?.reset();gcCatalogAdmin?.reset();const bridge=$("legacy-operations-bridge");if(bridge)bridge.hidden=true;messenger?.reset();gcCampaign?.reset();$('recruiter-nav').hidden=true;$('workbench-vacancies-list').replaceChildren();$('workbench-vacancy-count').textContent='0';$('workbench-first-step').hidden=true;$('workbench-pipeline-wrap').hidden=true;$('andy-home-summary').textContent='Revisa tu operación para ver el siguiente paso.';resetThay();supervisor.reset();hideAndyReminders();hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];executiveTotal=0;$('executive-vacancy').options.length=1;$('executive-stage').value='';$('executive-pipeline').replaceChildren();$('executive-updated').textContent='';$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
+function clear(){dashboard?.reset();gcLegacyWork?.reset();weeklyHireGoal?.reset();gcCatalogAdmin?.reset();const bridge=$("legacy-operations-bridge");if(bridge)bridge.hidden=true;messenger?.reset();gcCampaign?.reset();$('recruiter-nav').hidden=true;$('workbench-vacancies-list').replaceChildren();$('workbench-vacancy-count').textContent='0';$('workbench-first-step').hidden=true;$('workbench-pipeline-wrap').hidden=true;$('andy-home-summary').textContent='Revisa tu operación para ver el siguiente paso.';resetThay();supervisor.reset();hideAndyReminders();hideKpis();hideFollowups();hideCalendar();hideInterviews();rows=[];vacancies=[];executiveTotal=0;$('executive-vacancy').options.length=1;$('executive-stage').value='';$('executive-pipeline').replaceChildren();$('executive-updated').textContent='';$('vacancy').replaceChildren();$('vacancy-info').textContent='';$('counts').replaceChildren();$('applications').replaceChildren();$('list-info').textContent='';$('content').hidden=true;$('search').value='';hideHistory();}
 function resetForm(){pending=null;$('create-form').reset();}
 function resetAuth(){seq++;executivePrevious=null;kpiPrevious=null;user=null;workspace=null;workspaceRoles.clear();busy=false;clear();resetForm();$('workspace').replaceChildren();$('app').hidden=true;$('logout').hidden=true;$('login').hidden=false;}
 function td(tr,text){const x=document.createElement('td');x.textContent=String(text??'—');tr.append(x);return x;}
@@ -36,21 +37,27 @@ function stats(data){
   ['Vacantes asignadas',vacancies.length,'vacantes'],
   ['Por contactar',c.new||0,'candidatos'],
   ['Entrevistas de hoy',null,'agenda'],
-  ['Seguimientos vencidos',null,'seguimientos']
+  ['Seguimientos vencidos',null,'seguimientos'],
+  ['Plazas objetivo',null,'vacantes','positions'],
+  ['Última entrada sin respuesta registrada',null,'conversaciones','messages']
  ];
  const before=executivePrevious?.ws===workspace&&executivePrevious?.uid===user?executivePrevious.values:null;
  executivePrevious={ws:workspace,uid:user,values:metrics.map(x=>x[1])};
- for(const [i,[label,value,area]] of metrics.entries()){
+ for(const [i,[label,value,area,metric]] of metrics.entries()){
   const card=document.createElement('button'),title=document.createElement('span'),number=document.createElement('strong');
-  card.type='button';card.className='executive-card';card.dataset.metric=area;title.textContent=label;
+  card.type='button';card.className='executive-card';card.dataset.metric=metric||area;title.textContent=label;if(metric==='messages')card.dataset.messengerNav='';
+  card.append(window.cl360Dashboard?.icon(metric||area)||document.createElement('span'));
   number.textContent=value===null?'Sin datos':String(value);card.append(title,number);
   card.onclick=()=>area==='candidatos'?focusStage('new'):showWorkbench(area,true,true);
   if(before&&before[i]!==null&&value!==null&&before[i]!==value)card.classList.add('executive-changed');root.append(card);
  }
+ dashboard?.setInventory(data);
+ $('dashboard-pipeline-empty').textContent=data.total===0?'No hay postulaciones asignadas en el nuevo centro. El historial anterior, si está vinculado, se muestra por separado.':'';
+ $('dashboard-pipeline-empty').hidden=data.total!==0;
  $('workbench-first-step').hidden=data.total!==0;
  $('workbench-pipeline-wrap').hidden=data.total===0;
  if(data.total===0){
-  $('workbench-first-copy').textContent=vacancies.length?'Tu vacante ya está lista. Registra un candidato para empezar a ver avances.':'Aún no tienes vacantes asignadas. Revisa tu catálogo antes de registrar candidatos.';
+  $('workbench-first-copy').textContent=vacancies.length?'Tus vacantes nuevas están listas. Registra un candidato en el nuevo centro para empezar a medir su avance.':'Aún no tienes vacantes asignadas. Revisa tu catálogo antes de registrar candidatos.';
   $('workbench-first-action').href=vacancies.length?'#candidatos':'#vacantes';
   $('workbench-first-action').textContent=vacancies.length?'Registrar candidato':'Revisar vacantes';
  }
@@ -81,7 +88,7 @@ async function readWorkbenchToday(n,ws,uid,data){
   const counts=[k.current?.open_interviews_in_period,k.current?.overdue_followups];
   if(!counts.every(v=>Number.isSafeInteger(v)&&v>=0))return;
   ['agenda','seguimientos'].forEach((area,i)=>{const el=$('counts').querySelector('[data-metric="'+area+'"] strong');if(el)el.textContent=String(counts[i]);});
-  showAndy(data,...counts);
+  showAndy(data,...counts);dashboard?.setToday(data,k.current);
  }catch{/* Keep unavailable values distinct from verified zero. */}
 }
 let thaySeq=0;
@@ -175,6 +182,7 @@ function syncWorkbench(){
  if(activeWorkbench==='conversaciones')messenger?.enter();else messenger?.reset();
  if(activeWorkbench==='reportes')void gcCampaign?.load();else gcCampaign?.reset();
  gcLegacyWork?.enter();
+ if(activeWorkbench==='inicio')dashboard?.open();else dashboard?.leave();
  if(activeWorkbench==='vacantes')void gcCatalogAdmin?.enter();else gcCatalogAdmin?.reset();
  document.querySelectorAll('.rail-nav a,.dock-nav a').forEach(a=>{
   if(a.getAttribute('href')==='#'+activeWorkbench)a.setAttribute('aria-current','location');

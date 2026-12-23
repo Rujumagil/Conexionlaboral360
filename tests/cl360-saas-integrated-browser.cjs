@@ -56,7 +56,7 @@ await page.getByRole('navigation',{name:'Menú de reclutamiento',exact:true}).wa
 assert.equal(await page.locator('#workbench-vacancy-count').textContent(),'1');
 assert.equal(await page.locator('#workbench-first-step').isVisible(),true);
 assert.equal(await page.locator('#workbench-pipeline-wrap').isVisible(),false);
-await page.locator('.home-shortcuts a[href="#thay"]').click();
+await page.locator('#area-inicio a[href="#thay"]').click();
 await page.getByText('Todavía no hay postulaciones por contactar para esta vacante.').waitFor();
 assert.equal(await page.locator('[data-work-area]:visible').count(),1);
 assert.equal(await page.locator('#create-form').isVisible(),false);
@@ -81,7 +81,7 @@ assert.equal(Object.hasOwn(primary.entries[0],'phone'),false);
 assert.equal((await rpc(actor(2),'cl360_saas_thay_queue',{p_workspace:B,p_vacancy:vacB})).error.code,'42501');
 assert.equal((await rpc(actor(5),'cl360_saas_thay_queue',{p_workspace:A,p_vacancy:vac})).error.code,'42501');
 assert.equal((await rpc(actor(6),'cl360_saas_thay_queue',{p_workspace:A,p_vacancy:vac})).data.pending_total,0);
-await routeArea(page,'inicio');await page.locator('.home-shortcuts a[href="#thay"]').click();
+await routeArea(page,'inicio');await page.locator('#area-inicio a[href="#thay"]').click();
 await page.locator('#thay-queue').getByText('Persona A QA integrada',{exact:true}).waitFor();
 await routeArea(page,'candidatos');
 await page.locator('#executive-vacancy').selectOption({index:1});
