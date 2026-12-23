@@ -64,6 +64,22 @@ export function thayApplicationFor(job,catalog){
  return null;
 }
 
+
+// Company-scoped notice registry. A draft never appears on the deployed job board.
+// A future reviewer may mark this exact version approved only after operational
+// retention/ARCO, responsible-party and vacancy-specific content verification.
+const GC_NOTICE = Object.freeze({
+ version:"gc-candidatos-2026-12-23-v1",
+ href:"../aviso-gc-candidatos/",
+ controller:"Agencia de Servicios de Seguridad Privada G&C, S.A. de C.V.",
+ status:"draft"
+});
+export function jobPrivacyNoticeFor(job,catalog,{includeDraft=false}={}){
+ if(!job||!Array.isArray(catalog)||!catalog.includes(job)||catalog.filter(row=>row?.slug===job.slug).length!==1)return null;
+ if(!isLegacyThayEntry(job))return null;
+ return GC_NOTICE.status==="approved"||includeDraft===true?GC_NOTICE:null;
+}
+
 const searchText=value=>typeof value==="string"?value.replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,120):"";
 const searchFields=[["q","query"],["ubicacion","location"],["area","area"]];
 export function boardSearchFromURL(page) {

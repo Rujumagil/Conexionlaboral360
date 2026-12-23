@@ -1,5 +1,5 @@
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
-import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch} from "./cl360-public-jobs.mjs?v=portada-busqueda1";
+import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,jobPrivacyNoticeFor,boardSearchFromURL,writeBoardSearch} from "./cl360-public-jobs.mjs?v=gc-privacy1";
 import {fetchLegacyJobs,fetchGcThayReady} from "./cl360-board-legacy.mjs?v=thay-routing1";
 import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=qual-facts1";
 const $=id=>document.getElementById(id);
@@ -105,6 +105,17 @@ function renderDetail(job,{offerSelection=false}={}){
  const route=thayApplicationFor(job,jobs);
  if(route)next.append(make("h3","","Cómo postularte"),make("p","","Responde una preentrevista breve con THAY. El equipo de "+route.team+" revisará tu postulación y te confirmará los siguientes pasos."));
  else next.append(make("h3","","Postulaciones en preparación"),make("p","","La entrevista de THAY todavía no está disponible para esta vacante."));
+ // Draft notice previews are allowed only on loopback; public deployment
+ // cannot show draft as an approved company notice.
+ const privacy=jobPrivacyNoticeFor(job,jobs,{includeDraft:["localhost","127.0.0.1","[::1]"].includes(location.hostname)});
+ if(privacy){
+  const section=make("section","detail-section");
+  section.setAttribute("aria-label","Aviso de privacidad de G&C");
+  const noticeLink=make("a","",privacy.status==="approved"?"Consultar aviso integral de privacidad de G&C":"Revisar borrador del aviso integral de G&C");
+  noticeLink.href=privacy.href;
+  section.append(make("h3","","Privacidad de esta vacante"),make("p","",privacy.controller),make("p","",privacy.status==="approved"?"Consulta cómo se usarán tus datos antes de postularte.":"Borrador no vigente. Pendiente de aprobación antes de habilitar nuevas funciones."),noticeLink);
+  next.append(section);
+ }
  const actions=make("div","detail-actions");
  if(route){
   const apply=make("a","button apply","Postularme");
