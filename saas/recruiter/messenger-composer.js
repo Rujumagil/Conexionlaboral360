@@ -14,11 +14,11 @@ function mount({history,context,selected,transport,onRecorded}){
  function controls(){const allowed=!!current?.canSend&&!pending&&Date.now()<current.window&&Date.now()<current.scope;btn.disabled=!allowed||!box.value.trim();box.disabled=!allowed;}
  function clock(){if(!current?.canSend)return;const ms=Math.max(0,current.window-Date.now());const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;const q=Math.max(0,current.scope-Date.now());timer.textContent='Ventana Messenger: '+[h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+' · permiso de prueba: '+Math.floor(q/60000)+':'+String(Math.floor(q/1000)%60).padStart(2,'0');if(!ms||Date.now()>=current.scope){current.canSend=false;notice.textContent='La autorización ha terminado. No se puede enviar.'}controls();}
  function reset(){generation++;current=null;pending=false;clearInterval(tickId);panel.hidden=true;notice.textContent='';timer.textContent='';box.value='';form.hidden=true;controls();}
- async function open(s,r){reset();const n=generation;current={s,r,canSend:false};panel.hidden=false;notice.textContent='Verificando autorización de respuesta…';try{
+ async function open(s,r){reset();const n=generation;current={s,r,canSend:false};notice.textContent='Verificando autorización de respuesta…';try{
   const v=await transport('availability',{workspaceId:s.workspace,conversationId:r.id});if(!same(n))return;
-  if(attempted.has(key(s,r))||v?.canSend!==true){notice.textContent=v?.reason==='ALREADY_RESERVED'?'La respuesta ya tiene una reserva registrada. No reenviar.':'Envío no habilitado para esta conversación.';return}
+  if(attempted.has(key(s,r))||v?.canSend!==true){panel.hidden=!(attempted.has(key(s,r))||v?.reason==='ALREADY_RESERVED');notice.textContent=v?.reason==='ALREADY_RESERVED'?'La respuesta ya tiene una reserva registrada. No reenviar.':'Envío no habilitado para esta conversación.';return}
   const windowMs=Date.parse(v.windowClosesAt),scopeMs=Date.parse(v.scopeClosesAt);if(!Number.isFinite(windowMs)||!Number.isFinite(scopeMs)||Math.min(windowMs,scopeMs)<=Date.now())throw Error();
-  Object.assign(current,{canSend:true,window:windowMs,scope:scopeMs});notice.textContent='Autorización verificada. Respuesta manual de prueba.';form.hidden=false;clock();tickId=setInterval(clock,1000);
+  Object.assign(current,{canSend:true,window:windowMs,scope:scopeMs});panel.hidden=false;notice.textContent='Autorización verificada. Respuesta manual de prueba.';form.hidden=false;clock();tickId=setInterval(clock,1000);
  }catch{if(same(n))notice.textContent='No se pudo comprobar el permiso. No se enviará nada.';}}
  box.addEventListener('input',controls);
  form.addEventListener('submit',async e=>{e.preventDefault();controls();if(btn.disabled||!current)return;const n=generation,{s,r}=current,k=key(s,r),body=box.value.trim();if(attempted.has(k))return;attempted.add(k);pending=true;controls();notice.textContent='Enviando una sola respuesta…';

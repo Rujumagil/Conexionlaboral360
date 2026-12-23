@@ -6,9 +6,11 @@ const client=window.supabase?.createClient(serviceUrl,publicKey,{auth:{persistSe
 let user=null,workspace=null,workspaceRoles=new Map(),seq=0,hseq=0,rows=[],vacancies=[],busy=false,pending=null;
 let executivePrevious=null,executiveTotal=0,kpiPrevious=null;
 const supervisor=window.cl360Supervisor.mount(()=>({user,workspace,role:workspaceRoles.get(workspace)}),(name,args)=>client.rpc(name,args));
-const messengerTransport=location.origin==='http://127.0.0.1:56431'&&window.CL360_MESSENGER_QA_ENDPOINT==='http://127.0.0.1:56432/api/cl360/saas/messenger'?async(action,payload)=>{
+const messengerTransportEndpoint=location.origin==='https://conexionlaboral360.app'?'https://app.proyectocompas.app/api/cl360/saas/messenger':location.origin==='http://127.0.0.1:56431'&&window.CL360_MESSENGER_QA_ENDPOINT==='http://127.0.0.1:56432/api/cl360/saas/messenger'?window.CL360_MESSENGER_QA_ENDPOINT:null;
+const messengerTransport=messengerTransportEndpoint?async(action,payload)=>{
+ if(!['availability','send'].includes(action))throw Error('action');
  const {data,error}=await client.auth.getSession();if(error||!data.session?.access_token||data.session.user.id!==user)throw Error('session');
- const r=await fetch(window.CL360_MESSENGER_QA_ENDPOINT+'/'+action,{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});return r.json();
+ const r=await fetch(messengerTransportEndpoint+'/'+action,{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});return r.json();
 }:null;
 const messenger=window.cl360SaasMessenger?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='conversaciones'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>rows,a=>{showWorkbench('candidatos',false,true);void history(a);$('history').scrollIntoView({block:'nearest'});},messengerTransport);
 const msg=(t,e=false)=>{$('status').textContent=t;$('status').classList.toggle('error',e);};
