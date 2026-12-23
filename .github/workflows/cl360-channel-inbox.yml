@@ -1,0 +1,31 @@
+name: CL360 · bandeja por canales y etiquetas
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-saas-conversation-labels.candidate.sql'
+      - 'saas/recruiter/**'
+      - 'tests/cl360-channel-inbox-*'
+      - 'tests/cl360-conversation-labels.cjs'
+      - '.github/workflows/cl360-channel-inbox.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check saas/recruiter/messenger.js && node --check tests/cl360-channel-inbox-browser.cjs && node --check tests/cl360-conversation-labels.cjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1 playwright-core@1.56.1
+      - run: node tests/cl360-conversation-labels.cjs
+      - run: node tests/cl360-channel-inbox-browser.cjs
+      - run: node --test tests/cl360-saas-messenger-composer-pilot.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: channel-inbox-qa
+          path: test-results/channel-inbox/*.png
+          if-no-files-found: ignore

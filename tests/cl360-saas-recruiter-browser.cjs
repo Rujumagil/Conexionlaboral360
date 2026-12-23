@@ -17,7 +17,7 @@ await page.getByRole('button',{name:'Cambiar etapa'}).click();await page.locator
 await page.locator('#applications summary').click();await page.getByRole('button',{name:'Historial',exact:true}).click();await page.locator('#events').getByText('Nuevo → Contactado',{exact:false}).waitFor();
 await routeArea(page,'conversaciones');await page.locator('#messenger-threads button').first().click();await page.getByText('Historial autorizado actualizado.',{exact:true}).waitFor();
 assert.equal(await page.locator('#messenger-history img,#messenger-threads img').count(),0);
-assert.equal(await page.locator('#messenger-history li').count(),1);
+assert.equal(await page.locator('#messenger-history li').count(),1);await page.locator('#inbox-link summary').click();
 assert(await page.getByRole('button',{name:'Vincular expediente',exact:true}).isDisabled());
 await page.locator('#messenger-application').selectOption({index:1});
 assert(await page.getByRole('button',{name:'Vincular expediente',exact:true}).isDisabled());
