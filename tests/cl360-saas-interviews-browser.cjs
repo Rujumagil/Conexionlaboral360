@@ -30,7 +30,7 @@ await page.addInitScript(()=>{
 });
 await page.goto(pathToFileURL(path.resolve(__dirname,'../saas/recruiter/index.html')).href);
 await routeArea(page,'candidatos');
-await page.getByRole('button',{name:'Entrevistas',exact:true}).click();
+if(!await page.locator('#applications details').getAttribute('open')){if(!await page.locator('#applications details').evaluate(e=>e.open))await page.locator('#applications summary').click();}await page.getByRole('button',{name:'Entrevistas',exact:true}).click();
 await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
 const date=await page.evaluate(()=>{let d=new Date(Date.now()+3*86400000);d.setHours(10,0,0,0);const f=x=>new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,16);return [f(d),f(new Date(d.getTime()+3600000)),f(new Date(d.getTime()+86400000)),f(new Date(d.getTime()+90000000))]});
 async function schedule(start,end,location){await page.locator('#interview-start').fill(start);await page.locator('#interview-end').fill(end);await page.locator('#interview-location').fill(location);await page.getByRole('button',{name:'Programar entrevista'}).click();}
@@ -47,10 +47,10 @@ assert.ok((await page.evaluate(()=>window.testCalls[0].p_starts_at)).endsWith('Z
 page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Cancelar cita'}).first().click();await page.getByText('Cancelada',{exact:true}).waitFor();
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 await page.getByRole('button',{name:'Cerrar',exact:true}).click();await page.evaluate(()=>window.delayInterview=true);
-await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.locator('#workspace').selectOption('b');
+if(!await page.locator('#applications details').getAttribute('open')){if(!await page.locator('#applications details').evaluate(e=>e.open))await page.locator('#applications summary').click();}await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.locator('#workspace').selectOption('b');
 await page.getByText('Persona B QA',{exact:true}).waitFor();await page.waitForTimeout(550);
 assert.equal(await page.locator('#interview-panel').isVisible(),false);assert.equal(await page.locator('#interview-list').innerText(),'');
-await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
+if(!await page.locator('#applications details').getAttribute('open')){if(!await page.locator('#applications details').evaluate(e=>e.open))await page.locator('#applications summary').click();}await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
 assert.equal(await page.locator('#interview-name').textContent(),'Persona B QA');
 await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#interview-panel').isVisible(),false);
 console.log('PASS: multiple appointments, confirmation, rescheduling history, cancel, safe text, timezone, mobile, stale workspace response and signout (mock RPC)');

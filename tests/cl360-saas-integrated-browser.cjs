@@ -9,7 +9,7 @@ const actor=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
 const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report','thay-queue'];
 const map={
- cl360_saas_thay_queue:['p_workspace','p_vacancy'],cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],
+ cl360_saas_thay_queue:['p_workspace','p_vacancy'],cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],cl360_saas_candidate_workbench:['p_workspace'],
  cl360_saas_create_linked_application:['p_workspace','p_request','p_name','p_phone','p_vacancy_id'],
  cl360_saas_advance_application:['p_workspace','p_application','p_version','p_stage'],
  cl360_saas_application_history:['p_workspace','p_application'],
@@ -32,6 +32,7 @@ const base=flatten(path.join(root,'tests/cl360-saas-vacancies.sql')).split('set 
 await db.exec(base);
 await db.exec("create table public.cl360_weekly_work_records(id text primary key, legacy_note text); insert into public.cl360_weekly_work_records values('legacy-sentinel','unchanged fixture');");
 for(const step of steps)await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-'+step+'.sql'),'utf8'));
+await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-candidate-workbench.candidate.sql'),'utf8'));
 let chain=Promise.resolve();
 function rpc(uid,name,p={}){
  const task=chain.then(async()=>{
@@ -91,7 +92,7 @@ await page.getByText('No hay postulaciones que coincidan.').waitFor();
 await routeArea(page,'inicio');await page.locator('#executive-pipeline').getByRole('button',{name:'Nuevo 1',exact:true}).click();
 await page.locator('#applications').getByText('Persona A QA integrada').waitFor();
 assert.equal(await page.locator('#executive-stage').inputValue(),'new');
-await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
+await page.locator('#applications summary').click();await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
 const dates=await page.evaluate(()=>{const f=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);return [2,3,4,5,6].map(n=>f(new Date(Date.now()+n*3600000)));});
 await page.locator('#interview-start').fill(dates[0]);await page.locator('#interview-end').fill(dates[1]);await page.getByRole('button',{name:'Programar entrevista'}).click();await page.locator('.interview-card').waitFor();
 await page.getByRole('button',{name:'Confirmar cita'}).click();await page.getByText('Confirmada (registro manual)',{exact:true}).waitFor();
@@ -106,10 +107,11 @@ await routeArea(page,'candidatos');await page.getByRole('button',{name:'Activida
 await routeArea(page,'prioridades');await page.getByRole('button',{name:'Abrir prioridades'}).click();await page.getByText('Desactivados. Actívalos',{exact:false}).waitFor();await page.getByRole('button',{name:'Activar recordatorios internos'}).click();await page.getByText('Entrevista próxima',{exact:true}).waitFor();await page.getByText('Seguimiento próximo',{exact:true}).waitFor();assert.equal(await page.locator('.andy-reminder-card').count(),2);
 await routeArea(page,'reportes');await page.getByRole('button',{name:'Abrir indicadores'}).click();await page.getByText('Sin resultados',{exact:true}).waitFor();const text=await page.locator('#kpi-results').innerText();assert.match(text,/Entrevistas programadas\s+1/);assert.match(text,/Reprogramaciones\s+1/);
 await routeArea(page,'seguimientos');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Completar tarea'}).click();await page.locator('.follow-card').getByText('Completado',{exact:true}).waitFor();await page.waitForFunction(()=>document.querySelectorAll('.andy-reminder-card').length===1);
+const workbench=(await rpc(actor(2),'cl360_saas_candidate_workbench',{p_workspace:A})).data;assert.equal(workbench.rows.length,1);assert.equal(workbench.rows[0].id,app);assert.equal(workbench.rows[0].due_at,null);assert.ok(workbench.rows[0].activity_at);assert.equal(Object.hasOwn(workbench.rows[0],'phone'),false);assert.equal((await rpc(actor(5),'cl360_saas_candidate_workbench',{p_workspace:A})).error.code,'42501');assert.equal((await rpc(actor(6),'cl360_saas_candidate_workbench',{p_workspace:A})).data.rows.length,0);
 const after=(await rpc(actor(2),'cl360_saas_candidate_timeline',{p_workspace:A,p_application:app,p_page:1})).data;assert.ok(after.events.some(e=>e.action==='complete'));assert.ok(after.events.some(e=>e.action==='reschedule'));
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 const b=await open(actor(5));await routeArea(b,'candidatos');assert.equal(await b.locator('#workspace option').count(),1);await b.getByText('No hay postulaciones que coincidan.').waitFor();assert.equal(await b.getByText('Persona A QA integrada',{exact:true}).count(),0);
-await b.locator('#person').fill('Persona B QA integrada');await b.locator('#vacancy').selectOption(vacB);await b.getByRole('button',{name:'Registrar',exact:true}).click();await b.locator('#applications').getByText('Persona B QA integrada',{exact:true}).waitFor();assert.equal(await page.locator('#applications').getByText('Persona B QA integrada',{exact:true}).count(),0);
+await b.locator('#candidate-register-open').click();await b.locator('#person').fill('Persona B QA integrada');await b.locator('#vacancy').selectOption(vacB);await b.getByRole('button',{name:'Registrar',exact:true}).click();await b.locator('#applications').getByText('Persona B QA integrada',{exact:true}).waitFor();assert.equal(await page.locator('#applications').getByText('Persona B QA integrada',{exact:true}).count(),0);
 await routeArea(b,'prioridades');await b.getByRole('button',{name:'Abrir prioridades'}).click();await b.getByText('Desactivados. Actívalos',{exact:false}).waitFor();
 
 assert.equal((await rpc(actor(5),'cl360_saas_candidate_timeline',{p_workspace:A,p_application:app,p_page:1})).error.code,'42501');
@@ -118,7 +120,7 @@ await as(actor(1),"select public.cl360_saas_reassign_application($1,$2,1,$3) val
 assert.equal((await rpc(actor(2),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).error.code,'42501');assert.equal((await rpc(actor(6),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).data.total,1);
 assert.equal((await rpc(actor(2),'cl360_saas_andy_reminders',{p_workspace:A,p_page:1})).data.total,0);
 const c=await open(actor(6));await routeArea(c,'candidatos');await c.locator('#applications').getByText('Persona A QA integrada',{exact:true}).waitFor();
-for(const [stage,label] of [['contacted','Contactado'],['evaluation','Evaluación'],['hired','Contratado']]){await c.locator('#applications select').selectOption(stage);if(stage==='hired')c.once('dialog',d=>d.accept());await c.getByRole('button',{name:'Cambiar etapa'}).click();await c.locator('#applications td').getByText(label,{exact:true}).waitFor();}
+for(const [stage,label] of [['contacted','Contactado'],['evaluation','Evaluación'],['hired','Contratado']]){await c.locator('#applications summary').click();await c.locator('#applications select').selectOption(stage);if(stage==='hired')c.once('dialog',d=>d.accept());await c.getByRole('button',{name:'Cambiar etapa'}).click();await c.locator('#applications td').getByText(label,{exact:true}).waitFor();}
 const hired=(await rpc(actor(6),'cl360_saas_recruiter_kpis',{p_workspace:A,p_anchor:new Date().toISOString().slice(0,10),p_period:'month',p_zone:'UTC'})).data;assert.equal(hired.applications.hires,1);assert.equal(hired.interviews.scheduled,0);
 
 const historical=(await rpc(actor(2),'cl360_saas_recruiter_kpis',{p_workspace:A,p_anchor:new Date().toISOString().slice(0,10),p_period:'month',p_zone:'UTC'})).data;assert.equal(historical.interviews.scheduled,1);assert.equal(historical.followups.completed,1);assert.equal(historical.applications.hires,0);
