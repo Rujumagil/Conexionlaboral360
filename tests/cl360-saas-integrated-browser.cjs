@@ -12,7 +12,7 @@ const map={
  cl360_saas_thay_queue:['p_workspace','p_vacancy'],cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],cl360_saas_candidate_workbench:['p_workspace'],
  cl360_saas_create_linked_application:['p_workspace','p_request','p_name','p_phone','p_vacancy_id'],
  cl360_saas_advance_application:['p_workspace','p_application','p_version','p_stage'],
- cl360_saas_application_history:['p_workspace','p_application'],
+ cl360_saas_application_history:['p_workspace','p_application'],cl360_saas_current_intake_evidence:['p_workspace','p_application'],
  cl360_saas_interview_command:['p_workspace','p_application','p_request','p_action','p_interview','p_version','p_starts_at','p_ends_at','p_mode','p_location'],
  cl360_saas_interview_history:['p_workspace','p_application'],
  cl360_saas_interview_calendar:['p_workspace','p_from','p_until','p_page'],
@@ -33,6 +33,13 @@ await db.exec(base);
 await db.exec("create table public.cl360_weekly_work_records(id text primary key, legacy_note text); insert into public.cl360_weekly_work_records values('legacy-sentinel','unchanged fixture');");
 for(const step of steps)await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-'+step+'.sql'),'utf8'));
 await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-candidate-workbench.candidate.sql'),'utf8'));
+// Synthetic minimal retained queue schema, used by the actual read-only RPC.
+for (const table of ['qual_intake_queue','lvp_intake_queue','eterni_web_queue']) await db.exec('create table cl360_saas_private.'+table+'(id uuid primary key,workspace_id uuid,vacancy_id uuid,recruiter_id uuid,application_id uuid,notice_version text,received_at timestamptz,taken_at timestamptz)');
+await db.exec(`create table if not exists public.cl360_saas_messenger_application_links(workspace_id uuid,conversation_id uuid,contact_id uuid,application_id uuid,confirmed_by uuid,confirmed_at timestamptz,revoked_at timestamptz);
+create table if not exists public.conversations(workspace_id uuid,id uuid,contact_id uuid,assigned_user_id uuid,channel text);
+create table if not exists public.cl360_saas_messenger_thread_access(workspace_id uuid,conversation_id uuid,enabled boolean);`);
+await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-current-intake-evidence.sql'),'utf8'));
+
 let chain=Promise.resolve();
 function rpc(uid,name,p={}){
  const task=chain.then(async()=>{
