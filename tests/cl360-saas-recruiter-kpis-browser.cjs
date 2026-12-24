@@ -30,6 +30,7 @@ await page.evaluate(()=>window.kpiBad=true);await page.getByRole('button',{name:
 await page.evaluate(()=>{window.kpiBad=false;window.kpiDelay=true});await page.getByRole('button',{name:'Actualizar indicadores'}).click();await page.locator('#workspace').selectOption('b');await page.waitForTimeout(500);assert.equal(await page.locator('#kpi-body').isVisible(),false);assert.equal(await page.locator('#kpi-results article').count(),0);
 await page.getByRole('button',{name:'Abrir indicadores'}).click();await page.getByText('Sin resultados',{exact:true}).waitFor();assert.equal(await page.getByText('75%',{exact:true}).count(),0);
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#kpi-body').isVisible(),false);assert.equal(await page.locator('#kpi-results article').count(),0);
+if(await page.locator('#mobile-more summary').isVisible()&&!await page.locator('#mobile-more').evaluate(n=>n.open))await page.locator('#mobile-more summary').click();await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#kpi-body').isVisible(),false);assert.equal(await page.locator('#kpi-results article').count(),0);
 console.log('PASS: KPI period controls, DST, historical versus current totals, null rate, foreign/stale responses, mobile and logout (mock RPC)');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+

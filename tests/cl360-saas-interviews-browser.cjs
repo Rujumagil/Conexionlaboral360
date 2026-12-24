@@ -52,6 +52,7 @@ await page.getByText('Persona B QA',{exact:true}).waitFor();await page.waitForTi
 assert.equal(await page.locator('#interview-panel').isVisible(),false);assert.equal(await page.locator('#interview-list').innerText(),'');
 if(!await page.locator('#applications details').getAttribute('open')){if(!await page.locator('#applications details').evaluate(e=>e.open))await page.locator('#applications summary').click();}await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
 assert.equal(await page.locator('#interview-name').textContent(),'Persona B QA');
-await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#interview-panel').isVisible(),false);
+if(await page.locator('#mobile-more summary').isVisible()&&!await page.locator('#mobile-more').evaluate(n=>n.open))await page.locator('#mobile-more summary').click();await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#interview-panel').isVisible(),false);
 console.log('PASS: multiple appointments, confirmation, rescheduling history, cancel, safe text, timezone, mobile, stale workspace response and signout (mock RPC)');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+

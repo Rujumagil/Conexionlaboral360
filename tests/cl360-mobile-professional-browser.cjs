@@ -1,0 +1,68 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),{chromium}=require('playwright-core');
+const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001',OTHER='50000000-0000-4000-8000-000000000002',ACTOR='10000000-0000-4000-8000-000000000001';
+(async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});try{
+ fs.mkdirSync('test-results/mobile-pro',{recursive:true});
+ const p=await browser.newPage({viewport:{width:390,height:844},timezoneId:'America/Mexico_City',isMobile:true,deviceScaleFactor:2,hasTouch:true});
+ await p.route(/^https?:\/\//,r=>r.abort());
+ await p.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
+ await p.addInitScript(({WS,ACTOR,OTHER})=>{
+   let session={user:{id:ACTOR}};window.qaReads=[];Object.defineProperty(navigator,'standalone',{value:true});
+   const vacancies=Array.from({length:22},(_,i)=>({id:'30000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),code:'DEMO-'+String(i+1).padStart(3,'0'),title:['Guardia de seguridad','Monitorista','Operario de producción'][i%3],location:['Guadalajara','Zapopan','Tlaquepaque'][i%3]}));
+   const rpc=async(name,a={})=>{qaReads.push({name,a});const ws=a.p_workspace;const active=ws===WS;const basic={workspace_id:ws,recruiter_id:ACTOR};
+    const envelope={...basic,schema_version:1,timezone:'America/Mexico_City',as_of:new Date().toISOString()};
+    if(name==='cl360_saas_my_workspaces')return{data:[{id:WS,organization:'CL360 Martínez',name:'Demostración',role:'recruiter'},{id:OTHER,organization:'Otra empresa demo',name:'Reclutamiento',role:'recruiter'}]};
+    if(name==='cl360_saas_recruiter_snapshot')return{data:{workspace_id:ws,total:active?2:0,applications:active?[{id:'a1',full_name:'Persona de demostración 1',phone:null,vacancy_label:'Guardia de seguridad',stage:'new',version:1},{id:'a2',full_name:'Persona de demostración 2',phone:null,vacancy_label:'Guardia de seguridad',stage:'contacted',version:1}]:[],counts:active?{new:1,contacted:1}:{}}};
+    if(name==='cl360_saas_my_vacancies')return{data:active?vacancies:[]};
+    if(name==='cl360_saas_my_vacancy_center')return{data:{...basic,source:'assigned_vacancies_linked_apps_v1',can_edit:false,vacancies:active?vacancies.map(v=>({...v,target:2,status:'active',total:0,new_count:0,contacted_count:0,interview_count:0,evaluation_count:0,hired_stage_count:0,closed_count:0,confirmed_hires:0,upcoming_interviews:0})):[],recent_links:[]}};
+    if(name==='cl360_saas_recruiter_dashboard_capacity')return{data:{...basic,source:'assigned_capacity_and_verified_last_message_v1',assigned_vacancies:active?22:0,assigned_positions:active?44:0,last_inbound_threads:active?1:0,excluded_test_threads:0}};
+    if(name==='cl360_saas_recruiter_kpis'){const d=new Date(a.p_anchor+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);return{data:{...basic,source:'saas_recorded_events_v1',anchor:a.p_anchor,period:a.p_period,zone:a.p_zone,start_date:a.p_anchor,end_date_exclusive:d.toISOString().slice(0,10),applications:{applications_created:active?2:0,hires:0},interviews:{scheduled:active?1:0,attended:0,no_show:0},followups:{completed:0},current:{open_interviews_in_period:active?1:0,overdue_followups:active?1:0}}};}
+    if(name==='cl360_saas_my_weekly_hire_goal')return{data:{...basic,zone:'America/Mexico_City',source:'saas_recorded_events_v1',week_start:'2026-12-21',week_end_exclusive:'2026-12-28',as_of:new Date().toISOString(),target:active?5:null,confirmed_hires:0,remaining:active?5:null,percent:active?0:null}};
+    if(name==='cl360_saas_freelance_portfolio_report')return{data:{...envelope,source:'private_freelance_pipeline_recorded_v1',from_date:a.p_from,until_exclusive:a.p_until,scope_count:active?vacancies.length:0,distinct_people:0,effective_contracts:null,verified_bank_receipts_mxn:null,pipelines:active?vacancies.map(v=>({code:v.code,vacancy_id:v.id,applications:0,people:0,hired_stage:0,due3:0,verified3:0,due7:0,verified7:0,due15:0,verified15:0,recorded_markers:0,markers_without_amount:0,ambiguous_markers:0,unverified_markers:0,recorded_amount_mxn:null,recorded_entry_mxn:null,recorded_retention_mxn:null})):[]}};
+    if(name==='cl360_saas_andy_operational_attention')return{data:{...envelope,source:'canonical_saas_operational_attention',scope:'own_current_assignment',read_only:true,total:0,returned:0,items:[]}};
+    if(name==='cl360_saas_cohort_report')return{data:{...envelope,source:'canonical_saas_current_assignment_cohort',scope:'own_current_assignment',cohort_from:a.p_from,cohort_until_exclusive:a.p_until,counts:{applications:active?2:0,people:active?2:0,contacted_applications:active?1:0,contacted_people:active?1:0,scheduled_applications:active?1:0,scheduled_people:active?1:0,attended_applications:0,attended_people:0,hired_stage_applications:0,hired_stage_people:0},attendance:{attended_interviews:0,no_show_interviews:0,cancelled_interviews:0},current_inventory:{pending_tasks:0,overdue_tasks:0,open_interviews:0},excluded_missing_creation_evidence:0,effective_contracts:null,verified_ad_cost:null}};
+    if(name==='cl360_saas_messenger_my_inbox')return{data:[]};
+    if(name==='cl360_saas_my_conversation_labels')return{data:{...basic,channel:'messenger',labels:[]}};
+    return{error:{code:'PGRST202'}};
+   };
+   window.supabase={createClient:()=>({auth:{onAuthStateChange(){},getSession:async()=>({data:{session}}),getUser:async()=>({data:{user:session.user}}),signOut:async()=>({error:null})},rpc,from:()=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:{role:'manager',status:'active'},error:null})})})};
+ },{WS,ACTOR,OTHER});
+ await p.goto(pathToFileURL(path.join(root,'saas/recruiter/index.html')).href+'?workspace='+WS+'#inicio');
+ await p.getByText('Información autorizada actualizada.').waitFor();
+ await p.getByText('0 / 5 contrataciones',{exact:true}).waitFor();
+ await p.waitForFunction(()=>document.querySelector('#counts [data-metric=messages] strong').textContent==='1');
+ assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),false);
+ assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
+ assert.equal(await p.locator('.dock-nav>a:visible,.mobile-more>summary:visible').count(),5);
+ for(const w of [320,390,412]){
+   await p.setViewportSize({width:w,height:844});
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.equal(await p.locator('.product-top #workspace').count(),1);assert.equal(await p.locator('#inicio .executive-scope').count(),0);assert.equal(await p.locator('#workspace option').count(),2);assert.equal(await p.locator('#workspace').inputValue(),WS);assert.equal(await p.locator('#workspace-profile-company').innerText(),'CL360 Martínez');assert.equal(await p.locator('#workspace-profile-avatar').innerText(),'CM');assert(await p.evaluate(()=>{const el=document.getElementById('workspace'),b=el.getBoundingClientRect();return b.width>=42&&b.height>=42&&document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===el}));
+   assert(await p.evaluate(()=>document.querySelector('.dashboard-attention').getBoundingClientRect().top<document.querySelector('.dashboard-goal').getBoundingClientRect().top));
+   await p.evaluate(()=>{document.getElementById('status').textContent='Vista de demostración · datos ficticios';window.scrollTo(0,0)});
+   await p.screenshot({path:'test-results/mobile-pro/inicio-'+w+'.png',fullPage:false});
+ }
+ await p.evaluate(()=>window.scrollTo(0,document.querySelector('.dashboard-today').getBoundingClientRect().top+window.scrollY-document.querySelector('.product-top').offsetHeight-8));await p.screenshot({path:'test-results/mobile-pro/resumen-412.png',fullPage:false});await p.evaluate(()=>window.scrollTo(0,0));
+ await p.locator('#mobile-more summary').click();assert(await p.locator('.mobile-more-sheet').isVisible());
+ for(const area of ['vacantes','seguimientos','reportes']){
+   if(!await p.locator('#mobile-more').evaluate(n=>n.open))await p.locator('#mobile-more summary').click();
+   await p.locator('.mobile-more-sheet a[href="#'+area+'"]').click();await p.locator('[data-work-area="'+area+'"]').waitFor();assert.equal(await p.locator('.product-top #workspace').isVisible(),true);
+   assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
+ }
+ await p.locator('.dock-nav>a[href="#inicio"]').click();await p.locator('[data-work-area=inicio]').waitFor();
+ await p.locator('#dashboard-report-details > summary').click();
+ await p.getByText(/22 procesos activos autorizados/).waitFor();
+ assert.equal(await p.locator('.dashboard-portfolio-row:visible').count(),5);
+ assert.match(await p.locator('.dashboard-portfolio-row:visible').first().innerText(),/Guardia de seguridad · Guadalajara/);
+ await p.locator('.dashboard-portfolio-paging button').last().click();assert.match(await p.locator('.dashboard-portfolio-paging span').innerText(),/6–10 de 22/);
+ assert.equal(await p.locator('.dashboard-portfolio-row:visible').count(),5);
+ await p.locator('#dashboard-report-details > summary').click();assert.equal(await p.locator('.dashboard-portfolio-row:visible').count(),0);
+ await p.evaluate(()=>window.scrollTo(0,0));await p.locator('#mobile-more summary').click();await p.screenshot({path:'test-results/mobile-pro/mas-412.png',fullPage:false});
+ await p.keyboard.press('Escape');assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
+ await p.locator('#workspace').selectOption(OTHER);await p.getByText('Información autorizada actualizada.').waitFor();await p.getByText('Meta no configurada',{exact:true}).waitFor();
+ assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),false);
+ assert.equal(await p.locator('.dashboard-portfolio-row:visible').count(),0);
+ await p.setViewportSize({width:1440,height:900});await p.locator('.rail-nav').waitFor({state:'visible'});await p.waitForFunction(()=>document.querySelector('#dashboard-report-details').open&&document.querySelector('#inicio .executive-scope #workspace'));assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),true);
+ assert.equal(await p.locator('#refresh').isVisible(),true);assert.equal(await p.locator('#inicio .executive-scope #workspace').count(),1);assert.equal(await p.locator('.product-top #workspace').count(),0);assert.equal(await p.locator('#workspace').inputValue(),OTHER);
+ await p.setViewportSize({width:390,height:844});await p.locator('.product-top #workspace').waitFor({state:'visible'});assert.equal(await p.locator('.product-top #workspace').isVisible(),true);assert.equal(await p.locator('#workspace').inputValue(),OTHER);assert.equal(await p.locator('#workspace-profile-company').innerText(),'Otra empresa demo');assert.equal(await p.locator('#workspace-profile-avatar').innerText(),'OE');await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:'test-results/mobile-pro/perfil-390.png'});await p.locator('#mobile-more summary').click();await p.getByRole('button',{name:'Cerrar sesión'}).click();await p.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await p.locator('#workspace').isVisible(),false);assert.equal(await p.locator('#workspace option').count(),0);
+ assert.equal(await p.evaluate(()=>qaReads.some(x=>/(?:^|_)(set|create|send|command|advance|delete)(?:_|$)/.test(x.name))),false);
+ console.log('PASS: 320/390/412px, 5 tabs, More routes, priority order, detailed reports, portfolio pagination, tenant reset, desktop, no mutations.');
+ }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -169,7 +169,7 @@ for(const [stage,label] of [['contacted','Contactado'],['evaluation','Evaluació
 const hired=(await rpc(actor(6),'cl360_saas_recruiter_kpis',{p_workspace:A,p_anchor:new Date().toISOString().slice(0,10),p_period:'month',p_zone:'UTC'})).data;assert.equal(hired.applications.hires,1);assert.equal(hired.interviews.scheduled,0);
 
 const historical=(await rpc(actor(2),'cl360_saas_recruiter_kpis',{p_workspace:A,p_anchor:new Date().toISOString().slice(0,10),p_period:'month',p_zone:'UTC'})).data;assert.equal(historical.interviews.scheduled,1);assert.equal(historical.followups.completed,1);assert.equal(historical.applications.hires,0);
-await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#applications tr').count(),0);
+if(await page.locator('#mobile-more summary').isVisible()&&!await page.locator('#mobile-more').evaluate(n=>n.open))await page.locator('#mobile-more summary').click();await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#applications tr').count(),0);
 await db.exec("update public.organizations set status='inactive' where id='00000000-0000-0000-0001-00000000000a'");assert.equal((await rpc(actor(6),'cl360_saas_recruiter_snapshot',{p_workspace:A})).error.code,'42501');
 await db.exec("update public.organizations set status='active' where id='00000000-0000-0000-0001-00000000000a'");
 // Three recruiters and an explicitly activated supervisor in A.
@@ -236,4 +236,5 @@ const before=(await db.query(countSql)).rows[0];for(const step of steps)await db
 console.log('PASS: Chromium to real local SQL: register, schedule, confirm, reschedule, day/week/month calendar, followup, ANDY consent, KPI, completion, history, multi-company denial, reassignment, hire attribution, organization suspension, logout, mobile, idempotent installation and unchanged legacy sentinel');
 console.log(JSON.stringify(before));
 }finally{if(browser)await browser.close();await db.close()}})().catch(e=>{console.error(e);process.exit(1)});
+
 
