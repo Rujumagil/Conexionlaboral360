@@ -44,4 +44,33 @@ test('no RPC on hidden/non-candidate area',async()=>{const host=doc.createElemen
 
 test('opaque web receipt ID remains internal and unused by tracker',()=>{const r=result(app(),feed({intake:{application_id:aid,sources:[source('web_gc',{receipt_id:'opaque-test-id'})]}}));assert.equal(states(r).intake,'verified');assert.doesNotMatch(JSON.stringify(r),/opaque-test-id/);});
 test('production mode never pretends unavailable digital evidence or dossier exists',()=>{const r=result(app(),feed({coreOnly:true,intake:{application_id:aid,sources:[source()]},dossier:{workspace_id:ws,application_id:aid,profileRevision:1,requiredCount:1,humanConfirmedCount:1,outstandingCount:0,documentationComplete:true,items:[{key:'relevant_experience',state:'human_confirmed',sequence:1,noticeVersion:'qual-intake-v3',reviewMethod:'human_interview'}]}}));assert.equal(states(r).intake,'pending');assert.equal(states(r).preinterview,'pending');assert.equal(states(r).dossier,'pending')});
-test('integration accesses only authorized candidate details, not legacy or mirrored inbox',()=>{const fs=require('node:fs'),path=require('node:path');const js=fs.readFileSync(path.join(__dirname,'../saas/recruiter/recruiter.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../saas/recruiter/index.html'),'utf8');assert.match(js,/meta\.prepend\(tracker\)/);assert.match(js,/visible:\(\)=>detail\.open/);assert.match(js,/window\.cl360CandidateTracker\.clear\(tracker\)/);assert.match(html,/candidate-tracker\.js\?v=closure1" defer><\/script>.*<script src="recruiter\.js\?v=/)});
+test('integration accesses only authorized candidate details, not legacy or mirrored inbox',()=>{const fs=require('node:fs'),path=require('node:path');const js=fs.readFileSync(path.join(__dirname,'../saas/recruiter/recruiter.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../saas/recruiter/index.html'),'utf8');assert.match(js,/meta\.prepend\(tracker\)/);assert.match(js,/visible:\(\)=>detail\.open/);assert.match(js,/window\.cl360CandidateTracker\.clear\(tracker\)/);assert.match(html,/candidate-tracker\.js\?v=progress1" defer><\/script>.*<script src="recruiter\.js\?v=/)});
+
+test('compact dots show actual stage independently from THAY evidence',()=>{
+ let xs=tracker.compact(app('evaluation',4));assert.deepEqual(xs.map(x=>x.state),['pending','pending','verified','current']);assert.equal(xs[3].label,'Evaluación');
+ xs=tracker.compact(app('closed',2));assert.equal(xs[3].state,'closed');
+});
+test('web receipt does not imply completed THAY preinterview',()=>{
+ const x=tracker.compact(app(),{intake:{application_id:aid,sources:[source()]},loaded:true});assert.equal(x[0].state,'verified');assert.equal(x[1].state,'pending');
+ assert.equal(tracker.compact(app(),{intake:{application_id:other,sources:[source()]},loaded:true})[0].state,'review');
+ assert.equal(tracker.compact(app(),{intake:{application_id:aid,sources:[source('web_gc',{revoked_at:D})]},loaded:true})[0].state,'review');
+});
+test('web queue and Messenger contact use only their actual evidence',()=>{
+ assert.deepEqual(tracker.webProgress({taken:false,screening:{traslado:'si',experiencia:'si',disponibilidad:'disponible'}}).map(s=>s.state),['verified','verified','current']);
+ assert.deepEqual(tracker.webProgress({taken:true,screening:null}).map(s=>s.state),['verified','pending','verified']);
+ assert.deepEqual(tracker.gcProgress({state:'thay_contacted_pending',human_message_verified:false,link_review:true}).map(s=>s.state),['verified','current','review']);
+ assert.equal(tracker.gcProgress({state:'unknown'}).length,0);
+});
+test('compact visual has accessible noncolor labels',()=>{
+ const host=doc.createElement('div');tracker.renderCompact(host,tracker.compact(app()));
+ const list=host.children[0];assert.equal(list.tagName,'ul');assert.equal(list.children.length,4);assert.match(list.children[2].attrs['aria-label'],/En cartera: Registrado/);assert.equal(list.children[3].children[0].textContent,'●');
+});
+test('compact evidence ignores stale workspace',async()=>{
+ const host=doc.createElement('div');let current=ctx(),release;const wait=new Promise(r=>release=r);
+ const pending=tracker.loadCompact(host,{application:app(),context:()=>current,rpc:async()=>{await wait;return {data:{application_id:aid,sources:[source()]}}}});
+ current={...current,workspace:other};release();assert.equal(await pending,false);assert.equal(host.children.length,0);
+});
+test('compact evidence is loaded only in the candidate area',async()=>{
+ const host=doc.createElement('div');let calls=0;
+ assert.equal(await tracker.loadCompact(host,{application:app(),context:()=>({...ctx(),area:'agenda'}),rpc:async()=>{calls++}}),false);assert.equal(calls,0);
+});
