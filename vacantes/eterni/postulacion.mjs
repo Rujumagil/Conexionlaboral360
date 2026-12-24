@@ -7,7 +7,7 @@ const ref=new URL(location.href).searchParams.get("vacante");
 let job=null,qs=[],index=0,answers={licencia:"no_aplica",estudios:"no_aplica"},busy=false,ready=false,pending=null;
 function say(who,copy){const li=document.createElement("li"),span=document.createElement("span");li.className="thay-turn"+(who==="Tú"?" thay-turn--candidate":"");span.className="thay-role";span.textContent=who;li.append(span,document.createTextNode(copy));$("history").append(li);while($("history").children.length>28)$("history").firstElementChild.remove();$("history").scrollTop=$("history").scrollHeight;}
 function render(){
- const q=qs[index];$("options").replaceChildren();$("options").hidden=!q;$("progress").textContent=q?"Pregunta "+(index+1)+" de "+qs.length:"Entrevista lista";
+ const q=qs[index];$("options").replaceChildren();$("options").hidden=!q;$("progress").textContent=q?"Pregunta "+(index+1)+" de "+qs.length:"Entrevista lista";$("progress-bar").max=Math.max(1,qs.length);$("progress-bar").value=Math.min(qs.length,index+1);
  if(q)for(const [v,label] of q.options){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>respond(v,true);$("options").append(b);}
  $("consent-panel").hidden=!!q;
 }
@@ -26,6 +26,7 @@ async function respond(raw,choice=false){
  }else if(q&&result.kind==="value"){
   answers[q.key]=result.value;say("Tú",q.options.find(x=>x[0]===result.value)[1]);index++;render();
   say("THAY",qs[index]?"Gracias. "+qs[index].question:"Ya tenemos el resumen. ¿Quieres continuar con tu postulación? Autoriza el registro y el contacto de Rubén Martínez abajo.");
+  if(!qs[index]){$("consent").focus({preventScroll:true});$("consent-panel").scrollIntoView({block:"nearest"});}
   return;
  }else say("THAY",q?"Para no interpretar mal tus respuestas, elige una opción.":"Puedes autorizar el envío de tu postulación o cerrar el chat.");
  if(q)say("THAY",q.question);
@@ -47,8 +48,8 @@ async function init(){
  if(!/^ET-[0-9]{3}$/.test(ref||"")){$("status").textContent="La referencia de la vacante no es válida.";return;}
  const jobs=await fetchEterniFreelanceListings();job=jobs.find(j=>j.reference===ref);
  if(!job||job.webReady!==true){$("status").textContent="La postulación web aún no está disponible para esta vacante.";return;}
- $("return-job").href="../?vacante="+encodeURIComponent(job.slug)+"#vacantes";$("job-title").textContent=job.name;$("job-meta").textContent=job.zone+", "+job.state+" · Rubén Martínez · "+ref;
- for(const duty of job.activities){const li=document.createElement("li");li.textContent=duty;$("job-duties").append(li);}$("job-requirements").textContent="Requisitos: "+job.confirmedRequirements;$("job-schedule").textContent="Turno: "+job.confirmedShift;$("job-description").hidden=false;
- qs=steps(job);ready=true;$("status").textContent="La entrevista está disponible.";$("thay-chat").hidden=false;render();say("THAY","Hola, soy THAY, asistente virtual de reclutamiento. Te acompaño para conocer tu interés en esta vacante. "+qs[0].question);
+ $("return-job").href="../?vacante="+encodeURIComponent(job.slug)+"#vacantes";$("job-title").textContent=job.name;$("job-meta").textContent=job.zone+", "+job.state;$("job-reference").textContent=ref;$("job-reference").hidden=false;
+ for(const duty of job.activities){const li=document.createElement("li");li.textContent=duty;$("job-duties").append(li);}$("job-requirements").textContent=job.confirmedRequirements;$("job-schedule").textContent=job.confirmedShift;$("job-description").hidden=false;$("vacancy-details").open=window.matchMedia("(min-width: 900px)").matches;
+ qs=steps(job);ready=true;$("status").textContent="La entrevista está disponible.";$("status").dataset.ready="true";$("thay-chat").hidden=false;render();say("THAY","Hola, soy THAY, asistente virtual de reclutamiento. Te acompaño para conocer tu interés en esta vacante. "+qs[0].question);
 }
 void init();

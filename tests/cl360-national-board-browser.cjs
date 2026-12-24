@@ -6,7 +6,7 @@ const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
 const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.js','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
-const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/vacantes/eterni/index.html','/vacantes/eterni/postulacion.mjs','/vacantes/eterni/dialogo.mjs','/vacantes/eterni/aviso.html','/vacantes/qualtia/entrevista.css','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
+const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/vacantes/eterni/index.html','/vacantes/eterni/postulacion.css','/vacantes/eterni/postulacion.mjs','/vacantes/eterni/dialogo.mjs','/vacantes/eterni/aviso.html','/vacantes/qualtia/entrevista.css','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -177,13 +177,22 @@ const jobs = [
    assert.equal(await freelanceDetail.getByRole('link',{name:'Consultar por Messenger'}).count(),1);
    assert.match(await freelanceDetail.innerText(),/Rubén Martínez/);assert(!/Reclutamiento Eterni|gestionado por Eterni/.test(await freelanceDetail.innerText()));
    await webApply.click();await page.getByText('La entrevista está disponible.',{exact:true}).waitFor();
+   const details=page.locator('#vacancy-details');
+   assert.equal(await details.evaluate(el=>el.open),width>=900);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+   assert(await page.locator('#thay-chat').evaluate(el=>el.getBoundingClientRect().top<innerHeight*0.58));
+   assert(await page.locator('#options button').first().evaluate(el=>el.getBoundingClientRect().height>=44));
+   if(width<900)await details.locator('summary').click();
    assert.match(await page.locator('#job-description').innerText(),/CV.*expediente/);
+   if(width<900)await details.locator('summary').click();
+   assert.equal(await page.locator('#progress-bar').getAttribute('max'),'7');
+   assert.equal(await page.locator('#progress-bar').evaluate(el=>el.value),1);
    assert.equal(await page.locator('#contact').isVisible(),false);assert.equal(salaryQuestions,0);
    await page.locator('#answer').fill('¿Cuál es el sueldo?');await page.getByRole('button',{name:'Responder',exact:true}).click();
    await page.getByText('Sueldo de prueba $10,000 variable',{exact:false}).waitFor();assert.equal(salaryQuestions,1);
    assert.equal(await page.locator('#progress').innerText(),'Pregunta 1 de 7');
    for(let q=0;q<7;q++){await page.locator('#options button').nth(q===1||q===5||q===6?1:0).click();}
-   await page.locator('#consent-panel').waitFor();assert.equal(await page.locator('#contact').isVisible(),false);assert.equal(webSubmissions.length,0);
+   await page.locator('#consent-panel').waitFor();assert.equal(await page.locator('#progress-bar').evaluate(el=>el.value),7);assert.equal(await page.locator('#contact').isVisible(),false);assert.equal(webSubmissions.length,0);
    await page.locator('#consent').check();await page.getByLabel('Nombre y apellido').fill('Persona Ficticia');await page.getByLabel('Teléfono de contacto en México').fill('5550100010');
    await page.getByRole('button',{name:'Enviar postulación',exact:true}).click();await page.getByText('Postulación recibida por Rubén Martínez.',{exact:true}).waitFor();
    assert.equal(webSubmissions.length,1);assert.equal(webSubmissions[0].ref,'ET-067');assert.equal(webSubmissions[0].consent,true);
