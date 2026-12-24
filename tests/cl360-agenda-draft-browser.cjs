@@ -34,7 +34,7 @@ assert.equal(await page.locator('.calendar-day').count(),7);assert.equal(await p
 // Check actual expandable local draft in the browser, including narrow mobile layout.
 const draftBlock=page.locator('#calendar-selected-day .agenda-interview-draft');
 await draftBlock.waitFor();await draftBlock.locator('summary').click();const editable=draftBlock.locator('textarea');
-assert(await editable.isVisible());assert(await editable.isEnabled());assert.match(await editable.inputValue(),/entrevista presencial confirmada/);assert.match(await editable.inputValue(),/America\/New_York/);
+await editable.waitFor({state:'visible'});await page.waitForFunction(()=>{const d=document.querySelector('#calendar-selected-day .agenda-interview-draft textarea');return !!d&&!d.disabled&&d.value.includes('entrevista presencial confirmada');});assert(await editable.isEnabled());assert.match(await editable.inputValue(),/entrevista presencial confirmada/);assert.match(await editable.inputValue(),/America\/New_York/);
 await editable.fill('Borrador QA editado');
 await draftBlock.locator('summary').click();await draftBlock.locator('summary').click();assert.equal(await editable.inputValue(),'Borrador QA editado');
 for(const width of [390,320]){await page.setViewportSize({width,height:844});assert(await editable.isVisible());assert(await page.evaluate(()=>{const e=document.querySelector('#calendar-selected-day textarea'),b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;}));}
