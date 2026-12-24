@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),os=require('node:os');
 let pw;try{pw=require('playwright-core')}catch{pw=require('playwright')}
 const root=path.resolve(__dirname,'..'),prefix='/Conexionlaboral360/';
 const type={'.html':'text/html','.css':'text/css','.js':'application/javascript','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
@@ -13,22 +13,27 @@ const server=http.createServer((req,res)=>{
  res.writeHead(200,{'content-type':type[path.extname(name)]||'text/plain','cache-control':'no-store'});
  res.end(fs.readFileSync(name));
 });
-async function pageFor(browser,options={}){
- const context=await browser.newContext({viewport:{width:390,height:844},...options});
+async function setupContext(context){
  await context.route('https://**/*',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
  await context.addInitScript(()=>{
   window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>{}}})};
  });
  return {context,page:await context.newPage()};
 }
+async function pageFor(browser,options={}){return setupContext(await browser.newContext({viewport:{width:390,height:844},...options}))}
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port;
  const executable=process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));
- const browser=await pw.chromium.launch({...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']});
+ const launch={...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']};
+ const browser=await pw.chromium.launch(launch);
+ const profiles=[];
  try{
   for(const base of ['/saas/recruiter/',prefix+'saas/recruiter/']){
-   const {context,page}=await pageFor(browser);await page.goto(origin+base);
+   // Incognito contexts are not installable on standard Chrome. Use a clean regular profile.
+   const profile=fs.mkdtempSync(path.join(os.tmpdir(),'cl360-pwa-'));profiles.push(profile);
+   const {context,page}=await setupContext(await pw.chromium.launchPersistentContext(profile,{...launch,viewport:{width:390,height:844}}));
+   await page.goto(origin+base);
    const button=page.getByRole('button',{name:'Instalar app',exact:true});
    await button.waitFor();
    await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
@@ -67,5 +72,5 @@ async function pageFor(browser,options={}){
   assert.equal(await installed.page.getByRole('button',{name:'Instalar app'}).count(),0);
   await installed.context.close();
   console.log('PASS: manifest, PNGs, Chromium installability, scoped worker, 320–1440, prompt, standalone, iOS help, offline privacy.');
- }finally{await browser.close();server.close()}
+ }finally{await browser.close();server.close();for(const p of profiles)fs.rmSync(p,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
