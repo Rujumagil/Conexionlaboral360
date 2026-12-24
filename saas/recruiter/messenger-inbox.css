@@ -26,3 +26,12 @@
 
 
 .inbox-andy-assist{flex:0 0 auto;background:#fff8e8;border-top:1px solid #ead2a2;border-bottom:1px solid #ead2a2;padding:8px 14px;font-size:.78rem;color:#5e4422;max-height:32%;overflow:auto}.inbox-andy-assist strong{font-size:.82rem;color:#193f60}.inbox-andy-assist p{margin:4px 0}.inbox-andy-assist #inbox-andy-proposal{background:#fff;border:1px solid #ebd9b3;padding:6px;border-radius:7px}.inbox-andy-assist button{margin:0;min-height:30px;font-size:.72rem;background:#fff;color:#193f60;padding:5px 8px}.inbox-andy-assist small{display:block;margin-top:3px;color:#6c522d}
+
+/* Server-authorized response window beside the contact name; not a send control. */
+.inbox-contact-heading{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;min-width:0}
+.inbox-contact-heading h3{min-width:0;overflow-wrap:anywhere}
+.inbox-response-window{display:inline-flex;align-items:center;gap:4px;border:1px solid #dfbd57;padding:4px 7px;border-radius:999px;font-size:.72rem!important;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;background:#fff2c4;color:#6d4900!important}
+.inbox-response-window[data-window-state="warning"]{background:#ffdfb9;border-color:#e8a15b;color:#813b00!important}
+.inbox-response-window[data-window-state="blocked"],.inbox-response-window[data-window-state="closed"]{background:#f0f3f5;border-color:#c6d4dd;color:#4a6476!important}
+.inbox-response-window[data-window-state="checking"]{background:#edf3f7;border-color:#c6d8e5;color:#48657a!important}
+@media(max-width:660px){.inbox-contact-heading{gap:4px 6px}.inbox-response-window{font-size:.68rem!important;white-space:normal}}
