@@ -169,9 +169,9 @@ async function readEterniPending(n,ws,uid){
   const counts=new Map(data.map(x=>[x.vacancy_id,x.pending]));
   const own=vacancies.filter(v=>/^SPCE-VAC-[0-9]{3}$/.test(v.code||''));
   const total=own.reduce((sum,v)=>sum+(counts.get(v.id)||0),0);
-  webPending.textContent='Postulaciones web de Eterni pendientes por tomar: '+total;
+  webPending.textContent='Postulaciones web pendientes por tomar: '+total;
   for(const option of $('thay-vacancy').options){const v=own.find(x=>x.id===option.value);if(v)option.textContent=[v.title,v.location,v.code,counts.get(v.id)?counts.get(v.id)+' nuevas':null].filter(Boolean).join(' · ');}
- }catch{if(n===thaySeq&&workspace===ws&&user===uid)webPending.textContent='Total web de Eterni no disponible.';}
+ }catch{if(n===thaySeq&&workspace===ws&&user===uid)webPending.textContent='Total de postulaciones web no disponible.';}
 }
 async function readThay(){
  const ws=workspace,uid=user,vacancy=$('thay-vacancy').value,n=++thaySeq;
