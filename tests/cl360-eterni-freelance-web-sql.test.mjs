@@ -1,0 +1,66 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";import {PGlite} from "@electric-sql/pglite";import {pgcrypto} from "@electric-sql/pglite/contrib/pgcrypto";
+test("web intake consent, assignment, salary isolation, retry and retention",async()=>{
+ const db=new PGlite({extensions:{pgcrypto}});
+ try{
+ await db.exec(`create role anon; create role authenticated; create role service_role; create schema cl360_saas_private; create schema extensions; create extension pgcrypto with schema extensions; create schema auth;
+ create function auth.uid() returns uuid language sql as $fn$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$fn$;
+ create table public.cl360_saas_people(workspace_id uuid,id uuid,full_name text,primary key(workspace_id,id));
+ create table public.cl360_saas_applications(workspace_id uuid,id uuid,assigned_user_id uuid,person_id uuid,vacancy_id uuid,primary key(workspace_id,id));
+ create table public.cl360_saas_vacancy_audit(workspace_id uuid,vacancy_id uuid,action text,details jsonb,occurred_at timestamptz default now());
+ create function public.cl360_saas_create_linked_application(uuid,uuid,text,text,uuid) returns jsonb language plpgsql as $f$ declare person uuid:=gen_random_uuid(); app uuid:=gen_random_uuid(); begin insert into public.cl360_saas_people values($1,person,$3);insert into public.cl360_saas_applications values($1,app,auth.uid(),person,$5);return jsonb_build_object('id',app,'created',true);end $f$;
+ create table public.cl360_saas_vacancies(id uuid default gen_random_uuid(),workspace_id uuid,code text,title text,location text,target int,status text);
+ create table public.cl360_saas_vacancy_recruiters(workspace_id uuid,vacancy_id uuid,user_id uuid,active boolean);
+ create table public.cl360_saas_workspaces(workspace_id uuid,status text);
+ create table public.cl360_saas_memberships(workspace_id uuid,user_id uuid,role text,status text);
+ create table public.workspace_members(workspace_id uuid,user_id uuid,role text,status text);
+ create table public.cl360_saas_trial_access(workspace_id uuid,user_id uuid,internal_granted_at timestamptz,revoked_at timestamptz);
+ create table public.workspaces(id uuid,slug text,status text,workspace_type text,organization_id uuid);
+ create table public.organizations(id uuid,status text);
+ create table public.messenger_channel_configs(workspace_id uuid,page_id text,status text);
+ create function cl360_saas_private.eterni_internal_grant(uuid,uuid,timestamptz,timestamptz) returns boolean language sql as 'select $1 = ''e0000000-0000-4000-9000-000000000002''::uuid and $2 = ''e0000000-0000-4000-9000-000000000003''::uuid and $3 is not null';`);
+ const w="e0000000-0000-4000-9000-000000000002",a="e0000000-0000-4000-9000-000000000003",o="e0000000-0000-4000-9000-000000000001",other="e0000000-0000-4000-9000-000000000004";
+ await db.query("insert into organizations values($1,'active')",[o]);await db.query("insert into workspaces values($1,'cl360-trial','inactive','client',$2),($3,'gc','active','client',$2)",[w,o,other]);
+ await db.query("insert into cl360_saas_workspaces values($1,'active'),($2,'active')",[w,other]);
+ await db.query("insert into cl360_saas_memberships values($1,$2,'recruiter','active')",[w,a]);
+ await db.query("insert into workspace_members values($1,$2,'viewer','inactive')",[w,a]);
+ await db.query("insert into cl360_saas_trial_access values($1,$2,now(),null)",[w,a]);
+ await db.query("insert into messenger_channel_configs values('e0000000-0000-4000-9000-000000000005','1265671229952551','connected')");
+ for(const x of [{"ref":"ET-024","code":"SPCE-VAC-024","title":"Guardia de seguridad · 12x12","location":"Cuauhtémoc, CDMX","target":1},{"ref":"ET-028","code":"SPCE-VAC-028","title":"Guardia de seguridad · 12x12","location":"Cuauhtémoc, CDMX","target":1},{"ref":"ET-032","code":"SPCE-VAC-032","title":"Guardia de seguridad · 12x12","location":"Cuauhtémoc, CDMX","target":1},{"ref":"ET-037","code":"SPCE-VAC-037","title":"Guardia de seguridad · 24x24","location":"Tlalpan, CDMX","target":1},{"ref":"ET-038","code":"SPCE-VAC-038","title":"Supervisor nocturno · L-S 12 h","location":"Poniente, CDMX","target":1},{"ref":"ET-039","code":"SPCE-VAC-039","title":"Monitorista · 24x24","location":"Santa Fe, CDMX","target":2},{"ref":"ET-040","code":"SPCE-VAC-040","title":"Monitorista · 12x12","location":"Santa Fe, CDMX","target":1},{"ref":"ET-041","code":"SPCE-VAC-041","title":"Guardia de seguridad · 24x24","location":"Magdalena Contreras, CDMX","target":1},{"ref":"ET-045","code":"SPCE-VAC-045","title":"Guardia de seguridad · 24x24","location":"Benito Juárez, CDMX","target":1},{"ref":"ET-047","code":"SPCE-VAC-047","title":"Guardia de seguridad · 12x24","location":"Lomas de Chapultepec, CDMX","target":1},{"ref":"ET-048","code":"SPCE-VAC-048","title":"Guardia de seguridad · 12x12","location":"Azcapotzalco, CDMX","target":1},{"ref":"ET-049","code":"SPCE-VAC-049","title":"Guardia de seguridad · 12x12","location":"Tultitlán, Estado de México","target":1},{"ref":"ET-050","code":"SPCE-VAC-050","title":"Guardia de seguridad · 24x24","location":"Tepotzotlán, Estado de México","target":1},{"ref":"ET-051","code":"SPCE-VAC-051","title":"Guardia de seguridad · 12x12 nocturno","location":"Azcapotzalco, CDMX","target":1},{"ref":"ET-052","code":"SPCE-VAC-052","title":"Guardia de seguridad · 12x12","location":"Cuautitlán Izcalli, Estado de México","target":1},{"ref":"ET-053","code":"SPCE-VAC-053","title":"Guardia de seguridad · 24x24","location":"Cuauhtémoc, CDMX","target":1},{"ref":"ET-054","code":"SPCE-VAC-054","title":"Guardia de seguridad · 24x24","location":"Cuautitlán Izcalli, Estado de México","target":1},{"ref":"ET-055","code":"SPCE-VAC-055","title":"Guardia de seguridad · 24x24","location":"Álvaro Obregón, CDMX","target":1},{"ref":"ET-056","code":"SPCE-VAC-056","title":"Guardia de seguridad · 12x12","location":"Benito Juárez, CDMX","target":1},{"ref":"ET-057","code":"SPCE-VAC-057","title":"Guardia de seguridad · 24x24","location":"Tlalnepantla, Estado de México","target":1},{"ref":"ET-058","code":"SPCE-VAC-058","title":"Guardia de seguridad · L-S 7–19","location":"Venustiano Carranza, CDMX","target":1},{"ref":"ET-067","code":"SPCE-VAC-067","title":"Operador de quinta rueda","location":"Tultitlán, Cuautitlán y Azcapotzalco","target":19}]){
+  const id=(await db.query("insert into cl360_saas_vacancies(workspace_id,code,title,location,target,status) values($1,$2,$3,$4,$5,'active') returning id",[w,x.code,x.title,x.location,x.target])).rows[0].id;
+  await db.query("insert into cl360_saas_vacancy_recruiters values($1,$2,$3,true)",[w,id,a]);
+ }
+ await db.query("insert into cl360_saas_vacancies(workspace_id,code,title,location,target,status) values($1,'SPCE-VAC-066','Operador de ruta vending','Tlalnepantla',10,'active'),($2,'SPCE-VAC-024','Guardia de seguridad · 12x12','Cuauhtémoc, CDMX',500,'active')",[w,other]);
+ await db.exec(await readFile(new URL("../docs/cl360-eterni-freelance-public-listings.sql",import.meta.url),"utf8"));
+ await db.exec(await readFile(new URL("../docs/cl360-eterni-freelance-web.sql",import.meta.url),"utf8"));
+ const id=(await db.query("select id from cl360_saas_vacancies where workspace_id=$1 and code='SPCE-VAC-024'",[w])).rows[0].id;
+ await db.query("insert into cl360_saas_vacancy_audit(workspace_id,vacancy_id,action,details) values($1,$2,'created',$3)",[w,id,{source:"authorized_support_import",source_code:"VAC-024",salary_mxn:9900,salary_period:"Mensual"}]);
+ const request="a0000000-0000-4000-9000-000000000001",screening={traslado:"si",experiencia:"no",disponibilidad:"confirmar",documentacion:"revisar",cv:"preparar",licencia:"no_aplica",estudios:"no_aplica"};
+ const receive=(ref="ET-024",consent=true,req=request,s=screening,phone="5550100010")=>db.query("select public.cl360_eterni_web_receive($1,$2,'Persona Ficticia',$3,$4,'eterni-freelance-web-v1',$5) ok",[ref,req,phone,consent,s]);
+ assert.deepEqual((await db.query("select public.cl360_eterni_web_ready() refs")).rows[0].refs,[]);
+ await assert.rejects(receive());await db.exec("update cl360_saas_private.eterni_web_gate set enabled=true");
+ assert.equal((await db.query("select public.cl360_eterni_web_ready() refs")).rows[0].refs.length,22);
+ await db.exec("set role anon");await assert.rejects(db.query("select public.cl360_eterni_web_salary('ET-024')"));await assert.rejects(receive());await db.exec("reset role");
+ assert.match((await db.query("select public.cl360_eterni_web_salary('ET-024') answer")).rows[0].answer,/9,900/);
+ assert.equal((await db.query("select public.cl360_eterni_web_salary('ET-066') answer")).rows[0].answer,null);
+ await assert.rejects(receive("ET-066"));await assert.rejects(receive("ET-067",true,request,screening));await assert.rejects(receive("ET-024",false));await assert.rejects(receive("ET-024",true,request,{...screening,raw:"do not store"}));
+ assert.equal((await receive()).rows[0].ok,true);assert.equal((await receive()).rows[0].ok,true);
+ const otherRequest="a0000000-0000-4000-9000-000000000002";
+ assert.equal((await receive("ET-024",true,otherRequest)).rows[0].ok,true);await assert.rejects(receive("ET-028",true,request));
+ assert.equal((await db.query("select count(*) n from cl360_saas_private.eterni_web_queue")).rows[0].n,1);
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[other]);await db.exec("set role authenticated");
+ assert.deepEqual((await db.query("select public.cl360_eterni_web_pending($1) pending",[w])).rows[0].pending,[]);
+ await assert.rejects(db.query("select public.cl360_eterni_web_take($1,$2,$3)",[w,id,request]));
+ await db.exec("reset role");await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a]);await db.exec("set role authenticated");
+ const q=(await db.query("select * from public.cl360_eterni_web_my($1,$2)",[w,id])).rows;assert.equal(q.length,1);assert.equal(q[0].name,"Persona Ficticia");assert.equal(q[0].screening.experiencia,"no");assert.equal(q[0].taken,false);assert(!("phone" in q[0]));
+ assert.equal((await db.query("select public.cl360_eterni_web_pending($1) pending",[w])).rows[0].pending[0].pending,1);
+ assert.equal((await db.query("select public.cl360_eterni_web_take($1,$2,$3) taken",[w,id,request])).rows[0].taken,true);
+ assert.equal((await db.query("select public.cl360_eterni_web_take($1,$2,$3) taken",[w,id,request])).rows[0].taken,true);await db.exec("reset role");
+ assert.equal((await db.query("select count(*) n from public.cl360_saas_applications where workspace_id=$1 and vacancy_id=$2 and assigned_user_id=$3",[w,id,a])).rows[0].n,1);
+ assert.equal((await db.query("select name,phone,taken_at is not null as taken from cl360_saas_private.eterni_web_queue")).rows[0].phone,null);
+ await receive("ET-024",true,otherRequest,screening,"5550100011");
+ await db.exec("update cl360_saas_private.eterni_web_queue set received_at=now()-interval '31 days';select cl360_saas_private.eterni_web_prune()");
+ assert.equal((await db.query("select count(*) n from cl360_saas_private.eterni_web_queue")).rows[0].n,1);
+ assert.equal((await db.query("select dedupe,screening from cl360_saas_private.eterni_web_queue")).rows[0].screening,null);
+ await db.exec("update cl360_saas_private.eterni_web_gate set enabled=false");await assert.rejects(receive("ET-024",true,otherRequest));
+ }finally{await db.close();}
+});

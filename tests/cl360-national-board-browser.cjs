@@ -6,7 +6,7 @@ const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
 const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.js','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
-const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
+const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/vacantes/eterni/index.html','/vacantes/eterni/postulacion.mjs','/vacantes/eterni/dialogo.mjs','/vacantes/eterni/aviso.html','/vacantes/qualtia/entrevista.css','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -28,7 +28,7 @@ const jobs = [
   for (const width of [320,390,1280]){
    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<720,hasTouch:width<720,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
    const page=await ctx.newPage();
-   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false,qualtiaAccepts=false,liverpoolAccepts=false,freelance=[];
+   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false,qualtiaAccepts=false,liverpoolAccepts=false,freelance=[],webReady=[],webSubmissions=[],salaryQuestions=0;
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===origin)return route.continue();
@@ -37,6 +37,12 @@ const jobs = [
       return route.fulfill({json:{ok:true}});
     }
     if(u.pathname==='/rest/v1/rpc/cl360_eterni_freelance_public_listings')return route.fulfill({json:freelance});
+    if(u.pathname==='/rest/v1/rpc/cl360_eterni_web_ready')return route.fulfill({json:webReady});
+    if(u.pathname==='/functions/v1/cl360-eterni-web-intake'&&route.request().method()==='POST'){
+      const body=route.request().postDataJSON();
+      if(body.action==='salary'){salaryQuestions++;assert.equal(body.ref,'ET-067');return route.fulfill({json:{ok:true,answer:'Sueldo de prueba $10,000 variable'}});}
+      webSubmissions.push(body);return route.fulfill({status:202,json:{ok:true}});
+    }
     if(u.pathname==='/rest/v1/rpc/cl360_gc_thay_ready')return route.fulfill({json:true});
     if(u.pathname==='/rest/v1/rpc/cl360_liverpool_intake_ready')return route.fulfill({json:liverpoolAccepts});
     if(u.pathname==='/rest/v1/rpc/cl360_qualtia_board_visible')return route.fulfill({json:qualtiaVisible});
@@ -165,6 +171,24 @@ const jobs = [
    assert.equal(await freelanceDetail.getByRole('link',{name:'Postularme',exact:true}).count(),0);
    assert.equal(await page.locator('[data-slug="eterni-vac-066"]').count(),0);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+   webReady=['ET-067'];await page.reload();
+   const webApply=freelanceDetail.getByRole('link',{name:'Postularme',exact:true});await webApply.waitFor();
+   assert.equal(await webApply.getAttribute('href'),'./eterni/?vacante=ET-067');
+   assert.equal(await freelanceDetail.getByRole('link',{name:'Consultar por Messenger'}).count(),1);
+   assert.match(await freelanceDetail.innerText(),/Rubén Martínez/);assert(!/Reclutamiento Eterni|gestionado por Eterni/.test(await freelanceDetail.innerText()));
+   await webApply.click();await page.getByText('La entrevista está disponible.',{exact:true}).waitFor();
+   assert.match(await page.locator('#job-description').innerText(),/CV.*expediente/);
+   assert.equal(await page.locator('#contact').isVisible(),false);assert.equal(salaryQuestions,0);
+   await page.locator('#answer').fill('¿Cuál es el sueldo?');await page.getByRole('button',{name:'Responder',exact:true}).click();
+   await page.getByText('Sueldo de prueba $10,000 variable',{exact:false}).waitFor();assert.equal(salaryQuestions,1);
+   assert.equal(await page.locator('#progress').innerText(),'Pregunta 1 de 7');
+   for(let q=0;q<7;q++){await page.locator('#options button').nth(q===1||q===5||q===6?1:0).click();}
+   await page.locator('#consent-panel').waitFor();assert.equal(await page.locator('#contact').isVisible(),false);assert.equal(webSubmissions.length,0);
+   await page.locator('#consent').check();await page.getByLabel('Nombre y apellido').fill('Persona Ficticia');await page.getByLabel('Teléfono de contacto en México').fill('5550100010');
+   await page.getByRole('button',{name:'Enviar postulación',exact:true}).click();await page.getByText('Postulación recibida por Rubén Martínez.',{exact:true}).waitFor();
+   assert.equal(webSubmissions.length,1);assert.equal(webSubmissions[0].ref,'ET-067');assert.equal(webSubmissions[0].consent,true);
+   assert.equal(webSubmissions[0].screening.documentacion,'revisar');assert.equal(webSubmissions[0].screening.cv,'preparar');assert.equal(webSubmissions[0].screening.experiencia,'no');assert(!('workspace' in webSubmissions[0]));
+   webReady=[];await page.goto(url+'?vacante=eterni-vac-067#vacantes');
    freelance=[{ref:'ET-067',openings:19,contact_ready:false}];
    await page.reload();await freelanceDetail.getByRole('heading',{name:'Postulaciones en preparación'}).waitFor();
    assert.equal(await freelanceDetail.getByRole('link',{name:'Consultar por Messenger'}).count(),0);
