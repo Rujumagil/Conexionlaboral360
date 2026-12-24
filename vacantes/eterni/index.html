@@ -1,17 +1,56 @@
-<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Postulación web con THAY | Rubén Martínez</title>
-<style>body{font:1.03rem/1.55 system-ui,sans-serif;background:#f3f7fb;color:#122a44;margin:0}main{max-width:41rem;margin:2rem auto;padding:clamp(1rem,4vw,2rem);background:white;border-radius:1rem}fieldset{border:0;padding:0;margin:0}label:not(.consent){display:block;margin:1rem 0}input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;font:inherit}button{font:inherit;padding:.65rem 1.2rem}.trap{position:absolute;left:-10000px}.status{min-height:1.55em}</style>
-<link rel="stylesheet" href="../qualtia/entrevista.css?v=1"><script src="./postulacion.mjs?v=1" type="module"></script></head><body><main>
-<a id="return-job" href="../#vacantes">Volver a vacantes</a><h1 id="job-title">Postulación con THAY</h1><p id="job-meta"></p><section id="job-description" hidden><h2>Qué harás en el puesto</h2><ul id="job-duties"></ul><p id="job-requirements"></p><p id="job-schedule"></p><p>Al avanzar, Rubén Martínez te solicitará tu CV para anexarlo al expediente. Ten a la mano tu documentación laboral; no envíes archivos ni datos sensibles por este chat.</p></section>
-<p><a href="./aviso.html">Aviso de privacidad de la postulación</a></p>
-<p id="status" class="status" role="status" aria-live="polite">Comprobando disponibilidad…</p>
-<section id="thay-chat" aria-labelledby="thay-chat-title" hidden>
-<header class="thay-chat-header"><span class="thay-avatar" aria-hidden="true">T</span><div><h2 id="thay-chat-title">THAY · Reclutamiento</h2><p id="progress" aria-live="polite"></p></div></header>
-<ol id="history" class="thay-history" aria-label="Conversación con THAY" role="log"></ol>
-<div id="options" class="thay-options" aria-label="Respuestas sugeridas"></div>
-<form id="composer" class="thay-composer"><label for="answer" class="thay-visually-hidden">Tu respuesta para THAY</label><input id="answer" maxlength="160" autocomplete="off" placeholder="Escribe tu respuesta o pregunta" aria-describedby="privacy-tip"><button type="submit">Responder</button></form>
-<p id="privacy-tip" class="thay-tip">No envíes datos personales ni documentos por este cuadro. Las respuestas libres no se guardan ni se transmiten.</p>
-</section>
-<section id="consent-panel" hidden><h2>Continuar tu postulación</h2><p>Tu nombre, teléfono, vacante y respuestas se usarán únicamente para revisar tu postulación con Rubén Martínez. Consulta el aviso de privacidad de esta página. Si no deseas autorizar, puedes cerrar la entrevista.</p>
-<label class="consent"><input id="consent" type="checkbox"> Autorizo el registro de mis respuestas y el contacto de Rubén Martínez sobre esta vacante.</label></section>
-<form id="contact" hidden><fieldset id="contact-fields" disabled><legend>Datos de contacto</legend><label>Nombre y apellido<input name="name" required minlength="3" maxlength="120" autocomplete="name"></label><label>Teléfono de contacto en México<input name="phone" type="tel" required maxlength="24" inputmode="tel" autocomplete="tel"></label><label class="trap" aria-hidden="true">Dejar en blanco<input name="website" tabindex="-1" autocomplete="off"></label></fieldset><p><button id="send" type="submit">Enviar postulación</button></p></form>
-<noscript>Habilita JavaScript para conversar con THAY.</noscript></main></body></html>
+<!doctype html>
+<html lang="es-MX"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#102d4c"><title>Postulación web con THAY | Rubén Martínez</title>
+<link rel="stylesheet" href="./postulacion.css?v=mobile2">
+<script src="./postulacion.mjs?v=mobile2" type="module"></script></head>
+<body>
+<header class="site-head">
+ <div class="site-head-inner">
+  <a class="brand" href="../../"><img src="../../assets/logo-oficial.svg" width="32" height="32" alt=""><span>Conexión Laboral <strong>360</strong></span></a>
+  <a id="return-job" class="back-link" href="../#vacantes"><span aria-hidden="true">‹</span> <span>Vacantes</span></a>
+ </div>
+</header>
+<main class="interview-shell">
+ <aside class="vacancy-card" aria-labelledby="job-title">
+  <div class="vacancy-main">
+   <p class="eyebrow">PREENTREVISTA PROFESIONAL</p>
+   <h1 id="job-title">Postulación con THAY</h1>
+   <p id="job-meta" class="job-meta"></p>
+   <div class="vacancy-footer"><span class="recruiter"><span class="recruiter-initial" aria-hidden="true">RM</span><span><small>Reclutador</small><strong>Rubén Martínez</strong></span></span><span id="job-reference" class="reference" hidden></span></div>
+  </div>
+  <section id="job-description" hidden class="vacancy-description">
+   <details id="vacancy-details">
+    <summary><span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2M8 11h8M8 15h5"/></svg></span><span><strong>Detalles de la vacante</strong><small>Funciones, requisitos y turno</small></span><span class="chevron" aria-hidden="true"></span></summary>
+    <div class="detail-content">
+      <h2>Qué harás en el puesto</h2><ul id="job-duties"></ul>
+      <div class="detail-row"><h3>Requisitos</h3><p id="job-requirements"></p></div>
+      <div class="detail-row"><h3>Turno</h3><p id="job-schedule"></p></div>
+      <div class="cv-note"><strong>Prepara tu CV</strong><p>Al avanzar, Rubén Martínez te solicitará tu CV para anexarlo al expediente. Ten a la mano tu documentación laboral; no envíes archivos ni datos sensibles por este chat.</p></div>
+    </div>
+   </details>
+  </section>
+  <a class="privacy-link" href="./aviso.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 10-4-2.5-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>Aviso de privacidad de la postulación</a>
+ </aside>
+ <div class="conversation-column">
+  <p id="status" class="status" role="status" aria-live="polite">Comprobando disponibilidad…</p>
+  <section id="thay-chat" class="chat-card" aria-labelledby="thay-chat-title" hidden>
+    <header class="thay-chat-header">
+      <span class="thay-avatar" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5h-3l-5 5v-5a5 5 0 0 1-5-5z"/><path d="M11 12h10M16 12v7"/></svg></span>
+      <div class="chat-brand"><h2 id="thay-chat-title">THAY <span>· Reclutamiento</span></h2><p id="progress" aria-live="polite"></p></div>
+      <span class="online"><span aria-hidden="true"></span> En línea</span>
+    </header>
+    <progress id="progress-bar" class="progress-track" aria-label="Avance de la preentrevista" max="1" value="0"></progress>
+    <ol id="history" class="thay-history" aria-label="Conversación con THAY" role="log"></ol>
+    <div class="chat-input-area">
+      <div id="options" class="thay-options" aria-label="Respuestas sugeridas"></div>
+      <form id="composer" class="thay-composer"><label for="answer" class="thay-visually-hidden">Tu respuesta para THAY</label><input id="answer" maxlength="160" autocomplete="off" placeholder="Escribe tu respuesta o pregunta" aria-describedby="privacy-tip"><button type="submit">Responder <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7zM22 2 11 13"/></svg></button></form>
+      <p id="privacy-tip" class="thay-tip"><span aria-hidden="true">ⓘ</span><span>No envíes datos personales ni documentos por este cuadro. Las respuestas libres no se guardan ni se transmiten.</span></p>
+    </div>
+  </section>
+  <section id="consent-panel" class="consent-card" hidden><h2>Continuar tu postulación</h2><p>Tu nombre, teléfono, vacante y respuestas se usarán únicamente para revisar tu postulación con Rubén Martínez. Consulta el aviso de privacidad de esta página. Si no deseas autorizar, puedes cerrar la entrevista.</p><a href="./aviso.html" class="privacy-inline">Consultar aviso de privacidad</a><label class="consent"><input id="consent" type="checkbox"> <span>Autorizo el registro de mis respuestas y el contacto de Rubén Martínez sobre esta vacante.</span></label></section>
+  <form id="contact" class="contact-card" hidden><fieldset id="contact-fields" disabled><legend>Datos de contacto</legend><label>Nombre y apellido<input name="name" required minlength="3" maxlength="120" autocomplete="name"></label><label>Teléfono de contacto en México<input name="phone" type="tel" required maxlength="24" inputmode="tel" autocomplete="tel"></label><label class="trap" aria-hidden="true">Dejar en blanco<input name="website" tabindex="-1" autocomplete="off"></label></fieldset><button id="send" type="submit">Enviar postulación</button></form>
+ </div>
+ <noscript>Habilita JavaScript para conversar con THAY.</noscript>
+</main>
+</body></html>
