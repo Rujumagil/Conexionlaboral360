@@ -18,6 +18,7 @@ export function shareURL(page,slug) {
  return url;
 }
 export function publicPlace(job) {
+ if(job.source==="eterni-freelance")return [job.zone,job.state].filter(Boolean).join(", ")||"Ubicación por confirmar";
  return [job.municipality,job.state].filter(Boolean).join(", ") || job.zone || "Ubicación por confirmar";
 }
 // Reviewed general labels for the existing G&C workspace only. These are not street addresses.
