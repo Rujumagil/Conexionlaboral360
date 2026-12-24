@@ -6,7 +6,7 @@ const db=new PGlite({extensions:{pgcrypto}}),read=p=>readFileSync(new URL(p,impo
 const w='e0000000-0000-4000-9000-000000000002',a='e0000000-0000-4000-9000-000000000003',o='e0000000-0000-4000-9000-000000000001',v='e0000000-0000-4000-9000-000000000005',v2='e0000000-0000-4000-9000-000000000006',other='e0000000-0000-4000-9000-000000000004';
 const exec=s=>db.exec(s),q=(s,p=[])=>db.query(s,p),rpc=async(s,p=[])=>(await q(s,p)).rows[0].r,root=()=>exec('reset role');
 const as=async(role,actor='')=>{await root();await q("select set_config('request.jwt.claim.sub',$1,false)",[actor]);await exec('set role '+role)};
-const digest='cba788721eae2c42d5c341ee268491e1a9318e833cd288769aae4f7e1c01b2df',invite='f'.repeat(64);
+const digest='eef63848ef6b85ec4c2f9d875c783fb2b922bd423d02b95d9817785eed1d20a3',invite='f'.repeat(64);
 const begin=(ref,code=invite,dig=digest)=>rpc('select public.cl360_freelance_interview_begin($1,$2,$3) r',[ref,code,dig]);
 const step=(token,rev,action,key=null,value=null,name=null,phone=null,notice=action==='consent_accept'?digest:null)=>rpc('select public.cl360_freelance_interview_step($1,$2,$3,$4,$5,$6,$7,$8) r',[token,rev,action,key,value,name,phone,notice]);
 const evidence=app=>rpc('select public.cl360_saas_freelance_interview_evidence($1,$2) r',[w,app]);
@@ -21,7 +21,7 @@ try {
  for(const [id,code,title,loc,target] of [[v,'SPCE-VAC-024','Guardia de seguridad · 12x12','Cuauhtémoc, CDMX',1],[v2,'SPCE-VAC-067','Operador de quinta rueda','Tultitlán, Cuautitlán y Azcapotzalco',19]]){
  await q("insert into cl360_saas_vacancies(workspace_id,id,code,title,location,target,created_by) values($1,$2,$3,$4,$5,$6,$7)",[w,id,code,title,loc,target,a]);
  await q("insert into cl360_saas_vacancy_recruiters(workspace_id,vacancy_id,user_id,assigned_by) values($1,$2,$3,$3)",[w,id,a]);}
- await exec(read('../docs/cl360-eterni-freelance-public-listings.sql'));await exec(read('../docs/cl360-eterni-freelance-web.sql'));await exec(read('../docs/cl360-saas-freelance-preinterview.sql'));
+ await exec(read('../docs/cl360-eterni-freelance-public-listings.sql'));await exec(read('../docs/cl360-eterni-freelance-web.sql'));await exec(read('../docs/cl360-saas-freelance-preinterview.sql'));await exec(read('../docs/cl360-saas-freelance-preinterview-notice-approved.sql'));
  await exec('create table auth.users(id uuid primary key);');await exec(read('../docs/cl360-saas-f3-autoregistration.candidate.sql'));
  await exec('update cl360_saas_private.eterni_web_gate set enabled=true');
  await exec('select cl360_saas_private.freelance_interview_prune()');await q("update cl360_saas_private.freelance_interview_gate set enabled=true,notice_digest=$1,invite_digest=extensions.digest(convert_to($2,'UTF8'),'sha256'),pilot_refs=array['ET-024','ET-067'],expires_at=now()+interval '1 day'",[digest,invite]);

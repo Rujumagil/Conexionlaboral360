@@ -1,5 +1,5 @@
 // Candidate-facing flow for the gated durable server. Only selected enums cross the wire.
-export const NOTICE_DIGEST="cba788721eae2c42d5c341ee268491e1a9318e833cd288769aae4f7e1c01b2df";
+export const NOTICE_DIGEST="eef63848ef6b85ec4c2f9d875c783fb2b922bd423d02b95d9817785eed1d20a3";
 export async function mountGuided({job,api,say,steps,classify,doc=document,storage=sessionStorage,invite=null}){
  const $=id=>doc.getElementById(id),ref=job.reference,qs=steps(job).map(q=>q.key==="licencia"&&job.roleType==="logistica"?{...q,question:"¿Cuentas con licencia federal B o E vigente? No compartas números ni documentos."}:q),key='cl360.guided.v2.'+ref;
  let token=null,state=null,busy=false;

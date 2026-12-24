@@ -3,7 +3,7 @@ const SITE="https://conexionlaboral360.app";
 const PUBLIC_KEY="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
 const VERSION="eterni-freelance-web-v1";
 const GUIDED_VERSION="eterni-freelance-interview-v2";
-const GUIDED_DIGEST="cba788721eae2c42d5c341ee268491e1a9318e833cd288769aae4f7e1c01b2df";
+const GUIDED_DIGEST="eef63848ef6b85ec4c2f9d875c783fb2b922bd423d02b95d9817785eed1d20a3";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function parse(body:unknown){
  if(!body||typeof body!=="object"||Array.isArray(body))return null;
