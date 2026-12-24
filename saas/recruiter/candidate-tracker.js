@@ -1,4 +1,4 @@
-/* CL360 phase 2: read-only candidate progress. No mutations, no inference from later stages. */
+/* CL360 candidate progress and explicit human dossier review. No automatic decisions. */
 (function (root, factory) {
  'use strict';
  const api = factory();
@@ -35,14 +35,17 @@
   if(new Set(raw.interviews.map(i=>i.id)).size!==raw.interviews.length)return null;
   return {full: raw.total===raw.interviews.length,rows:raw.interviews.slice().sort((x,y)=>Date.parse(y.starts_at)-Date.parse(x.starts_at)||x.id.localeCompare(y.id))};
  }
+ const requirementLabels=Object.freeze({education_certificate:'Certificado escolar exigido por la vacante',relevant_experience:'Experiencia pertinente',shift_availability:'Disponibilidad de turno',commute_feasibility:'Posibilidad de traslado declarada',start_availability:'Disponibilidad de incorporación',license_valid:'Licencia pertinente y vigente',documents_ready:'Documentación laboral requerida disponible',cv_ready:'CV disponible para revisión privada'});
+ const dossierLabels=Object.freeze({unrecorded:'Pendiente',declared_yes:'Declarado: sí',declared_no:'Declarado: no',declared_unclear:'Declaración sin aclarar',review_required:'Requiere revisión de RH',human_confirmed:'Confirmado por RH'});
+ const offlineOnly=new Set(['education_certificate','license_valid','documents_ready','cv_ready']);
  function dossierState(raw,a,workspace){
   if(!raw||raw.workspace_id!==workspace||raw.application_id!==a.id||!Array.isArray(raw.items)||
    !Number.isSafeInteger(raw.requiredCount)||!Number.isSafeInteger(raw.humanConfirmedCount)||!Number.isSafeInteger(raw.outstandingCount)||
-   raw.requiredCount<0||raw.requiredCount>30||raw.humanConfirmedCount<0||raw.humanConfirmedCount>raw.requiredCount||
+   raw.requiredCount<0||raw.requiredCount>8||raw.humanConfirmedCount<0||raw.humanConfirmedCount>raw.requiredCount||
    raw.outstandingCount!==raw.requiredCount-raw.humanConfirmedCount||raw.items.length!==raw.requiredCount||
    raw.documentationComplete!==(raw.requiredCount>0&&raw.humanConfirmedCount===raw.requiredCount)||
    !(raw.profileRevision===null&&raw.requiredCount===0||Number.isSafeInteger(raw.profileRevision)&&raw.profileRevision>0)||
-   raw.items.some(i=>!i||typeof i.key!=='string'||!['unrecorded','declared_yes','declared_no','declared_unclear','review_required','human_confirmed'].includes(i.state))||
+   raw.items.some(i=>!i||!Object.hasOwn(requirementLabels,i.key)||!Object.hasOwn(dossierLabels,i.state)||!Number.isSafeInteger(i.sequence)||i.sequence<0||(i.state==='human_confirmed'&&(!i.noticeVersion||i.sequence<1||!['human_interview','offline_document_seen'].includes(i.reviewMethod)||offlineOnly.has(i.key)&&i.reviewMethod!=='offline_document_seen')))||
    new Set(raw.items.map(i=>i.key)).size!==raw.items.length||
    raw.items.filter(i=>i.state==='human_confirmed').length!==raw.humanConfirmedCount)return null;
   return raw;
@@ -70,6 +73,7 @@
     activeMessenger?pending('intake','Recepción digital registrada','Vínculo de Messenger confirmado; no prueba entrevista ni consentimiento.'):
     sources.some(s=>web.has(s.source)&&s.revoked_at!=null)?review('intake','Recepción digital registrada','Recepción anterior revocada; no se acredita autorización vigente.'):
     pending('intake','Recepción digital registrada','Sin recepción web acreditada.'),
+   feeds.preinterview?.application_id===a.id&&feeds.preinterview.preinterview?.notice_version==='eterni-freelance-interview-v2'&&timestamp(feeds.preinterview.preinterview.completed_at)?verified('preinterview','Preentrevista concluida','Entrevista guiada registrada · '+date(feeds.preinterview.preinterview.completed_at)+'; pendiente de revisión RH.'):
    pending('preinterview','Preentrevista concluida','Sin registro durable de conclusión; la recepción web sola no la demuestra.'),
    (feeds.coreOnly===true||feeds.dossierDeferred===true)?pending('dossier','Expediente validado por RH','Checklist verificado disponible en una próxima integración.'):dossier===null?review('dossier','Expediente validado por RH','No se pudo comprobar el expediente de requisitos.'):
     dossier.documentationComplete?verified('dossier','Expediente validado por RH',dossier.humanConfirmedCount+' de '+dossier.requiredCount+' requisitos revisados por RH; no equivale a contratación.'):
@@ -110,6 +114,51 @@
   }
   host.append(list);
  }
+ function renderDossierEditor(host,raw,{app,ws,rpc,current,reload}){
+  const d=dossierState(raw,app,ws);
+  if(!d||!uuid.test(d.vacancyId||'')||typeof d.canConfigure!=='boolean'||typeof d.canReview!=='boolean')return;
+  const doc=host.ownerDocument, section=el(doc,'section','cl360-dossier-editor');
+  const title=el(doc,'h4','tracker-name','Expediente de requisitos');
+  section.append(title,el(doc,'p','tracker-note','Verifica únicamente criterios publicados para esta vacante. No ingreses documentos, teléfono ni datos personales aquí. Confirmar requisitos no implica contratar.'));
+  const msg=el(doc,'p','tracker-note');msg.setAttribute('role','status');section.append(msg);host.append(section);
+  const editorControls=[];let pending=false;
+  function button(parent,name,fn){const b=el(doc,'button','',name);b.type='button';b.addEventListener('click',fn);editorControls.push(b);parent.append(b);return b;}
+  function field(parent,name,control){const label=el(doc,'label','',name+' ');label.append(control);parent.append(label);editorControls.push(control);}
+  function select(parent,label,options){const input=el(doc,'select');for(const [value,name] of options){const o=el(doc,'option','',name);o.value=value;input.append(o);}field(parent,label,input);return input;}
+  async function mutate(name,payload,success){
+   if(!current()||pending)return;
+   pending=true;for(const c of editorControls)c.disabled=true;msg.textContent='Registrando decisión de RH…';
+   let ok=false;try{const {data,error}=await rpc(name,payload);ok=!error&&success(data);}catch{}
+   if(!current())return;
+   // Do not retry automatically; read the canonical result instead.
+   msg.textContent=ok?'Registro confirmado.':'Resultado no confirmado; consultar antes de repetir.';
+   await reload();
+  }
+  if(d.canConfigure){
+   const details=el(doc,'details','');details.append(el(doc,'summary','','Configurar requisitos de esta vacante'));
+   details.append(el(doc,'p','tracker-note','Selecciona solo lo exigido por la ficha vigente. Publicar una nueva versión invalida todas las confirmaciones anteriores de esta vacante.'));
+   const choices=[];
+   for(const [key,name] of Object.entries(requirementLabels)){const box=el(doc,'input');box.type='checkbox';box.checked=d.items.some(i=>i.key===key);field(details,name,box);choices.push([key,box]);}
+   const ack=el(doc,'input');ack.type='checkbox';field(details,'Confirmo los requisitos de esta vacante y la nueva revisión de expedientes',ack);
+   button(details,'Publicar checklist',()=>{const keys=choices.filter(([,box])=>box.checked).map(([key])=>key);if(!ack.checked||!keys.length){msg.textContent='Selecciona requisitos y confirma explícitamente.';return;}void mutate('cl360_dossier_publish_profile',{p_workspace:ws,p_vacancy:d.vacancyId,p_expected_revision:d.profileRevision??0,p_keys:keys,p_approve:true},x=>Number.isSafeInteger(x)&&x===(d.profileRevision??0)+1);});
+   section.append(details);
+  }
+  if(!d.items.length)return;
+  if(!d.canReview)section.append(el(doc,'p','tracker-note','Solo lectura: no existe origen web consentido y vigente o no tienes autorización de revisión.'));
+  const list=el(doc,'ul','');section.append(list);
+  for(const item of d.items){
+   const li=el(doc,'li','');list.append(li);li.append(el(doc,'strong','',requirementLabels[item.key]+' · '+dossierLabels[item.state]));
+   if(!d.canReview)continue;
+   const detail=el(doc,'details','');detail.append(el(doc,'summary','','Registrar revisión'));li.append(detail);
+   const status=select(detail,'Estado',[['declared_yes','La persona declara que sí'],['declared_no','La persona declara que no'],['declared_unclear','Declaración sin aclarar'],['review_required','Requiere revisión'],['human_confirmed','Confirmado personalmente por RH']]);
+   const method=select(detail,'Método de revisión',[['self_report','Declaración de la persona'],['human_interview','Entrevista humana'],['offline_document_seen','Documento revisado fuera del chat']]);
+   const ack=el(doc,'input');ack.type='checkbox';field(detail,'Confirmo que registré esta declaración o revisión; no es decisión de contratación',ack);
+   button(detail,'Guardar revisión',()=>{
+    if(!ack.checked||!Object.hasOwn(dossierLabels,status.value)||status.value==='unrecorded'||(status.value.startsWith('declared_'))!==(method.value==='self_report')||(status.value==='human_confirmed'&&offlineOnly.has(item.key)&&method.value!=='offline_document_seen')){msg.textContent='Confirma la revisión y selecciona un método compatible.';return;}
+    void mutate('cl360_dossier_record',{p_workspace:ws,p_application:app.id,p_expected_revision:d.profileRevision,p_key:item.key,p_expected_sequence:item.sequence,p_request:globalThis.crypto.randomUUID(),p_state:status.value,p_method:method.value,p_confirm:true},x=>Number.isSafeInteger(x)&&x>0);
+   });
+  }
+ }
  const active=new WeakMap();
  function clear(host){active.delete(host);host.replaceChildren();}
  async function load(host,{application,context,rpc,visible=()=>true}){
@@ -120,11 +169,13 @@
   host.replaceChildren(el(host.ownerDocument,'p','tracker-note','Consultando registros autorizados…'));
   const args={p_workspace:ws,p_application:app.id};
   const call=async name=>{try{const {data,error}=await rpc(name,args);return !error?data:null}catch{return null}};
-  const [history,interviews,intake]=await Promise.all([
-   call('cl360_saas_application_history'),call('cl360_saas_interview_history'),call('cl360_saas_current_intake_evidence')
+  const [history,interviews,intake,preinterview,dossier]=await Promise.all([
+   call('cl360_saas_application_history'),call('cl360_saas_interview_history'),call('cl360_saas_current_intake_evidence'),call('cl360_saas_freelance_interview_evidence'),call('cl360_dossier_snapshot')
   ]);
   if(!current())return false;
-  render(host,derive(app,ws,{history,interviews,intake,dossierDeferred:true}));return true;
+  render(host,derive(app,ws,{history,interviews,intake,preinterview,dossier}));
+  renderDossierEditor(host,dossier,{app,ws,rpc,current,reload:()=>load(host,{application,context,rpc,visible})});return true;
  }
- return {derive,render,load,clear};
+ return {derive,render,load,clear,renderDossierEditor};
 });
+

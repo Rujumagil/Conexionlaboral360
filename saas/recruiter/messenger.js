@@ -16,8 +16,9 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  function matches(n,s){const now=context();return n===generation&&now?.user===s.user&&now?.workspace===s.workspace;}
  const composer=window.cl360MessengerComposer?.mount({history,context,selected:()=>selected,transport:sendTransport,onPending:beginPending,onOutcome:finishOutcome,onRecorded:(r,ticket)=>refreshAfterSend(r,ticket)});
  function statusBadge(id){const v=thayStates.get(id);if(!thaySupported||!v)return null;const b=text('small',thayLabels[v][0]);b.className='inbox-thay-badge';b.dataset.thayState=v;b.title=thayLabels[v][1];return b;}
+ const followup=window.cl360MessengerFollowupReview?.create({scope:context,rpc,threads:()=>threads,selected:()=>selected,onUpdate:()=>{const top=list.scrollTop;renderList();list.scrollTop=top;}});
  const andyDraft='Gracias por tu pregunta. Voy a confirmar esa información de la vacante para darte una respuesta correcta por este medio.';
- function renderThayDetail(){const el=$('inbox-thay-detail');const v=selected&&thaySupported?thayStates.get(selected.id):null;
+ function renderThayDetail(){followup?.render();const el=$('inbox-thay-detail');const v=selected&&thaySupported?thayStates.get(selected.id):null;
   if(el){el.hidden=!v;el.textContent=v?thayLabels[v][0]:'';el.dataset.thayState=v||'';el.title=v?thayLabels[v][1]:'';}
   const assist=$('inbox-andy-assist'),suggestion=$('inbox-andy-proposal'),notice=$('inbox-andy-notice');
   if(assist){assist.hidden=v!=='urgent';if(suggestion)suggestion.textContent=v==='urgent'?andyDraft:'';if(notice&&v!=='urgent')notice.textContent='';}
@@ -39,7 +40,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  }
  async function refreshThay(){const s=context(),n=generation;if(!s||busy||labelBusy||thayFetching||!thaySupported)return;thayFetching=true;try{const result=await rpc('cl360_saas_messenger_thay_states',{p_workspace:s.workspace});if(!matches(n,s))return;if(applyThay(result,s)){const top=list.scrollTop;renderList();list.scrollTop=top;}}catch{if(matches(n,s)&&applyThay(null,s)){const top=list.scrollTop;renderList();list.scrollTop=top;}}finally{thayFetching=false;}}
  function resetDetail(){composer?.reset();if($('inbox-andy-notice'))$('inbox-andy-notice').textContent='';canonicalRows=[];activeTicket=null;labelBusy=false;labelEditor.value='';labelStatus.textContent='';linkPanel.open=false;layout.dataset.hasThread='false';$('inbox-empty').hidden=false;$('inbox-avatar').textContent='';selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');renderThayDetail();controls();}
- function reset(){generation++;loading=null;if(thayTimer!==null)clearInterval(thayTimer);thayTimer=null;thayStates.clear();thaySupported=false;thayFetching=false;composer?.reset(true);tickets.clear();key=null;threads=[];channel='all';labelRows.clear();labelsReady=false;labelFilter.value='all';list.replaceChildren();$('messenger-search').value='';resetDetail();status('');renderChannel();}
+ function reset(){followup?.reset();generation++;loading=null;if(thayTimer!==null)clearInterval(thayTimer);thayTimer=null;thayStates.clear();thaySupported=false;thayFetching=false;composer?.reset(true);tickets.clear();key=null;threads=[];channel='all';labelRows.clear();labelsReady=false;labelFilter.value='all';list.replaceChildren();$('messenger-search').value='';resetDetail();status('');renderChannel();}
  const labelValue=r=>labelRows.get(r?.id)?.label??null;
  const validTag=v=>v===null||typeof v==='string'&&Object.hasOwn(tags,v);
  const canon=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-MX').trim();
@@ -70,7 +71,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
    const b=text('button',''),row=text('span','');b.type='button';b.className='messenger-thread';b.setAttribute('aria-pressed',String(r.id===selected?.id));b.dataset.channel='messenger';b.dataset.threadId=r.id;row.className='inbox-thread-row';
    const avatar=text('span',initial(r.display_name));avatar.className='inbox-avatar';avatar.setAttribute('aria-hidden','true');const body=text('span','');body.className='inbox-thread-content';
    const title=text('span','');title.className='inbox-thread-title';const timestamp=text('small',compactDate(r.last_message_at));timestamp.title=date(r.last_message_at);title.append(text('strong',r.display_name),timestamp);const preview=text('span',r.last_message_preview||'Sin vista previa');preview.className='inbox-preview';
-   const badges=text('span','');badges.className='inbox-thread-badges';const badge=text('small','Messenger');badge.className='inbox-channel-badge';badges.append(badge);const thay=statusBadge(r.id);if(thay)badges.append(thay);
+   const badges=text('span','');badges.className='inbox-thread-badges';const badge=text('small','Messenger');badge.className='inbox-channel-badge';badges.append(badge);const thay=statusBadge(r.id);if(thay)badges.append(thay);const review=followup?.badge(r.id);if(review)badges.append(review);
    if(labelsReady&&labelValue(r)){const t=text('small',tags[labelValue(r)]);t.className='inbox-tag';t.dataset.tag=labelValue(r);badges.append(t);}
    body.append(title,preview,badges);row.append(avatar,body);b.append(row);b.addEventListener('click',()=>{if(!busy&&!labelBusy&&context())void open(r);});const item=text('div','');item.setAttribute('role','listitem');item.append(b);list.append(item);
   }
@@ -91,10 +92,10 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  }
  async function load(){
   const s=context();if(!s||busy)return;const n=++generation;threads=[];labelRows.clear();labelsReady=false;list.replaceChildren();resetDetail();status('Consultando conversaciones autorizadas…');
-  try{const result=await fetchSidebar(s,n);if(!result||!matches(n,s))return;applySidebar(result,s);onUpdated();}
+  try{const result=await fetchSidebar(s,n);if(!result||!matches(n,s))return;applySidebar(result,s);onUpdated();void followup?.refresh();}
   catch{if(matches(n,s)){threads=[];list.replaceChildren();resetDetail();status('No se pudo verificar la bandeja. No se muestran datos anteriores.');}}
  }
- function enter(){const s=context();if(!s){reset();status('Disponible únicamente para reclutadores autorizados.');return;}const k=s.user+'|'+s.workspace;if(key===k)return;reset();key=k;loading=load();thayTimer=setInterval(()=>void refreshThay(),20000);}
+ function enter(){const s=context();if(!s){reset();status('Disponible únicamente para reclutadores autorizados.');return;}const k=s.user+'|'+s.workspace;if(key===k)return;reset();key=k;loading=load();thayTimer=setInterval(()=>{void refreshThay();void followup?.refresh();},20000);}
  async function open(r,after=''){
   const s=context();if(!s||!threads.some(x=>x.id===r.id))return;const preserveLink=selected?.id===r.id&&linkPanel.open;const n=++generation;resetDetail();selected=r;const saved=tickets.get(r.id);if(saved&&saved.s.workspace===s.workspace&&saved.s.user===s.user&&saved.state!=='pending'){activeTicket=saved;saved.n=n;saved.s=s;saved.r=r;}detail.hidden=false;$('inbox-empty').hidden=true;layout.dataset.hasThread='true';$('inbox-avatar').textContent=initial(r.display_name);$('messenger-contact').textContent=r.display_name;renderThayDetail();linkPanel.open=preserveLink;labelEditor.value=labelValue(r)||'';labelStatus.textContent=labelsReady?'No modifica la etapa ATS.':'Etiquetas no verificadas.';detailStatus('Consultando historial y expediente…');renderList();if(window.matchMedia('(max-width:660px)').matches)detail.scrollIntoView({block:'start'});
   try{
@@ -118,7 +119,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
   history.replaceChildren(...nodes);history.scrollTop=pinned?history.scrollHeight:top;
  }
  function beginPending({s,r,body,requestId}){if(!context()||selected?.id!==r.id||context().workspace!==s.workspace||context().user!==s.user||!detailReady||activeTicket)return null;
-  const ticket={n:generation,s,r,body,requestId,baseline:new Set(canonicalRows.map(m=>m.id)),baselineTime:canonicalRows.reduce((time,m)=>Math.max(time,Date.parse(m.created_at)||0),0),node:text('li',''),state:'pending'};ticket.node.className='messenger-out messenger-local-pending';ticket.node.dataset.pendingRequest=requestId;ticket.node.setAttribute('aria-live','polite');ticket.node.append(text('small','Enviando · aún sin confirmar'),text('p',body));activeTicket=ticket;tickets.set(r.id,ticket);busy=true;controls();renderHistory(canonicalRows);return ticket;
+  followup?.clear(r.id);const ticket={n:generation,s,r,body,requestId,baseline:new Set(canonicalRows.map(m=>m.id)),baselineTime:canonicalRows.reduce((time,m)=>Math.max(time,Date.parse(m.created_at)||0),0),node:text('li',''),state:'pending'};ticket.node.className='messenger-out messenger-local-pending';ticket.node.dataset.pendingRequest=requestId;ticket.node.setAttribute('aria-live','polite');ticket.node.append(text('small','Enviando · aún sin confirmar'),text('p',body));activeTicket=ticket;tickets.set(r.id,ticket);busy=true;controls();renderHistory(canonicalRows);return ticket;
  }
  const sameTicket=t=>!!t&&t===activeTicket&&matches(t.n,t.s)&&selected?.id===t.r.id;
  function finishOutcome(ticket,outcome){if(!sameTicket(ticket))return;busy=false;ticket.state='uncertain';
@@ -134,7 +135,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  async function refreshAfterSend(r,ticket){if(!sameTicket(ticket))return;ticket.state='accepted';ticket.node.replaceChildren(text('small','Respuesta registrada · verificando historial'),text('p',ticket.body));const s=ticket.s,n=ticket.n;busy=true;controls();
   try{const rows=await readSelected(r,s,n);if(!rows||!sameTicket(ticket))return;const matchesNew=rows.filter(x=>!ticket.baseline.has(x.id)&&x.direction==='outgoing'&&x.body===ticket.body&&['sent','delivered','read'].includes(x.status)&&Number.isFinite(Date.parse(x.created_at))&&Date.parse(x.created_at)>=ticket.baselineTime);
    if(matchesNew.length!==1){ticket.node.replaceChildren(text('small','Respuesta registrada; falta identificarla en historial. No reenviar.'));renderHistory(rows);updatePreview(rows);detailStatus('El servidor registró la respuesta, pero no se identificó de forma inequívoca en el historial. No reenvíes; actualiza esta conversación.');busy=false;controls();return;}
-   tickets.delete(ticket.r.id);activeTicket=null;renderHistory(rows);updatePreview(rows);busy=false;detailStatus('Respuesta registrada en historial.');controls();await composer?.confirmRecorded(ticket.requestId);void refreshThay();
+   tickets.delete(ticket.r.id);activeTicket=null;renderHistory(rows);updatePreview(rows);busy=false;detailStatus('Respuesta registrada en historial.');controls();await composer?.confirmRecorded(ticket.requestId);void refreshThay();void followup?.refresh();
   }catch{if(sameTicket(ticket)){busy=false;controls();ticket.node.replaceChildren(text('small','Respuesta registrada; historial pendiente. No reenviar.'));detailStatus('No se pudo actualizar el historial. El servidor registró la respuesta. No reenvíes; actualiza esta conversación.');}}
  }
  async function command(action){
@@ -177,5 +178,6 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
 }
 window.cl360SaasMessenger={mount};
 })();
+
 
 

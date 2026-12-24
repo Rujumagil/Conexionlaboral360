@@ -1,0 +1,20 @@
+-- Synthetic only; bridge dependencies absent from minimal canonical Browser fixture.
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+create table if not exists public.cl360_saas_trial_access(workspace_id uuid,user_id uuid,expires_at timestamptz,revoked_at timestamptz,internal_granted_at timestamptz);
+create function cl360_saas_private.eterni_internal_grant(uuid,uuid,timestamptz,timestamptz) returns boolean language sql as $$select false$$;
+create table if not exists public.conversations(id uuid primary key,workspace_id uuid,assigned_user_id uuid,channel text,status text,contact_id uuid,metadata jsonb,last_message_at timestamptz);
+create table if not exists public.cl360_saas_messenger_thread_access(workspace_id uuid,conversation_id uuid,enabled bool);
+create table if not exists public.conversation_messages(id uuid primary key,workspace_id uuid,conversation_id uuid,contact_id uuid,direction text,message_type text,external_message_id text,sent_at timestamptz,created_at timestamptz,body text,status text);
+create table if not exists public.webhook_receipts(provider text,page_id text,status text,external_event_id text,payload jsonb);
+create table if not exists public.channel_connections(id uuid,workspace_id uuid,provider text,channel text,status text,external_resource_id text,legacy_config_id text,legacy_config_table text,capabilities jsonb);
+create table if not exists public.messenger_channel_configs(id uuid,workspace_id uuid,page_id text,status text);
+create table if not exists public.ai_agent_conversations(workspace_id uuid,conversation_id uuid,human_takeover bool);
+create table if not exists public.cl360_gc_messenger_takeovers(workspace_id uuid,conversation_id uuid);
+create table if not exists cl360_saas_private.official_messenger_takeovers(workspace_id uuid,conversation_id uuid);
+create table if not exists public.cl360_gc_thay_jobs(workspace_id uuid,conversation_id uuid,incoming_id uuid,status text);
+create table if not exists public.ai_auto_reply_jobs(workspace_id uuid,conversation_id uuid,incoming_message_id text,status text);
+create table if not exists public.cl360_saas_messenger_send_claims(workspace_id uuid,conversation_id uuid,completed_at timestamptz);
+create table if not exists public.cl360_saas_messenger_application_links(workspace_id uuid,conversation_id uuid,contact_id uuid,application_id uuid,confirmed_by uuid,confirmed_at timestamptz,revoked_at timestamptz);
+create table if not exists cl360_saas_private.qual_intake_queue(id uuid primary key,workspace_id uuid,vacancy_id uuid,recruiter_id uuid,application_id uuid,notice_version text,received_at timestamptz,taken_at timestamptz);
+create table if not exists cl360_saas_private.lvp_intake_queue(id uuid primary key,workspace_id uuid,vacancy_id uuid,recruiter_id uuid,application_id uuid,notice_version text,received_at timestamptz,taken_at timestamptz);
