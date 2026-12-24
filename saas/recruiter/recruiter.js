@@ -274,6 +274,14 @@ function render(){
   const meta=document.createElement('div');meta.className='candidate-details';const number=document.createElement('p');number.textContent='Teléfono: '+(r.phone||'Sin teléfono registrado');const last=document.createElement('p');last.textContent='Última actividad registrada: '+priority.activity;meta.append(number,last);
   const allowed=next[r.stage]||[];if(allowed.length){const select=document.createElement('select');select.setAttribute('aria-label','Nueva etapa de '+r.full_name);select.disabled=busy;for(const st of allowed){const o=document.createElement('option');o.value=st;o.textContent=labels[st];select.append(o);}meta.append(select);btn(meta,'Cambiar etapa',()=>{if(['hired','closed'].includes(select.value)&&!confirm('¿Confirmas el cambio a '+labels[select.value]+'?'))return;void mutate('cl360_saas_advance_application',{p_application:r.id,p_version:r.version,p_stage:select.value},false);});}
   btn(meta,'Historial',()=>{void history(r);$('history').scrollIntoView({block:'nearest'});});btn(meta,'Entrevistas',()=>{void openInterviews(r);$('interview-panel').scrollIntoView({block:'nearest'});});detail.append(meta);actions.append(detail);body.append(tr);
+  if(window.cl360CandidateTracker){
+   const tracker=document.createElement('section');tracker.className='cl360-tracker';tracker.hidden=true;tracker.setAttribute('aria-label','Seguimiento de la postulación');meta.prepend(tracker);
+   let trackerOpen=false;
+   const refreshTracker=()=>{summary.setAttribute('aria-expanded',String(detail.open));tracker.hidden=!detail.open;if(detail.open===trackerOpen)return;trackerOpen=detail.open;
+    if(detail.open)void window.cl360CandidateTracker.load(tracker,{application:r,context:()=>({user,workspace,area:activeWorkbench}),rpc:(name,args)=>client.rpc(name,args),visible:()=>detail.open&&!$('content').hidden&&!$('recruiter-nav').hidden});
+    else window.cl360CandidateTracker.clear(tracker);
+   };detail.ontoggle=refreshTracker;if(detail.open)refreshTracker();
+  }
  }
  if(!body.children.length){const tr=document.createElement('tr');td(tr,'No hay postulaciones que coincidan.').colSpan=5;body.append(tr);}
  $('create-form').querySelector('button').disabled=busy||!vacancies.length;
