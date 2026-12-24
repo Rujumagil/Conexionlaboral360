@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Conexión Laboral 360 · Reclutamiento",
+  "short_name": "CL360",
+  "description": "Panel privado de reclutamiento, candidatos, mensajes y agenda de Conexión Laboral 360.",
+  "lang": "es-MX",
+  "start_url": "./#inicio",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#092645",
+  "prefer_related_applications": false,
+  "icons": [
+    {"src":"../../crm/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"../../crm/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ],
+  "shortcuts": [
+    {"name":"Candidatos","url":"./#candidatos"},
+    {"name":"Conversaciones","url":"./#conversaciones"},
+    {"name":"Agenda","url":"./#agenda"}
+  ]
+}

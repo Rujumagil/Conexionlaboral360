@@ -1,0 +1,10 @@
+.cl360-install[hidden],.cl360-install [hidden]{display:none!important}
+.cl360-install{max-width:1160px;margin:8px auto 0;padding:0 clamp(12px,4vw,36px);color:#183e61}
+.cl360-install-row{display:flex;gap:12px;align-items:center;justify-content:space-between;background:#eaf3fa;border:1px solid #cddfeb;border-radius:12px;padding:8px 10px;min-width:0}
+.cl360-install-row>div{min-width:0;display:grid;line-height:1.25;gap:2px}
+.cl360-install-row strong{font-size:.83rem}.cl360-install-row span{font-size:.75rem;color:#536b80}
+.cl360-install-row button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0;padding:6px 12px;border-radius:9px;background:#143c61;border:1px solid #143c61;color:#fff;font-size:.84rem;font-weight:750;white-space:nowrap;cursor:pointer}
+.cl360-install-row button:focus-visible{outline:3px solid #d89e29;outline-offset:2px}.cl360-install-row button svg{width:19px;height:19px;flex:none}
+#cl360-install-help{font-size:.83rem;background:#fff;border:1px solid #cddfeb;border-radius:10px;padding:10px;margin:6px 0;color:#314d63}
+@media(max-width:360px){.cl360-install-row{gap:6px;padding:6px 8px}.cl360-install-row button{padding:6px 8px}.cl360-install-row span{font-size:.69rem}}
+@media(display-mode:standalone){.cl360-install{display:none!important}}
