@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="es-MX"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#102d4c"><title>Postulación web con THAY | Rubén Martínez</title>
 <link rel="stylesheet" href="./postulacion.css?v=mobile2">
-<script src="./postulacion.mjs?v=mobile2" type="module"></script></head>
+<script src="./postulacion.mjs?v=guided-v3" type="module"></script></head>
 <body>
 <header class="site-head">
  <div class="site-head-inner">
@@ -48,7 +48,8 @@
       <p id="privacy-tip" class="thay-tip"><span aria-hidden="true">ⓘ</span><span>No envíes datos personales ni documentos por este cuadro. Las respuestas libres no se guardan ni se transmiten.</span></p>
     </div>
   </section>
-  <section id="consent-panel" class="consent-card" hidden><h2>Continuar tu postulación</h2><p>Tu nombre, teléfono, vacante y respuestas se usarán únicamente para revisar tu postulación con Rubén Martínez. Consulta el aviso de privacidad de esta página. Si no deseas autorizar, puedes cerrar la entrevista.</p><a href="./aviso.html" class="privacy-inline">Consultar aviso de privacidad</a><label class="consent"><input id="consent" type="checkbox"> <span>Autorizo el registro de mis respuestas y el contacto de Rubén Martínez sobre esta vacante.</span></label></section>
+  <details id="guided-pilot" hidden><summary>Acceso de prueba autorizado</summary><form id="guided-pilot-form"><label for="guided-pilot-code">Código de invitación</label><input id="guided-pilot-code" type="password" autocomplete="off" inputmode="text" maxlength="64" pattern="[a-f0-9]{64}"><button type="submit">Iniciar piloto</button></form></details>
+  <section id="consent-panel" class="consent-card" hidden><h2>Continuar tu postulación</h2><p id="legacy-consent-copy">Tu nombre, teléfono, vacante y respuestas se usarán únicamente para revisar tu postulación con Rubén Martínez. Consulta el aviso de privacidad de esta página. Si no deseas autorizar, puedes cerrar la entrevista.</p><a id="legacy-privacy" href="./aviso.html" class="privacy-inline">Consultar aviso de privacidad</a><p id="guided-consent-copy" hidden>Al autorizar, tus respuestas se guardan temporalmente durante la sesión de hasta 24 horas. Si concluyes, se anexan a tu postulación para revisión de Rubén Martínez. Puedes retirar la autorización o elegir atención humana.</p><a id="guided-privacy" href="./aviso-preentrevista.html" class="privacy-inline" hidden>Consultar aviso específico de preentrevista</a><label class="consent"><input id="consent" type="checkbox"> <span>Autorizo el registro de mis respuestas y el contacto de Rubén Martínez sobre esta vacante.</span></label></section>
   <form id="contact" class="contact-card" hidden><fieldset id="contact-fields" disabled><legend>Datos de contacto</legend><label>Nombre y apellido<input name="name" required minlength="3" maxlength="120" autocomplete="name"></label><label>Teléfono de contacto en México<input name="phone" type="tel" required maxlength="24" inputmode="tel" autocomplete="tel"></label><label class="trap" aria-hidden="true">Dejar en blanco<input name="website" tabindex="-1" autocomplete="off"></label></fieldset><button id="send" type="submit">Enviar postulación</button></form>
  </div>
  <noscript>Habilita JavaScript para conversar con THAY.</noscript>

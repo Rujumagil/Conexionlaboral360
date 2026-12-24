@@ -9,6 +9,14 @@ const actor=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
 const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report','thay-queue'];
 const map={
+ cl360_saas_freelance_interview_evidence:['p_workspace','p_application'],cl360_dossier_snapshot:['p_workspace','p_application'],
+ cl360_dossier_publish_profile:['p_workspace','p_vacancy','p_expected_revision','p_keys','p_approve'],
+ cl360_dossier_record:['p_workspace','p_application','p_expected_revision','p_key','p_expected_sequence','p_request','p_state','p_method','p_confirm'],
+ cl360_saas_agenda_offer_snapshot:['p_workspace','p_application'],cl360_saas_agenda_reminder_snapshot:['p_workspace'],
+ cl360_saas_agenda_offer_command:['p_workspace','p_application','p_request','p_offer','p_action','p_version','p_starts_at','p_ends_at','p_mode','p_location','p_timezone','p_expires_at','p_target','p_target_version','p_due_at'],
+ cl360_saas_messenger_followup_review:['p_workspace'],cl360_saas_messenger_followup_propose:['p_workspace','p_conversation'],
+ cl360_saas_cohort_report:['p_workspace','p_from','p_until'],cl360_saas_andy_operational_attention:['p_workspace'],cl360_saas_freelance_portfolio_report:['p_workspace','p_from','p_until'],
+
  cl360_saas_freelance_pipeline_catalog:['p_workspace'],cl360_saas_freelance_pipeline_v2:['p_workspace','p_vacancy','p_page'],cl360_saas_freelance_pipeline:['p_workspace','p_page'],cl360_saas_freelance_pipeline_command:['p_workspace','p_application','p_expected','p_request','p_command','p_milestone'],
  cl360_saas_thay_queue:['p_workspace','p_vacancy'],cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],cl360_saas_candidate_workbench:['p_workspace'],
  cl360_saas_create_linked_application:['p_workspace','p_request','p_name','p_phone','p_vacancy_id'],
@@ -26,7 +34,7 @@ const map={
 };
 // Calls execute actual SQL under fixture authenticated role/session. Browser auth is synthetic;
 // no Supabase HTTP, public credentials, production data, or external calls.
-(async()=>{const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');const db=new PGlite();let browser;
+(async()=>{const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');const {pgcrypto}=await import('@electric-sql/pglite/contrib/pgcrypto');const db=new PGlite({extensions:{pgcrypto}});let browser;
 try{
 const base=flatten(path.join(root,'tests/cl360-saas-vacancies.sql')).split('set role authenticated;')[0];
 // Install 1A–2B using real SQL and two synthetic companies; test an unrelated legacy sentinel.
@@ -34,20 +42,21 @@ await db.exec(base);
 await db.exec("create table public.cl360_weekly_work_records(id text primary key, legacy_note text); insert into public.cl360_weekly_work_records values('legacy-sentinel','unchanged fixture');");
 for(const step of steps)await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-'+step+'.sql'),'utf8'));
 await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-candidate-workbench.candidate.sql'),'utf8'));
-// Synthetic minimal retained queue schema, used by the actual read-only RPC.
-for (const table of ['qual_intake_queue','lvp_intake_queue','eterni_web_queue']) await db.exec('create table cl360_saas_private.'+table+'(id uuid primary key,workspace_id uuid,vacancy_id uuid,recruiter_id uuid,application_id uuid,notice_version text,received_at timestamptz,taken_at timestamptz)');
-await db.exec(`create table if not exists public.cl360_saas_messenger_application_links(workspace_id uuid,conversation_id uuid,contact_id uuid,application_id uuid,confirmed_by uuid,confirmed_at timestamptz,revoked_at timestamptz);
-create table if not exists public.conversations(workspace_id uuid,id uuid,contact_id uuid,assigned_user_id uuid,channel text);
-create table if not exists public.cl360_saas_messenger_thread_access(workspace_id uuid,conversation_id uuid,enabled boolean);`);
-await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-current-intake-evidence.sql'),'utf8'));
+// Full newly integrated feature SQL against disposable canonical test DB, with synthetic bridge dependency tables.
+await db.exec(fs.readFileSync(path.join(root,'tests/lab/cl360-closure-extra-fixture.sql'),'utf8'));
+for(const file of ['cl360-eterni-freelance-public-listings.sql','cl360-eterni-freelance-web.sql','cl360-saas-current-intake-evidence.sql','cl360-saas-freelance-preinterview.sql','cl360-saas-freelance-preinterview-intake-revocation.sql','cl360-saas-dossier-checklist.sql','cl360-saas-agenda-verify-slots.sql','cl360-saas-agenda-offers.sql','cl360-saas-messenger-followup-review.sql'])await db.exec(fs.readFileSync(path.join(root,'docs',file),'utf8'));
 await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-freelance-pipeline.sql'),'utf8'));
 await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-freelance-pipeline-multi.sql'),'utf8'));
+await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-cohort-supervision.sql'),'utf8'));
+await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-faq-review-ledger.sql'),'utf8'));
 
 let chain=Promise.resolve();
 function rpc(uid,name,p={}){
  const task=chain.then(async()=>{
   if(!Object.hasOwn(map,name))throw Error('unlisted RPC '+name);
-  const keys=map[name];if(Object.keys(p).some(k=>!keys.includes(k))||keys.some(k=>!Object.hasOwn(p,k)))throw Error('RPC args mismatch '+name+':'+Object.keys(p).join(','));
+  const allKeys=map[name],required=name==='cl360_saas_agenda_offer_command'?allKeys.slice(0,6):allKeys;
+  if(Object.keys(p).some(k=>!allKeys.includes(k))||required.some(k=>!Object.hasOwn(p,k)))throw Error('RPC args mismatch '+name+':'+Object.keys(p).join(','));
+  const keys=allKeys.filter(k=>Object.hasOwn(p,k));
   try{await db.exec('set role authenticated;');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);const args=keys.map((k,i)=>k+' => $'+(i+1)).join(',');const r=await db.query('select public.'+name+'('+args+') as value',keys.map(k=>p[k]));return {data:r.rows[0].value,error:null};}
   catch(e){console.error('Fixture RPC error',name,e.code,e.message);return {data:null,error:{code:e.code,message:e.message}};}finally{await db.exec('reset role;');}
  });chain=task.catch(()=>{});return task;
@@ -138,6 +147,16 @@ const after=(await rpc(actor(2),'cl360_saas_candidate_timeline',{p_workspace:A,p
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 const b=await open(actor(5));await routeArea(b,'pipeline-freelance');assert.equal(await b.locator('.rail-nav a[href="#pipeline-freelance"]').isVisible(),false);assert.equal(await b.locator('#freelance-pipeline').isVisible(),false);await routeArea(b,'candidatos');assert.equal(await b.locator('#workspace option').count(),1);await b.getByText('No hay postulaciones que coincidan.').waitFor();assert.equal(await b.getByText('Persona A QA integrada',{exact:true}).count(),0);
 await b.locator('#candidate-register-open').click();await b.locator('#person').fill('Persona B QA integrada');await b.locator('#vacancy').selectOption(vacB);await b.getByRole('button',{name:'Registrar',exact:true}).click();await b.locator('#applications').getByText('Persona B QA integrada',{exact:true}).waitFor();assert.equal(await page.locator('#applications').getByText('Persona B QA integrada',{exact:true}).count(),0);
+await b.locator('#applications summary').click();await b.locator('#applications .cl360-tracker').getByText('Expediente de requisitos',{exact:true}).waitFor();
+assert.equal(await b.locator('#applications .tracker-verified').count(),1);
+await b.getByRole('button',{name:'Entrevistas',exact:true}).click();const proposals=b.getByRole('heading',{name:'Propuestas de entrevista',exact:true}).locator('..');await proposals.getByText('Propuestas autorizadas actualizadas.').waitFor();
+const slots=await b.evaluate(()=>{const fmt=x=>new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,16);return [8,9].map(n=>fmt(new Date(Date.now()+n*3600000)))});
+await proposals.getByLabel('Inicio',{exact:true}).fill(slots[0]);await proposals.getByLabel('Fin',{exact:true}).fill(slots[1]);await proposals.getByLabel('Confirmo que este horario está disponible para atender').check();await proposals.getByRole('button',{name:'Preparar oferta',exact:true}).click();
+await proposals.getByText('Oferta preparada',{exact:true}).waitFor();
+b.once('dialog',d=>d.accept());await proposals.getByRole('button',{name:'Registrar aceptación del candidato'}).click();await proposals.getByText('Aceptación registrada por reclutador',{exact:true}).waitFor();
+b.once('dialog',d=>d.accept());await proposals.getByRole('button',{name:'Reservar cita',exact:true}).click();await proposals.getByText('Programada',{exact:true}).waitFor();
+const appB=(await rpc(actor(5),'cl360_saas_recruiter_snapshot',{p_workspace:B})).data.applications[0].id;assert.equal((await rpc(actor(5),'cl360_saas_interview_history',{p_workspace:B,p_application:appB})).data.total,1);
+
 await routeArea(b,'prioridades');await b.getByRole('button',{name:'Abrir prioridades'}).click();await b.getByText('Desactivados. Actívalos',{exact:false}).waitFor();
 
 assert.equal((await rpc(actor(5),'cl360_saas_candidate_timeline',{p_workspace:A,p_application:app,p_page:1})).error.code,'42501');
