@@ -14,3 +14,14 @@
 .cl360-tracker .tracker-detail{grid-column:1/-1;font-size:.73rem;color:#3b5869;line-height:1.4;overflow-wrap:anywhere}
 @media(max-width:480px){.cl360-tracker{padding:.55rem}.cl360-tracker .tracker-steps{grid-template-columns:1fr}.cl360-tracker .tracker-step{grid-template-columns:1.55rem minmax(0,1fr);grid-template-rows:auto auto auto}.cl360-tracker .tracker-detail{grid-column:2}}
 @media(prefers-reduced-motion:reduce){.cl360-tracker *{animation:none!important;transition:none!important}}
+
+/* Compact progress; checked marks and text convey status without color alone. */
+.cl360-progress-dots{list-style:none!important;margin:.45rem 0 0!important;padding:0!important;display:flex!important;flex-wrap:wrap;gap:.38rem .7rem;align-items:center;min-width:0}
+.cl360-progress-dot-item{display:inline-flex!important;align-items:center;gap:.3rem;min-width:0;max-width:100%;padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;font-size:.75rem;line-height:1.3;color:#40586a}
+.cl360-progress-dot{display:inline-grid!important;place-items:center;flex:none;width:1rem;height:1rem;border:1px solid #6e8495;border-radius:50%;font-size:.65rem;font-weight:700;color:#536878;background:#f1f5f8}
+.progress-verified .cl360-progress-dot{background:#176e41;color:#fff;border-color:#176e41}
+.progress-current .cl360-progress-dot{background:#1a5b93;color:#fff;border-color:#1a5b93}
+.progress-review .cl360-progress-dot{background:#ffcf70;color:#5d3600;border-color:#9a5a00}
+.progress-closed .cl360-progress-dot{background:#a02d38;color:#fff;border-color:#a02d38}
+.cl360-progress-label{overflow-wrap:anywhere}
+@media(max-width:480px){.cl360-progress-dots{gap:.4rem .65rem}.cl360-progress-dot-item{font-size:.77rem}}

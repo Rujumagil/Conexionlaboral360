@@ -97,6 +97,55 @@
  }
  const labels={verified:'Verificado',pending:'Pendiente',review:'Requiere revisión'};
  function el(doc,tag,className,text){const n=doc.createElement(tag);if(className)n.className=className;if(text!=null)n.textContent=text;return n;}
+ // Compact evidence strip: never infer a completed step from a later stage.
+ const stageNames={new:'Por contactar',contacted:'Contactado',interview:'Entrevista',evaluation:'Evaluación',hired:'Contratado',closed:'Cerrado'};
+ const compactLabels={verified:'Registrado',pending:'Sin confirmar',review:'Revisar',current:'Etapa actual',closed:'Cerrado'};
+ function compact(a,feeds={}){
+  if(!validApplication(a))return [];
+  const sources=intakeState(feeds.intake,a);
+  const intake=sources?.some(s=>web.has(s.source)&&s.revoked_at==null);
+  const revoked=sources?.some(s=>web.has(s.source)&&s.revoked_at!=null);
+  const pre=feeds.preinterview?.application_id===a.id&&feeds.preinterview.preinterview?.notice_version==='eterni-freelance-interview-v2'&&timestamp(feeds.preinterview.preinterview.completed_at);
+  return [
+   row('intake','Recepción web',intake?'verified':revoked?'review':feeds.loaded&&sources===null?'review':'pending',intake?'Recepción acreditada; no demuestra una entrevista concluida.':'Sin recepción web comprobada.'),
+   row('preinterview','Preentrevista THAY',pre?'verified':'pending',pre?'Conclusión acreditada; pendiente de revisión RH.':'Sin conclusión durable comprobada.'),
+   row('registered','En cartera','verified','Postulación registrada.'),
+   row('stage',stageNames[a.stage],a.stage==='closed'?'closed':'current','Etapa actual de la cartera; no implica actuación de THAY.')
+  ];
+ }
+ function webProgress(r){
+  if(!r||typeof r.taken!=='boolean')return [];
+  const answers=r.screening&&typeof r.screening==='object'&&!Array.isArray(r.screening)&&['traslado','experiencia','disponibilidad'].every(k=>typeof r.screening[k]==='string'&&r.screening[k].trim());
+  return [row('receipt','Recepción web','verified','Recibo visible en bandeja autorizada.'),row('answers','Respuestas THAY',answers?'verified':'pending','Respuestas declaradas, no validación de RH.'),row('registered',r.taken?'En cartera':'Por registrar',r.taken?'verified':'current',r.taken?'Postulación tomada.':'Pendiente de registro en cartera.')];
+ }
+ function gcProgress(r){
+  if(!r||r.state!=='thay_contacted_pending')return [];
+  return [row('thay','Contacto THAY','verified','Contacto inicial verificado.'),row('data','Datos pendientes','current','Falta confirmar datos del candidato.'),row('human',r.human_message_verified?'Contacto RH':'Contacto RH pendiente',r.human_message_verified?'verified':r.link_review?'review':'pending','El contacto humano no equivale a registro o contratación.')];
+ }
+ function renderCompact(host,steps,doc=host.ownerDocument){
+  host.replaceChildren();
+  if(!steps.length)return;
+  const list=el(doc,'ul','cl360-progress-dots');list.setAttribute('aria-label','Progreso registrado');
+  for(const step of steps){
+   const item=el(doc,'li','cl360-progress-dot-item progress-'+step.state);
+   const dot=el(doc,'span','cl360-progress-dot',step.state==='verified'?'✓':step.state==='review'?'!':step.state==='closed'?'×':step.state==='current'?'●':'○');
+   dot.setAttribute('aria-hidden','true');item.append(dot,el(doc,'span','cl360-progress-label',step.label));
+   item.setAttribute('aria-label',step.label+': '+compactLabels[step.state]);item.setAttribute('title',compactLabels[step.state]+' · '+step.detail);
+   list.append(item);
+  }
+  host.append(list);
+ }
+ const compactActive=new WeakMap();
+ async function loadCompact(host,{application,context,rpc,visible=()=>true}){
+  const c=context(),ws=c?.workspace,uid=c?.user,token={};compactActive.set(host,token);
+  const current=()=>{const x=context();return compactActive.get(host)===token&&host.isConnected&&visible()&&x?.workspace===ws&&x?.user===uid&&x?.area==='candidatos';};
+  if(!uid||!uuid.test(ws||'')||!validApplication(application)||!current())return false;
+  const args={p_workspace:ws,p_application:application.id};
+  const call=async name=>{try{const {data,error}=await rpc(name,args);return error?null:data;}catch{return null;}};
+  const [intake,preinterview]=await Promise.all([call('cl360_saas_current_intake_evidence'),call('cl360_saas_freelance_interview_evidence')]);
+  if(!current())return false;
+  renderCompact(host,compact(application,{intake,preinterview,loaded:true}));return true;
+ }
  function render(host,result,doc=host.ownerDocument){
   host.replaceChildren();
   const title=el(doc,'h3','tracker-title','Seguimiento de la postulación');
@@ -176,6 +225,6 @@
   render(host,derive(app,ws,{history,interviews,intake,preinterview,dossier}));
   renderDossierEditor(host,dossier,{app,ws,rpc,current,reload:()=>load(host,{application,context,rpc,visible})});return true;
  }
- return {derive,render,load,clear,renderDossierEditor};
+ return {derive,render,load,clear,renderDossierEditor,compact,webProgress,gcProgress,renderCompact,loadCompact};
 });
 
