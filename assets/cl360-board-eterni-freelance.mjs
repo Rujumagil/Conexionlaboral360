@@ -183,7 +183,7 @@ const profiles=Object.freeze({
  supervisor:{area:"Seguridad",activities:["Supervisar los servicios nocturnos de seguridad privada.","Coordinar al personal y atender incidencias."],requirements:"Al menos un año de experiencia en supervisión de seguridad; manejo estándar y licencia vigente."},
  logistica:{area:"Logística",activities:["Traslado seguro de mercancía, revisión de la unidad y seguimiento de rutas.","Cumplir protocolos de CEDIS y registrar evidencias de entrega."],requirements:"Secundaria, más de tres años comprobables en quinta rueda; licencia federal B/E y apto médico vigentes."}
 });
-export function freelanceBoardJobs(rows){
+export function freelanceBoardJobs(rows,readyRefs=[]){
  if(!Array.isArray(rows))return [];
  return specs.flatMap(s=>{
   const matches=rows.filter(r=>r?.ref===s.ref);
@@ -191,7 +191,7 @@ export function freelanceBoardJobs(rows){
   const row=matches[0];
   if(!Number.isSafeInteger(row.openings)||row.openings<1||row.openings>10000)return [];
   const p=profiles[s.type];
-  return [{slug:"eterni-vac-"+s.ref.slice(3),reference:s.ref,name:s.role,employer:"Reclutamiento Eterni",state:s.state,zone:s.zone,area:p.area,source:"eterni-freelance",infoOnly:true,openings:row.openings,shift:s.shift,confirmedShift:s.shift,confirmedBenefits:"Prestaciones de ley.",confirmedRequirements:p.requirements,activities:p.activities,contactReady:row.contact_ready===true}];
+  return [{slug:"eterni-vac-"+s.ref.slice(3),reference:s.ref,name:s.role,employer:"Rubén Martínez · Reclutamiento",state:s.state,zone:s.zone,area:p.area,source:"eterni-freelance",infoOnly:true,openings:row.openings,shift:s.shift,confirmedShift:s.shift,confirmedBenefits:"Prestaciones de ley.",confirmedRequirements:p.requirements,activities:p.activities,roleType:s.type,contactReady:row.contact_ready===true,webReady:Array.isArray(readyRefs)&&readyRefs.includes(s.ref)}];
  });
 }
 export function freelanceMessengerFor(job,catalog){
@@ -199,10 +199,17 @@ export function freelanceMessengerFor(job,catalog){
  if(!specs.some(s=>s.ref===job.reference&&job.slug==="eterni-vac-"+s.ref.slice(3)))return null;
  return {href:"https://m.me/1265671229952551",reference:job.reference};
 }
+export function freelanceWebFor(job,catalog){
+ if(!job||!Array.isArray(catalog)||!catalog.includes(job)||catalog.filter(j=>j?.slug===job.slug).length!==1||job.source!=="eterni-freelance"||job.webReady!==true)return null;
+ if(!specs.some(s=>s.ref===job.reference&&job.slug==="eterni-vac-"+s.ref.slice(3)))return null;
+ return {href:"./eterni/?vacante="+encodeURIComponent(job.reference),team:"Rubén Martínez"};
+}
 export async function fetchEterniFreelanceListings(){
  try{
   const r=await fetch("https://qwxydjotwhniahaovrff.supabase.co/rest/v1/rpc/cl360_eterni_freelance_public_listings",{headers:{apikey:"sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3"},cache:"no-store",signal:AbortSignal.timeout(3500)});
   if(!r.ok)return [];
-  return freelanceBoardJobs(await r.json());
+  const rows=await r.json();
+  let ready=[];try{const a=await fetch("https://qwxydjotwhniahaovrff.supabase.co/rest/v1/rpc/cl360_eterni_web_ready",{headers:{apikey:"sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3"},cache:"no-store",signal:AbortSignal.timeout(3500)});if(a.ok)ready=await a.json();}catch{}
+  return freelanceBoardJobs(rows,ready);
  }catch{return [];}
 }
