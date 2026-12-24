@@ -51,7 +51,8 @@ await page.waitForFunction(()=>document.querySelectorAll('.calendar-day').length
 await page.locator('#calendar-date').fill('2027-11-07');
 await page.waitForFunction(()=>{const v=window.calendarCalls.at(-1);return v&&new Date(v.p_from).toISOString().startsWith('2027-11-07')&&Date.parse(v.p_until)-Date.parse(v.p_from)===25*3600000;});
 await page.waitForFunction(()=>document.querySelectorAll('.calendar-day').length===1);
-await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#calendar-body').isVisible(),false);assert.equal(await page.locator('.calendar-day').count(),0);
+if(await page.locator('#mobile-more summary').isVisible()&&!await page.locator('#mobile-more').evaluate(n=>n.open))await page.locator('#mobile-more summary').click();await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#calendar-body').isVisible(),false);assert.equal(await page.locator('.calendar-day').count(),0);
 console.log('PASS: day/week/month, half-open calendar navigation, direct authorized interview history, paging, DST 23/25-hour days, safe text, wrong scope/stale response, mobile, logout (mock RPC)');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+
 

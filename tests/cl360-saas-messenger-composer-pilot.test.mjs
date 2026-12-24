@@ -13,7 +13,7 @@ class Node{
 function fixture(availability){
  const history=new Node('history'),window={};
  const s={user:'qa-actor',workspace:'qa-company'},r={id:'qa-thread'};
- vm.runInNewContext(source,{window,document:{createElement:t=>new Node(t)},Date,setInterval:()=>1,clearInterval:()=>{}});
+ vm.runInNewContext(source,{window,document:{createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t)},Date,setInterval:()=>1,clearInterval:()=>{}});
  const composer=window.cl360MessengerComposer.mount({history,context:()=>s,selected:()=>r,transport:async()=>availability,onRecorded:()=>{}});
  return {history,composer,s,r};
 }
@@ -51,7 +51,7 @@ function headerFixture(){
  let now=Date.UTC(2026,11,24,12),onTick=null,ctx={user:'a',workspace:'w'},row={id:'t'},response,sendCalls=0;
  class FakeDate extends Date{static now(){return now}}
  const window={},badge=new E(),history=new E();
- vm.runInNewContext(source,{window,document:{createElement:()=>new E()},Date:FakeDate,setInterval:f=>{onTick=f;return 1},clearInterval:()=>{onTick=null},crypto:{randomUUID:()=> 'qa'}});
+ vm.runInNewContext(source,{window,document:{createElement:()=>new E(),createElementNS:()=>new E()},Date:FakeDate,setInterval:f=>{onTick=f;return 1},clearInterval:()=>{onTick=null},crypto:{randomUUID:()=> 'qa'}});
  const h=window.cl360MessengerComposer.mount({history,windowBadge:badge,context:()=>ctx,selected:()=>row,transport:async(action)=>{if(action==='send'){sendCalls++;return {outcome:'DELIVERY_UNCONFIRMED'}}return response},onRecorded(){}});
  const available=(w,s=w)=>({canSend:true,windowClosesAt:new Date(now+w).toISOString(),scopeClosesAt:new Date(now+s).toISOString(),operatorMode:'OFFICIAL_STAFF'});
  return {badge,history,h,available,set response(r){response=r},get sendCalls(){return sendCalls},open:()=>h.open(ctx,row),advance:ms=>{now+=ms;onTick?.()},switch:()=>{ctx={user:'b',workspace:'other'};row={id:'new'}},get timer(){return history.next.children[2]},get box(){return history.next.children[3].children[1]}};
@@ -61,3 +61,5 @@ test('independent scope expiry is visible and cannot be confused with remaining 
 test('denied, blocked or malformed server result cannot advertise remaining time',async()=>{for(const r of [{canSend:false,reason:'NOT_AUTHORIZED'},{canSend:false,reason:'ALREADY_RESERVED'},{canSend:true,windowClosesAt:'n/a',scopeClosesAt:'n/a'}]){const f=headerFixture();f.response=r;await f.open();assert.equal(f.badge.dataset.windowState,'blocked');assert.doesNotMatch(f.badge.textContent,/\d\d:\d\d:\d\d/);assert.equal(f.box.disabled,true);}});
 test('changing tenant clears the previous countdown and ignores late server result',async()=>{const f=headerFixture();let release;f.response=new Promise(r=>release=r);const opening=f.open();assert.equal(f.badge.dataset.windowState,'checking');f.switch();f.h.reset();f.response={canSend:false,reason:'NOT_AUTHORIZED'};await f.open();release(f.available(23*3600000));await opening;assert.equal(f.badge.dataset.windowState,'blocked');f.h.reset();assert.equal(f.badge.hidden,true);assert.equal(f.badge.textContent,'');});
 test('uncertain transport never displays an available send status or retries',async()=>{const f=headerFixture();f.response=f.available(23*3600000);await f.open();f.box.value='QA';f.box.listeners.input();const form=f.history.next.children[3];await form.listeners.submit({preventDefault(){}});await form.listeners.submit({preventDefault(){}});assert.equal(f.badge.dataset.windowState,'blocked');assert.equal(f.box.disabled,true);assert.equal(f.sendCalls,1);});
+
+test('mobile send icon preserves the original accessible action name',async()=>{const f=headerFixture();f.response=f.available(3600000);await f.open();const button=f.history.next.children[3].children[2];assert.equal(button.attrs['aria-label'],'Enviar respuesta');assert.equal(button.children[0].textContent,'Enviar respuesta');assert.equal(button.children[1].attrs['aria-hidden'],'true');});

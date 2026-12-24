@@ -33,13 +33,13 @@ assert(await page.getByRole('button',{name:'Abrir expediente',exact:true}).isVis
 await page.locator('#messenger-confirm').check();await page.getByRole('button',{name:'Desvincular expediente',exact:true}).click();await page.getByText('Vínculo retirado; el historial se conserva.',{exact:true}).waitFor();
 assert.equal(await page.evaluate(()=>window.qaMessengerCalls.filter(x=>x.name.endsWith('_command')).length),2);
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-await page.evaluate(()=>{window.qaDelay=true;});await page.getByRole('button',{name:'Actualizar bandeja'}).click();await page.waitForFunction(()=>typeof window.qaRelease==='function');
+await page.locator('#inbox-back').click();await page.evaluate(()=>{window.qaDelay=true;});await page.locator('.inbox-list-options summary').click();await page.locator('#inbox-refresh-mobile').click();await page.waitForFunction(()=>typeof window.qaRelease==='function');
 await page.locator('#workspace').selectOption('b');await page.getByText('No hay conversaciones habilitadas en este espacio.',{exact:true}).waitFor();
 await page.evaluate(()=>window.qaRelease());await page.waitForFunction(()=>document.querySelector('#messenger-threads').textContent.includes('Sin conversaciones habilitadas'));
 assert.equal(await page.locator('#messenger-history li').count(),0);assert.equal(await page.locator('#messenger-threads button').count(),0);
 await routeArea(page,'candidatos');
 await page.getByText('No hay postulaciones que coincidan.').waitFor();assert.equal(await page.locator('#history').isVisible(),false);assert(await page.locator('#create-form button').isDisabled());assert.equal(await page.locator('#vacancy option').count(),0);
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#applications tr').count(),0);
+await page.locator('#mobile-more summary').click();await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#applications tr').count(),0);
 console.log('PASS: create, transition, history, safe text, context isolation, Messenger link/unlink, stale-response isolation, mobile, signout');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
