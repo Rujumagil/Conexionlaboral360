@@ -1,5 +1,9 @@
 // Public facts only. Never store a client's identity or remuneration in this module.
 const specs=Object.freeze([
+  {"ref":"ET-020","role":"Auxiliar contable","state":"Ciudad de México (CDMX)","zone":"Lindavista","type":"contabilidad","shift":"L-V 8:00–18:00; S 9:00–12:00"},
+  {"ref":"ET-063","role":"Promotor de ventas Oriente","state":"Ciudad de México (CDMX)","zone":"Iztapalapa y zona Oriente","type":"ventas","shift":"11:00–20:00; 6 días, descanso entre semana"},
+  {"ref":"ET-064","role":"Promotor de ventas Centro-Poniente","state":"Ciudad de México (CDMX)","zone":"Centro, Polanco y Santa Fe","type":"ventas","shift":"11:00–20:00; 6 días, descanso entre semana"},
+  {"ref":"ET-065","role":"Auxiliar técnico de instalaciones","state":"Ciudad de México (CDMX)","zone":"Álamos, Benito Juárez","type":"instalaciones","shift":"L-S 11:00–20:00"},
   {
     "ref": "ET-024",
     "role": "Guardia de seguridad",
@@ -178,6 +182,9 @@ const specs=Object.freeze([
   }
 ]);
 const profiles=Object.freeze({
+ contabilidad:{area:"Administración",activities:["Apoyar registros y pólizas contables, provisiones y conciliaciones.","Apoyar la elaboración de estados financieros."],requirements:"Carrera técnica o licenciatura en Contabilidad o afín; fundamentos contables sólidos. Experiencia de alrededor de un año deseable."},
+ ventas:{area:"Ventas",activities:["Atender clientes y realizar seguimiento comercial.","Promover servicios en las sucursales asignadas."],requirements:"Secundaria concluida, seis meses de experiencia en ventas o atención al cliente y disponibilidad de horario y traslado entre sucursales."},
+ instalaciones:{area:"Mantenimiento",activities:["Apoyar instalaciones de pantallas y equipos multimedia.","Preparar herramientas y materiales, siguiendo instrucciones y protocolos de seguridad."],requirements:"Primaria concluida; no se requiere experiencia previa en instalaciones. Manejo de herramientas manuales deseable."},
  guard:{area:"Seguridad",activities:["Vigilancia intramuros y atención de incidencias.","Seguir consignas del servicio."],requirements:"Disponibilidad para el turno y documentación laboral requerida."},
  monitor:{area:"Seguridad",activities:["Monitorear el servicio de seguridad.","Atender y reportar incidencias conforme a protocolos."],requirements:"Disponibilidad de turno y documentación laboral requerida."},
  supervisor:{area:"Seguridad",activities:["Supervisar los servicios nocturnos de seguridad privada.","Coordinar al personal y atender incidencias."],requirements:"Al menos un año de experiencia en supervisión de seguridad; manejo estándar y licencia vigente."},

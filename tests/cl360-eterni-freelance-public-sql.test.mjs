@@ -32,6 +32,12 @@ test("public allowlist, tenant assignment and explicit safe projection",async()=
  await db.query("update cl360_saas_vacancies set status='closed' where workspace_id=$1 and code='SPCE-VAC-024'",[w]);assert.equal((await read()).length,21);
  await db.query("update cl360_saas_vacancies set title='Changed' where workspace_id=$1 and code='SPCE-VAC-028'",[w]);assert.equal((await read()).length,20);
  await db.query("update cl360_saas_vacancy_recruiters set active=false where workspace_id=$1 and vacancy_id=(select id from cl360_saas_vacancies where workspace_id=$1 and code='SPCE-VAC-032')",[w]);assert.equal((await read()).length,19);
+ for(const x of [{"code":"SPCE-VAC-020","title":"Auxiliar contable · L-V 8–18; S 9–12","location":"Lindavista, CDMX","target":1},{"code":"SPCE-VAC-063","title":"Promotor de ventas Oriente · 11–20","location":"Iztapalapa / Oriente: Antenas, Delta y Ciudad Jardín","target":1},{"code":"SPCE-VAC-064","title":"Promotor de ventas Centro-Poniente · 11–20","location":"Centro, Polanco y Santa Fe, CDMX","target":1},{"code":"SPCE-VAC-065","title":"Auxiliar técnico de instalaciones · L-S 11–20","location":"Col. Álamos, Benito Juárez, CDMX","target":3}]){
+  const id=(await db.query("insert into cl360_saas_vacancies(workspace_id,code,title,location,target,status) values($1,$2,$3,$4,$5,'active') returning id",[w,x.code,x.title,x.location,x.target])).rows[0].id;
+  await db.query("insert into cl360_saas_vacancy_recruiters values($1,$2,$3,true)",[w,id,a]);
+ }
+ const added=(await read()).filter(r=>['ET-020','ET-063','ET-064','ET-065'].includes(r.ref));
+ assert.equal(added.length,4);assert.equal(added.reduce((n,r)=>n+r.openings,0),6);
  await db.exec("update messenger_channel_configs set status='disconnected'");assert((await read()).every(x=>!x.contact_ready));
  await db.exec("update cl360_saas_trial_access set revoked_at=now()");assert.deepEqual(await read(),[]);
  }finally{await db.close();}
