@@ -1,5 +1,5 @@
 import {fetchEterniFreelanceListings} from "../../assets/cl360-board-eterni-freelance.mjs?v=web-intake1";
-import {mountGuided} from "./guided-interview.mjs?v=2";
+import {mountGuided} from "./guided-interview.mjs?v=approved-pilot1";
 import {steps,classify} from "./dialogo.mjs?v=1";
 const $=id=>document.getElementById(id);
 const endpoint="https://qwxydjotwhniahaovrff.supabase.co/functions/v1/cl360-eterni-web-intake";
