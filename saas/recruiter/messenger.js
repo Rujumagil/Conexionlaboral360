@@ -3,9 +3,9 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  const $=id=>document.getElementById(id);
  let loading=null,generation=0,key=null,threads=[],selected=null,activeLink=null,busy=false,detailReady=false,channel='all',labelsReady=false,labelBusy=false,labelRows=new Map(),canonicalRows=[],activeTicket=null,tickets=new Map();
  const thayStates=new Map();let thaySupported=false,thayTimer=null,thayFetching=false;
- const mobile=matchMedia('(max-width:940px)');let inboxReady=false,pollToken=0,polling=false,sidebarSignature='',pollFailed=false;
- const chatOptions=$('inbox-chat-options'),listOptions=document.querySelector('.inbox-list-options'),footerOptions=document.querySelector('.inbox-footer-details');
- function mobileLayout(){if(chatOptions)chatOptions.open=!mobile.matches;if(footerOptions)footerOptions.open=!mobile.matches;if(listOptions)listOptions.open=false;const searches=document.querySelector('.inbox-search-controls'),channels=document.querySelector('.inbox-channels'),state=$('inbox-channel-state');
+ const mobile=window.matchMedia?.('(max-width:940px)')??{matches:false};let inboxReady=false,pollToken=0,polling=false,sidebarSignature='',pollFailed=false;
+ const chatOptions=$('inbox-chat-options'),listOptions=document.querySelector?.('.inbox-list-options'),footerOptions=document.querySelector?.('.inbox-footer-details');
+ function mobileLayout(){if(chatOptions)chatOptions.open=!mobile.matches;if(footerOptions)footerOptions.open=!mobile.matches;if(listOptions)listOptions.open=false;const searches=document.querySelector?.('.inbox-search-controls'),channels=document.querySelector?.('.inbox-channels'),state=$('inbox-channel-state');if(!searches||!channels||!state)return;
  if(mobile.matches){history.before(linkPanel);channels.before(searches);}else{detail.append(linkPanel);state.after(searches);}}
  
  const thayLabels=Object.freeze({urgent:['URGENTE · Tomar conversación','THAY se detuvo: requiere intervención humana. No hay una respuesta automática activa.'],active:['THAY ON','THAY está atendiendo este primer mensaje.'],responded:['THAY · respondió','Primera respuesta registrada; no indica seguimiento automático.'],human_pending:['THAY OFF · seguimiento','El candidato respondió; requiere seguimiento humano.'],human:['THAY OFF · humano','El reclutador tomó la conversación.'],review:['THAY OFF · revisar','La respuesta requiere verificación; no reenviar automáticamente.'],off:['THAY OFF','No hay una respuesta automática activa.']});
@@ -20,7 +20,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  function context(){const s=scope();return s.user&&s.workspace&&s.role==='recruiter'&&s.active?s:null;}
  function matches(n,s){const now=context();return n===generation&&now?.user===s.user&&now?.workspace===s.workspace;}
  mobileLayout();mobile.addEventListener?.('change',mobileLayout);
- function viewportHeight(){const v=window.visualViewport;if(v&&Math.abs(v.scale-1)<.01)layout.style.setProperty('--inbox-visual-height',Math.floor(v.height)+'px');else layout.style.removeProperty('--inbox-visual-height');}
+ function viewportHeight(){const v=window.visualViewport;if(v&&Math.abs(v.scale-1)<.01)layout.style.setProperty('--inbox-visual-height',Math.floor(v.height)+'px');else layout.style?.removeProperty('--inbox-visual-height');}
  window.visualViewport?.addEventListener('resize',viewportHeight);viewportHeight();
  const composer=window.cl360MessengerComposer?.mount({history,context,selected:()=>selected,transport:sendTransport,windowBadge:$('inbox-response-window'),onPending:beginPending,onOutcome:finishOutcome,onRecorded:(r,ticket)=>refreshAfterSend(r,ticket)});
  function statusBadge(id){const v=thayStates.get(id);if(!thaySupported||!v)return null;const b=text('small',thayLabels[v][0]);b.className='inbox-thay-badge';b.dataset.thayState=v;b.title=thayLabels[v][1];return b;}
