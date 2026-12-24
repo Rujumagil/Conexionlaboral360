@@ -71,7 +71,7 @@
     sources.some(s=>web.has(s.source)&&s.revoked_at!=null)?review('intake','Recepción digital registrada','Recepción anterior revocada; no se acredita autorización vigente.'):
     pending('intake','Recepción digital registrada','Sin recepción web acreditada.'),
    pending('preinterview','Preentrevista concluida','Sin registro durable de conclusión; la recepción web sola no la demuestra.'),
-   feeds.coreOnly===true?pending('dossier','Expediente validado por RH','Checklist verificado disponible en una próxima integración.'):dossier===null?review('dossier','Expediente validado por RH','No se pudo comprobar el expediente de requisitos.'):
+   (feeds.coreOnly===true||feeds.dossierDeferred===true)?pending('dossier','Expediente validado por RH','Checklist verificado disponible en una próxima integración.'):dossier===null?review('dossier','Expediente validado por RH','No se pudo comprobar el expediente de requisitos.'):
     dossier.documentationComplete?verified('dossier','Expediente validado por RH',dossier.humanConfirmedCount+' de '+dossier.requiredCount+' requisitos revisados por RH; no equivale a contratación.'):
     dossier.requiredCount===0?pending('dossier','Expediente validado por RH','No hay checklist vigente configurado.'):
     dossier.items.some(i=>i.state==='review_required'||i.state==='declared_no'||i.state==='declared_unclear')?review('dossier','Expediente validado por RH',dossier.outstandingCount+' requisitos pendientes de revisión humana.'):
@@ -120,11 +120,11 @@
   host.replaceChildren(el(host.ownerDocument,'p','tracker-note','Consultando registros autorizados…'));
   const args={p_workspace:ws,p_application:app.id};
   const call=async name=>{try{const {data,error}=await rpc(name,args);return !error?data:null}catch{return null}};
-  const [history,interviews]=await Promise.all([
-   call('cl360_saas_application_history'),call('cl360_saas_interview_history')
+  const [history,interviews,intake]=await Promise.all([
+   call('cl360_saas_application_history'),call('cl360_saas_interview_history'),call('cl360_saas_current_intake_evidence')
   ]);
   if(!current())return false;
-  render(host,derive(app,ws,{history,interviews,coreOnly:true}));return true;
+  render(host,derive(app,ws,{history,interviews,intake,dossierDeferred:true}));return true;
  }
  return {derive,render,load,clear};
 });
