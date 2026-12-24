@@ -9,8 +9,9 @@ test('module initializes without network and accepts valid civil time, rejects i
  assert.equal(p('2027-02-30T10:00'),null);assert.equal(p('2027-01-04T14:00'),new Date('2027-01-04T14:00').toISOString());assert.equal(p('bad'),null);
 });
 test('pinned recruiter wiring preserves legacy interview API, adds optional lifecycle and versioned module',()=>{
- assert.ok(html.indexOf('agenda-offers.js?v=agenda-pilot1')<html.indexOf('recruiter.js?v=closure1'));
+ assert.ok(html.indexOf('agenda-offers.js?v=agenda-pilot2')<html.indexOf('recruiter.js?v=closure1'));
  for(const anchor of ["client.rpc('cl360_saas_interview_command'","client.rpc('cl360_saas_interview_history'","agendaOffers?.open(app,$('interview-panel'))","agendaOffers?.reset()","agendaReminders?.reset()","agendaOffers.setTarget(r)"])assert.ok(recruiter.includes(anchor));
+ assert.doesNotMatch(source,/className='interview-card'/);
  assert.doesNotMatch(source,/service_role|fetch\(|postMessage\(|setInterval\(/);
  assert.match(source,/Registrar aceptación del candidato/);assert.match(source,/No se enviará ningún mensaje/);
 });

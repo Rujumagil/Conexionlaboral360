@@ -11,7 +11,7 @@ function parseLocal(v){
 }
 function mount(context,rpc,onChanged){
  const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
- const panel=el('section');panel.className='interview-card';panel.hidden=true;
+ const panel=el('section');panel.className='agenda-offer-panel';panel.hidden=true;
  const heading=el('h3','Propuestas de entrevista'),description=el('p','Declara horarios en los que puedes atender. Registra la aceptación del candidato y decide cuándo reservar. No se enviarán mensajes automáticamente.');
  const status=el('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const form=el('form'),list=el('div');let generation=0,app=null,busy=false,pending=null,target=null;
@@ -31,7 +31,7 @@ function mount(context,rpc,onChanged){
  function time(v,z){try{return new Date(v).toLocaleString('es-MX',{timeZone:z,dateStyle:'medium',timeStyle:'short'});}catch{return 'Fecha no verificada';}}
  function render(data){
   list.replaceChildren(); if(!data.offers.length)list.append(el('p','Aún no hay propuestas registradas.'));
-  for(const r of data.offers){const row=el('article');row.className='interview-card';
+  for(const r of data.offers){const row=el('article');row.className='agenda-offer-item';
    const canonicalChanged=r.interview_id&&(r.interview_version!==r.canonical_version||r.status!==r.canonical_status);
    const expired=['offered','accepted'].includes(r.status)&&Date.parse(r.expires_at)<=Date.now();
    row.append(el('strong',(states[r.status]||'No verificada')+(expired?' · Expirada':'')),el('p',time(r.starts_at,r.timezone)+' — '+time(r.ends_at,r.timezone)+' · '+r.timezone+' · '+(modes[r.mode]||'Modalidad no verificada')));
@@ -84,7 +84,7 @@ function mount(context,rpc,onChanged){
  return {reset,setTarget,refresh,open(a,anchor){reset();app=a;anchor.after(panel);panel.hidden=false;zone.textContent='Zona horaria del dispositivo: '+Intl.DateTimeFormat().resolvedOptions().timeZone;status.textContent='Consultando propuestas…';const n=generation;void refresh().then(ok=>{if(ok&&n===generation&&app?.id===a.id)status.textContent='Propuestas autorizadas actualizadas.';});}};
 }
 function mountReminders(anchor,context,rpc,openApplication){
- const panel=document.createElement('section');panel.className='interview-card';panel.hidden=true;anchor.after(panel);let gen=0;
+ const panel=document.createElement('section');panel.className='agenda-offer-panel';panel.hidden=true;anchor.after(panel);let gen=0;
  function reset(){gen++;panel.hidden=true;panel.replaceChildren();}
  async function refresh(){
   const c=context(),n=++gen;panel.replaceChildren();if(!c?.active||!c.workspace||!c.user){panel.hidden=true;return;}
