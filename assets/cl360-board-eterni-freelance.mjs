@@ -1,0 +1,208 @@
+// Public facts only. Never store a client's identity or remuneration in this module.
+const specs=Object.freeze([
+  {
+    "ref": "ET-024",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Cuauhtémoc",
+    "type": "guard",
+    "shift": "12x12"
+  },
+  {
+    "ref": "ET-028",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Cuauhtémoc",
+    "type": "guard",
+    "shift": "12x12"
+  },
+  {
+    "ref": "ET-032",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Cuauhtémoc",
+    "type": "guard",
+    "shift": "12x12"
+  },
+  {
+    "ref": "ET-037",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Tlalpan",
+    "type": "guard",
+    "shift": "24x24"
+  },
+  {
+    "ref": "ET-038",
+    "role": "Supervisor nocturno",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Poniente",
+    "type": "supervisor",
+    "shift": "L-S 12 h"
+  },
+  {
+    "ref": "ET-039",
+    "role": "Monitorista",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Santa Fe",
+    "type": "monitor",
+    "shift": "24x24 (confirmar disponibilidad del servicio)"
+  },
+  {
+    "ref": "ET-040",
+    "role": "Monitorista",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Santa Fe",
+    "type": "monitor",
+    "shift": "12x12 (confirmar disponibilidad del servicio)"
+  },
+  {
+    "ref": "ET-041",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Magdalena Contreras",
+    "type": "guard",
+    "shift": "24x24"
+  },
+  {
+    "ref": "ET-045",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Benito Juárez",
+    "type": "guard",
+    "shift": "24x24"
+  },
+  {
+    "ref": "ET-047",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Lomas de Chapultepec",
+    "type": "guard",
+    "shift": "12x24"
+  },
+  {
+    "ref": "ET-048",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Azcapotzalco",
+    "type": "guard",
+    "shift": "12x12"
+  },
+  {
+    "ref": "ET-049",
+    "role": "Guardia de seguridad",
+    "state": "Estado de México",
+    "zone": "Tultitlán",
+    "type": "guard",
+    "shift": "12x12"
+  },
+  {
+    "ref": "ET-050",
+    "role": "Guardia de seguridad",
+    "state": "Estado de México",
+    "zone": "Tepotzotlán",
+    "type": "guard",
+    "shift": "24x24"
+  },
+  {
+    "ref": "ET-051",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Azcapotzalco",
+    "type": "guard",
+    "shift": "12x12 nocturno"
+  },
+  {
+    "ref": "ET-052",
+    "role": "Guardia de seguridad",
+    "state": "Estado de México",
+    "zone": "Cuautitlán Izcalli",
+    "type": "guard",
+    "shift": "12x12"
+  },
+  {
+    "ref": "ET-053",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Cuauhtémoc",
+    "type": "guard",
+    "shift": "24x24"
+  },
+  {
+    "ref": "ET-054",
+    "role": "Guardia de seguridad",
+    "state": "Estado de México",
+    "zone": "Cuautitlán Izcalli",
+    "type": "guard",
+    "shift": "24x24"
+  },
+  {
+    "ref": "ET-055",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Álvaro Obregón",
+    "type": "guard",
+    "shift": "24x24"
+  },
+  {
+    "ref": "ET-056",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Benito Juárez",
+    "type": "guard",
+    "shift": "12x12"
+  },
+  {
+    "ref": "ET-057",
+    "role": "Guardia de seguridad",
+    "state": "Estado de México",
+    "zone": "Tlalnepantla",
+    "type": "guard",
+    "shift": "24x24"
+  },
+  {
+    "ref": "ET-058",
+    "role": "Guardia de seguridad",
+    "state": "Ciudad de México (CDMX)",
+    "zone": "Venustiano Carranza",
+    "type": "guard",
+    "shift": "L-S 7–19"
+  },
+  {
+    "ref": "ET-067",
+    "role": "Operador de quinta rueda",
+    "state": "Estado de México / CDMX",
+    "zone": "Tultitlán, Cuautitlán y Azcapotzalco",
+    "type": "logistica",
+    "shift": "Según programación de rutas; algunos inicios a las 03:00. Descansos por confirmar."
+  }
+]);
+const profiles=Object.freeze({
+ guard:{area:"Seguridad",activities:["Vigilancia intramuros y atención de incidencias.","Seguir consignas del servicio."],requirements:"Disponibilidad para el turno y documentación laboral requerida."},
+ monitor:{area:"Seguridad",activities:["Monitorear el servicio de seguridad.","Atender y reportar incidencias conforme a protocolos."],requirements:"Disponibilidad de turno y documentación laboral requerida."},
+ supervisor:{area:"Seguridad",activities:["Supervisar los servicios nocturnos de seguridad privada.","Coordinar al personal y atender incidencias."],requirements:"Al menos un año de experiencia en supervisión de seguridad; manejo estándar y licencia vigente."},
+ logistica:{area:"Logística",activities:["Traslado seguro de mercancía, revisión de la unidad y seguimiento de rutas.","Cumplir protocolos de CEDIS y registrar evidencias de entrega."],requirements:"Secundaria, más de tres años comprobables en quinta rueda; licencia federal B/E y apto médico vigentes."}
+});
+export function freelanceBoardJobs(rows){
+ if(!Array.isArray(rows))return [];
+ return specs.flatMap(s=>{
+  const matches=rows.filter(r=>r?.ref===s.ref);
+  if(matches.length!==1)return [];
+  const row=matches[0];
+  if(!Number.isSafeInteger(row.openings)||row.openings<1||row.openings>10000)return [];
+  const p=profiles[s.type];
+  return [{slug:"eterni-vac-"+s.ref.slice(3),reference:s.ref,name:s.role,employer:"Reclutamiento Eterni",state:s.state,zone:s.zone,area:p.area,source:"eterni-freelance",infoOnly:true,openings:row.openings,shift:s.shift,confirmedShift:s.shift,confirmedBenefits:"Prestaciones de ley.",confirmedRequirements:p.requirements,activities:p.activities,contactReady:row.contact_ready===true}];
+ });
+}
+export function freelanceMessengerFor(job,catalog){
+ if(!job||!Array.isArray(catalog)||!catalog.includes(job)||catalog.filter(j=>j?.slug===job.slug).length!==1||job.source!=="eterni-freelance"||job.contactReady!==true)return null;
+ if(!specs.some(s=>s.ref===job.reference&&job.slug==="eterni-vac-"+s.ref.slice(3)))return null;
+ return {href:"https://m.me/1265671229952551",reference:job.reference};
+}
+export async function fetchEterniFreelanceListings(){
+ try{
+  const r=await fetch("https://qwxydjotwhniahaovrff.supabase.co/rest/v1/rpc/cl360_eterni_freelance_public_listings",{headers:{apikey:"sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3"},cache:"no-store",signal:AbortSignal.timeout(3500)});
+  if(!r.ok)return [];
+  return freelanceBoardJobs(await r.json());
+ }catch{return [];}
+}

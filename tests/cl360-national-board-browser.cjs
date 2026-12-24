@@ -6,7 +6,7 @@ const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
 const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.js','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
-const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
+const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -28,7 +28,7 @@ const jobs = [
   for (const width of [320,390,1280]){
    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<720,hasTouch:width<720,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
    const page=await ctx.newPage();
-   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false,qualtiaAccepts=false,liverpoolAccepts=false;
+   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false,qualtiaAccepts=false,liverpoolAccepts=false,freelance=[];
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===origin)return route.continue();
@@ -36,6 +36,7 @@ const jobs = [
       receivedApplication=route.request().postDataJSON();
       return route.fulfill({json:{ok:true}});
     }
+    if(u.pathname==='/rest/v1/rpc/cl360_eterni_freelance_public_listings')return route.fulfill({json:freelance});
     if(u.pathname==='/rest/v1/rpc/cl360_gc_thay_ready')return route.fulfill({json:true});
     if(u.pathname==='/rest/v1/rpc/cl360_liverpool_intake_ready')return route.fulfill({json:liverpoolAccepts});
     if(u.pathname==='/rest/v1/rpc/cl360_qualtia_board_visible')return route.fulfill({json:qualtiaVisible});
@@ -154,6 +155,20 @@ const jobs = [
    await page.goto(url+'?vacante=qualtia-operario-produccion#vacantes');
    await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
    assert.equal(await page.locator('#job-grid .job').count(),5);
+   freelance=[{ref:'ET-067',openings:19,contact_ready:true},{ref:'ET-024',openings:1,contact_ready:true},{ref:'ET-066',openings:1,contact_ready:true}];
+   await page.goto(url+'?vacante=eterni-vac-067#vacantes');
+   const freelanceDetail=page.locator('#job-detail');
+   await freelanceDetail.getByRole('heading',{name:'Operador de quinta rueda',exact:true}).waitFor();
+   assert.match(await freelanceDetail.innerText(),/ET-067 · 19 plazas disponibles/);
+   assert(!/Sueldo|\$|GRIP|Selene/.test(await freelanceDetail.innerText()));
+   assert.equal(await freelanceDetail.getByRole('link',{name:'Consultar por Messenger'}).getAttribute('href'),'https://m.me/1265671229952551');
+   assert.equal(await freelanceDetail.getByRole('link',{name:'Postularme',exact:true}).count(),0);
+   assert.equal(await page.locator('[data-slug="eterni-vac-066"]').count(),0);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+   freelance=[{ref:'ET-067',openings:19,contact_ready:false}];
+   await page.reload();await freelanceDetail.getByRole('heading',{name:'Postulaciones en preparación'}).waitFor();
+   assert.equal(await freelanceDetail.getByRole('link',{name:'Consultar por Messenger'}).count(),0);
+   freelance=[];
    if(width===1280){
     await page.goto(url+'?vacante=coto-la-cima#vacantes');
     await apply.click();

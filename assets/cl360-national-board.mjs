@@ -1,5 +1,6 @@
+import {fetchEterniFreelanceListings,freelanceMessengerFor} from "./cl360-board-eterni-freelance.mjs?v=1";
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
-import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch} from "./cl360-public-jobs.mjs?v=portada-busqueda1";
+import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch} from "./cl360-public-jobs.mjs?v=eterni-freelance1";
 import {fetchLegacyJobs,fetchGcThayReady} from "./cl360-board-legacy.mjs?v=thay-routing1";
 import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=qual-facts1";
 const $=id=>document.getElementById(id);
@@ -78,6 +79,7 @@ function renderDetail(job,{offerSelection=false}={}){
  const meta=make("div","detail-section");
  meta.append(make("h3","","Sobre la vacante"));
  if(job.infoOnly)meta.append(make("p","","Reclutamiento gestionado por Eterni."));
+ if(job.source==="eterni-freelance")meta.append(make("p","","Referencia "+job.reference+" · "+job.openings+(job.openings===1?" plaza disponible":" plazas disponibles")));
  if(job.siteLabel)meta.append(make("p","","Servicio: "+job.siteLabel));
  if(job.zone && publicPlace(job)!==job.zone)meta.append(make("p","","Zona: "+job.zone));
 
@@ -86,7 +88,7 @@ function renderDetail(job,{offerSelection=false}={}){
  const terms=make("dl","detail-terms");
  for(const [label,value] of [
   ["Turno",job.confirmedShift||"Por confirmar con reclutamiento"],
-  ["Sueldo",job.confirmedSalary||(job.infoOnly?"No publicado":"Astrid te confirma el sueldo")],
+  ...(job.source==="eterni-freelance"?[]:[["Sueldo",job.confirmedSalary||(job.infoOnly?"No publicado":"Astrid te confirma el sueldo")]]),
   ["Pago y prestaciones",job.confirmedBenefits||(job.infoOnly?"No publicados":"Consulta las condiciones de esta vacante")],
   ...(job.confirmedRequirements?[["Requisitos",job.confirmedRequirements]]:[])
  ]){
@@ -103,12 +105,17 @@ function renderDetail(job,{offerSelection=false}={}){
  }
  const next=make("div","detail-section");
  const route=thayApplicationFor(job,jobs);
+ const messenger=freelanceMessengerFor(job,jobs);
  if(route)next.append(make("h3","","Cómo postularte"),make("p","","Responde una preentrevista breve con THAY. El equipo de "+route.team+" revisará tu postulación y te confirmará los siguientes pasos."));
+ else if(messenger)next.append(make("h3","","Cómo postularte"),make("p","","Escribe al Messenger oficial de Conexión Laboral 360 e indica la referencia "+messenger.reference+". El equipo de Eterni revisará tu interés. No envíes documentos ni datos sensibles por chat."));
  else next.append(make("h3","","Postulaciones en preparación"),make("p","","La entrevista de THAY todavía no está disponible para esta vacante."));
  const actions=make("div","detail-actions");
  if(route){
   const apply=make("a","button apply","Postularme");
   apply.href=route.href;actions.append(apply);
+ }else if(messenger){
+  const consult=make("a","button apply","Consultar por Messenger");
+  consult.href=messenger.href;consult.rel="noopener noreferrer";actions.append(consult);
  }else if(job.source==="eterni-qualtia"&&job.slug==="qualtia-operario-produccion"){
   const preview=make("a","button apply","Probar entrevista de THAY");
   preview.href="../demo-thay/qualtia/";
@@ -150,7 +157,8 @@ function render(){
   if(job.siteLabel)link.append(make("p","",job.siteLabel));
   const bottom=make("span","job-link-footer");
   if(job.area)bottom.append(make("span","chip",job.area));
-  if(!thayApplicationFor(job,jobs))bottom.append(make("span","chip","Postulaciones en preparación"));
+  if(freelanceMessengerFor(job,jobs))bottom.append(make("span","chip","Consulta por Messenger"));
+  else if(!thayApplicationFor(job,jobs))bottom.append(make("span","chip","Postulaciones en preparación"));
   bottom.append(make("span","job-detail-label","Ver detalles"));
   link.append(bottom);
   link.onclick=event=>{
@@ -162,9 +170,10 @@ function render(){
  renderDetail(linked,{offerSelection:!selected&&visible.length>0});
 }
 try{
- const [legacy,qualtia,gcReady,liverpool]=await Promise.allSettled([fetchLegacyJobs(),fetchQualtiaListing(),fetchGcThayReady(),fetchLiverpoolListing()]);
+ const [legacy,qualtia,gcReady,liverpool,freelance]=await Promise.allSettled([fetchLegacyJobs(),fetchQualtiaListing(),fetchGcThayReady(),fetchLiverpoolListing(),fetchEterniFreelanceListings()]);
  const info=qualtia.status==="fulfilled"?qualtia.value:[];
  if(liverpool.status==="fulfilled")info.push(...liverpool.value);
+ if(freelance.status==="fulfilled")info.push(...freelance.value);
  if(legacy.status!=="fulfilled"&&!info.length)throw Error("catalog unavailable");
  jobs=[...(legacy.status==="fulfilled"?legacyBoardJobs(legacy.value).map(job=>({...job,intakeReady:gcReady.status==='fulfilled'&&gcReady.value===true})):[]),...info];
  for(const value of [...new Set(jobs.map(j=>j.area).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es-MX"))){
