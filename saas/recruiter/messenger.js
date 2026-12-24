@@ -14,7 +14,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  const text=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
  function context(){const s=scope();return s.user&&s.workspace&&s.role==='recruiter'&&s.active?s:null;}
  function matches(n,s){const now=context();return n===generation&&now?.user===s.user&&now?.workspace===s.workspace;}
- const composer=window.cl360MessengerComposer?.mount({history,context,selected:()=>selected,transport:sendTransport,onPending:beginPending,onOutcome:finishOutcome,onRecorded:(r,ticket)=>refreshAfterSend(r,ticket)});
+ const composer=window.cl360MessengerComposer?.mount({history,context,selected:()=>selected,transport:sendTransport,windowBadge:$('inbox-response-window'),onPending:beginPending,onOutcome:finishOutcome,onRecorded:(r,ticket)=>refreshAfterSend(r,ticket)});
  function statusBadge(id){const v=thayStates.get(id);if(!thaySupported||!v)return null;const b=text('small',thayLabels[v][0]);b.className='inbox-thay-badge';b.dataset.thayState=v;b.title=thayLabels[v][1];return b;}
  const followup=window.cl360MessengerFollowupReview?.create({scope:context,rpc,threads:()=>threads,selected:()=>selected,onUpdate:()=>{const top=list.scrollTop;renderList();list.scrollTop=top;}});
  const andyDraft='Gracias por tu pregunta. Voy a confirmar esa información de la vacante para darte una respuesta correcta por este medio.';
