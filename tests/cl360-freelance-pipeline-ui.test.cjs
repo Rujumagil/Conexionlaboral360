@@ -1,0 +1,9 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),{view,groups,mount}=require('../saas/recruiter/freelance-pipeline.js');
+const id='10000000-0000-4000-9000-000000000001',now=new Date().toISOString();
+const cand=(n=0,stage='new',held=false)=>({id,name:'QA',stage,createdAt:now,hiredAt:stage==='hired'?now:null,pipeline:{version:n,held,entryPaid:false,retentionPaid:false,completed:groups.flatMap(g=>g[1]).slice(0,n).map(k=>({key:k[0],at:now}))}});
+test('initial only first milestone open',()=>{const v=view(cand());assert.equal(v.next[0],'attraction');assert.equal(v.canAdvance,true);assert.equal(v.canEntry,false)});
+test('no inferred milestone after canonical hire',()=>{const v=view(cand(0,'hired'));assert.equal(v.next[0],'attraction');assert.equal(v.canEntry,false)});
+test('canonical hire required for hiring step',()=>{assert.equal(view(cand(11)).canAdvance,false);assert.equal(view(cand(11,'hired')).canAdvance,true)});
+test('early followup and held/closed disabled',()=>{assert.equal(view(cand(13,'hired')).canAdvance,false);assert.equal(view(cand(1,'new',true)).canAdvance,false);assert.equal(view(cand(1,'closed')).canAdvance,false)});
+test('invalid event sequence and fabricated commission refused',()=>{const x=cand(1);x.pipeline.completed[0].key='hired';assert.equal(view(x),null);const y=cand();y.pipeline.entryPaid=true;assert.equal(view(y),null)});
+test('guard clears unauthorized scope and stale reads',async()=>{const host={ownerDocument:{},hidden:true,replaceChildren(){}};let c={user:id,workspace:id,role:'recruiter'},visible;let release;const p=mount({host,context:()=>c,rpc:()=>new Promise(r=>release=r),available:x=>visible=x});const pending=p.load();c={...c,user:'20000000-0000-4000-9000-000000000002'};p.reset();release({data:{workspace_id:id,recruiter_id:id},error:null});await pending;assert.equal(host.hidden,true);assert.equal(visible,false)});

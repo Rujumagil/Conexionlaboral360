@@ -9,6 +9,7 @@ const actor=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
 const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report','thay-queue'];
 const map={
+ cl360_saas_freelance_pipeline:['p_workspace','p_page'],cl360_saas_freelance_pipeline_command:['p_workspace','p_application','p_expected','p_request','p_command','p_milestone'],
  cl360_saas_thay_queue:['p_workspace','p_vacancy'],cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],cl360_saas_candidate_workbench:['p_workspace'],
  cl360_saas_create_linked_application:['p_workspace','p_request','p_name','p_phone','p_vacancy_id'],
  cl360_saas_advance_application:['p_workspace','p_application','p_version','p_stage'],
@@ -39,6 +40,7 @@ await db.exec(`create table if not exists public.cl360_saas_messenger_applicatio
 create table if not exists public.conversations(workspace_id uuid,id uuid,contact_id uuid,assigned_user_id uuid,channel text);
 create table if not exists public.cl360_saas_messenger_thread_access(workspace_id uuid,conversation_id uuid,enabled boolean);`);
 await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-current-intake-evidence.sql'),'utf8'));
+await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-freelance-pipeline.sql'),'utf8'));
 
 let chain=Promise.resolve();
 function rpc(uid,name,p={}){
@@ -53,6 +55,7 @@ async function as(uid,sql,params=[]){try{await db.exec('set role authenticated')
 const vac=await as(actor(1),"select public.cl360_saas_create_vacancy($1,'E2E01','Vacante A QA','Zona A',2) value",[A]);
 await as(actor(1),"select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true) value",[A,vac,actor(2)]);
 await as(actor(1),"select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true) value",[A,vac,actor(6)]);
+await db.query("insert into cl360_saas_private.freelance_pipeline_scope values($1,$2,$3,true,'Pipeline QA privado','Consultoría QA','Empresa QA',123,456,789)",[A,vac,actor(2)]);
 const vacB=await as(actor(4),"select public.cl360_saas_create_vacancy($1,'E2E02','Vacante B QA','Zona B',2) value",[B]);
 await as(actor(4),"select public.cl360_saas_set_vacancy_recruiter($1,$2,$3,true) value",[B,vacB,actor(5)]);
 const executable=process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));browser=await chromium.launch({...(executable?{executablePath:executable}:{}),headless:true,args:['--no-sandbox']});
@@ -80,6 +83,14 @@ assert.equal(await page.locator('.rail-nav').isVisible(),false);
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile horizontal overflow');
 await page.setViewportSize({width:1280,height:850});
 await page.locator('#person').fill('Persona A QA integrada');await page.locator('#vacancy').selectOption(vac);await page.getByRole('button',{name:'Registrar',exact:true}).click();await page.locator('#applications').getByText('Persona A QA integrada',{exact:true}).waitFor();const app=(await rpc(actor(2),'cl360_saas_recruiter_snapshot',{p_workspace:A})).data.applications[0].id;
+await page.locator('.rail-nav a[href="#pipeline-freelance"]').waitFor();
+await routeArea(page,'pipeline-freelance');await page.locator('#freelance-pipeline').getByText('Persona A QA integrada',{exact:true}).waitFor();
+assert.equal(await page.locator('.fp-card').count(),1);
+await page.getByRole('button',{name:'Confirmar Atracción y contacto',exact:true}).click();
+await page.getByRole('button',{name:'Confirmar registro',exact:true}).click();
+await page.locator('.fp-detail summary').getByText('1 de 17 pasos comprobados',{exact:false}).waitFor();
+await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'pipeline mobile overflow');await page.setViewportSize({width:1280,height:850});
+await routeArea(page,'candidatos');
 assert.equal(await page.locator('#executive-pipeline button').count(),6);
 assert.equal(await page.locator('#counts .executive-changed').count(),1);
 const primary=(await rpc(actor(2),'cl360_saas_thay_queue',{p_workspace:A,p_vacancy:vac})).data;
@@ -124,7 +135,7 @@ await routeArea(page,'seguimientos');page.once('dialog',d=>d.accept());await pag
 const workbench=(await rpc(actor(2),'cl360_saas_candidate_workbench',{p_workspace:A})).data;assert.equal(workbench.rows.length,1);assert.equal(workbench.rows[0].id,app);assert.equal(workbench.rows[0].due_at,null);assert.ok(workbench.rows[0].activity_at);assert.equal(Object.hasOwn(workbench.rows[0],'phone'),false);assert.equal((await rpc(actor(5),'cl360_saas_candidate_workbench',{p_workspace:A})).error.code,'42501');assert.equal((await rpc(actor(6),'cl360_saas_candidate_workbench',{p_workspace:A})).data.rows.length,0);
 const after=(await rpc(actor(2),'cl360_saas_candidate_timeline',{p_workspace:A,p_application:app,p_page:1})).data;assert.ok(after.events.some(e=>e.action==='complete'));assert.ok(after.events.some(e=>e.action==='reschedule'));
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-const b=await open(actor(5));await routeArea(b,'candidatos');assert.equal(await b.locator('#workspace option').count(),1);await b.getByText('No hay postulaciones que coincidan.').waitFor();assert.equal(await b.getByText('Persona A QA integrada',{exact:true}).count(),0);
+const b=await open(actor(5));await routeArea(b,'pipeline-freelance');assert.equal(await b.locator('.rail-nav a[href="#pipeline-freelance"]').isVisible(),false);assert.equal(await b.locator('#freelance-pipeline').isVisible(),false);await routeArea(b,'candidatos');assert.equal(await b.locator('#workspace option').count(),1);await b.getByText('No hay postulaciones que coincidan.').waitFor();assert.equal(await b.getByText('Persona A QA integrada',{exact:true}).count(),0);
 await b.locator('#candidate-register-open').click();await b.locator('#person').fill('Persona B QA integrada');await b.locator('#vacancy').selectOption(vacB);await b.getByRole('button',{name:'Registrar',exact:true}).click();await b.locator('#applications').getByText('Persona B QA integrada',{exact:true}).waitFor();assert.equal(await page.locator('#applications').getByText('Persona B QA integrada',{exact:true}).count(),0);
 await routeArea(b,'prioridades');await b.getByRole('button',{name:'Abrir prioridades'}).click();await b.getByText('Desactivados. Actívalos',{exact:false}).waitFor();
 
