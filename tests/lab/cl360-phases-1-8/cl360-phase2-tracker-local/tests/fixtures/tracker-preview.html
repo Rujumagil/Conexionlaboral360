@@ -1,0 +1,14 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CL360 · Vista sintética</title>
+<link rel="stylesheet" href="../../saas/recruiter/candidate-tracker.css">
+<style>body{font:16px system-ui,sans-serif;margin:16px;background:#fff;color:#183449}main{max-width:1100px;margin:auto}details{padding:12px;background:#fff;border:1px solid #d5e0e6;border-radius:8px}summary{font-weight:600}*{box-sizing:border-box}</style>
+<main><h1>Centro de candidatos · Prueba local</h1><div>Expediente sintético, sin candidato real.</div><details open><summary>Ver expediente</summary><section class="cl360-tracker" id="tracker"></section></details></main>
+<script src="../../saas/recruiter/candidate-tracker.js"></script><script>
+const w='30000000-0000-0000-0000-000000000001',a='40000000-0000-0000-0000-000000000001',D='2026-12-24T02:00:00Z';
+const snapshot={id:a,stage:'contacted',version:2};
+const data={
+history:[{before_stage:null,after_stage:'new',version:1,occurred_at:D},{before_stage:'new',after_stage:'contacted',version:2,occurred_at:D}],
+intake:{application_id:a,sources:[{source:'web_gc',received_at:D,recorded_at:D,notice_version:'synthetic',revoked_at:null}]},
+interviews:{workspace_id:w,application_id:a,total:1,interviews:[{id:'50000000-0000-0000-0000-000000000001',status:'no_show',starts_at:D,outcome_at:D}]}
+};
+window.cl360CandidateTracker.render(document.getElementById('tracker'),window.cl360CandidateTracker.derive(snapshot,w,data));
+</script></html>

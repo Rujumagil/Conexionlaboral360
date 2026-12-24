@@ -1,0 +1,26 @@
+# CL360 Fase 1 — Motor central de captación (candidato local)
+Corte 23 dic 2026; Main de Conexionlaboral360 observado c7b1a13ffd9fc454d9a4d356df14985074b83fe8. **No aplicado en producción ni publicado en GitHub.**
+## Qué implementa
+- Reutiliza las tablas canónicas de personas, postulaciones, vacantes y eventos; no abre una segunda cartera.
+- Un registro de evidencia privado por empresa, fuente y recibo. No guarda nombre, teléfono, texto, resumen libre ni ID de proveedor. Referencia la postulación ya creada por el RPC autorizado.
+- Tres colas web (Qualtia, Liverpool, freelance RM) conservan los procedimientos existentes de toma y sus hooks de retención. El trigger solo registra transiciones nuevas; en la misma transacción comprueba asignación, vacante, actor, recibo, nombre/teléfono originales y consentimiento como versión declarada en la cola. No mueve historial.
+- Un único RPC autenticado `cl360_saas_central_intake_take(p_workspace,p_source,p_vacancy,p_receipt,p_confirm)` para el botón existente. Responde application_id y created; retry estable retorna la misma aplicación. Teléfono local/internacional coincidente en la empresa: revisión humana, no fusión ni rechazo de la persona. El trigger protege también la toma antigua; se bloquea la transición y se conserva la cola. Sin coincidencias entre clientes; no se busca por teléfono fuera de empresa.
+- `cl360_saas_central_intake_pending(p_workspace)` agrupa 3 colas autorizadas por vacante y fuente; `cl360_saas_central_intake_evidence(p_workspace,p_application)` entrega evidencia mínima a responsable actual, con receipt_id opaco solo para fuentes web con aviso, no IDs de proveedor ni datos sensibles.
+- Messenger: registra la vinculación humana existente y su revocación/borrado, sin afirmar que el candidato otorgó consentimiento ni completó entrevista. No crea aplicación desde raw Messenger ni instala automatizaciones.
+- G&C: promueve solo nuevo candidato consentido de Astrid, tras 23 dic 19:18 Guadalajara, reconciliado con una de las cinco vacantes por código exacto. Compuerta privada OFF; el flujo antiguo carece de versión de aviso aprobada y el aviso general es preliminar. Requiere nueva ruta de consentimiento y retención verificadas; **sin backfill, sin usar la cuenta antigua, sin movimiento de datos previos.**
+## Archivos
+- docs/cl360-central-intake-v1.candidate.sql: migración candidata, no ejecutada fuera del laboratorio. Repetible, RLS en ambas tablas privadas, sin credenciales.
+- frontend/central-intake-recruiter.patch: parche contra Main leído, reemplaza toma y contador; no fallback a método antiguo. Maneja revisión de identidad y no vuelve a intentar.
+- frontend/base y candidate: referencia del archivo actual y revisado (no aplicar salvo verificar SHA exacto; varias fases modificarán recruiter.js).
+- tests/fixture.sql: DDL sintético, funciones canónicas reales leídas en producción y fixtures de routes/retention. Sin datos de clientes. Las UUID de alcance conocidas son constantes de la migración; no se cargaron filas productivas.
+- tests/central-intake.test.mjs: 34 comprobaciones PGlite; tests/frontend-intake.test.mjs: 7 comprobaciones DOM simulado.
+- tests/local-result.log, tests/frontend-result.log: resultados.
+## Ejecutar localmente
+Node 22+; instalar versión @electric-sql/pglite compatible con la fixture/lock del repo en un entorno temporal; ejecutar `node tests/central-intake.test.mjs`, `node tests/frontend-intake.test.mjs`, `node --check frontend/candidate/recruiter.js`. No usar enlaces de node_modules de otra computadora.
+## Límites y aceptación pendiente
+- El motor central no convierte automáticamente un saludo en postulación formal. Los datos/consentimientos autorizados se reciben en colas; una toma explícita crea el expediente. Automatizar promoción del nuevo expediente requiere política de consentimiento, identidad y revisión segura; no impersonar reclutador ni modificar JWT.
+- La coincidencia de teléfono activa revisión, no decide una identidad. Para resolverla se necesita flujo explícito de vinculación/reutilización de persona con RH; no forzar creación por otra ruta. La creación manual anterior no es todavía motor idempotente unificado; no cambiar permiso global sin revisión. Concurrencia multi-sesión real (dos fuentes y mismo teléfono, toma simultánea con creación manual) se debe comprobar en PostgreSQL aislado.
+- No se copian las respuestas de la cola a un registro permanente. Fase 6 gestiona evidencia de requisitos/retención; preservar la política de 30 días en origen.
+- Read-only preflight: 10/10 campos requeridos en cada cola productiva, y ausencia de triggers propios en cuatro tablas. No se hizo DDL ni insert/update en producción.
+- Antes de GitHub mañana: integrar Fase2+ con cambios no solapados, aplicar migración a un clon local de esquema real, validar rutas + permisos reales, pruebas concurrentes, UI navegador y plan de rollback; no afirmar que está operativo en vivo.
+- Rollback previsto (solo tras autorización en despliegue): regresar frontend anterior; deshabilitar los 4 triggers nuevos y revocar RPCs centralizados; preservar aplicaciones, recibos y evidencia, no borrar registros ni revertir la captura. No habilitar gate G&C.

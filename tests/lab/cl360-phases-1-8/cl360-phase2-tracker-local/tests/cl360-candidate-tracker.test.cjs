@@ -1,0 +1,45 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const tracker=require('../saas/recruiter/candidate-tracker.js');
+const ws='30000000-0000-0000-0000-000000000001',other='30000000-0000-0000-0000-000000000002',aid='40000000-0000-0000-0000-000000000001',iid='50000000-0000-0000-0000-000000000001',uid='10000000-0000-0000-0000-000000000001';
+const D='2026-12-24T02:00:00Z';
+const app=(stage='new',version=1)=>({id:aid,stage,version});
+const event=(before_stage,after_stage,version)=>({before_stage,after_stage,version,occurred_at:D});
+const source=(source='web_gc',x={})=>({source,received_at:D,recorded_at:D,notice_version:'lab-v1',revoked_at:null,...x});
+const interview=(status='confirmed',x={})=>({id:iid,status,starts_at:D,outcome_at:status==='attended'?D:null,...x});
+const feed=(x={})=>({history:[event(null,'new',1)],intake:{application_id:aid,sources:[]},interviews:{workspace_id:ws,application_id:aid,total:0,interviews:[]},...x});
+const result=(a=app(),f=feed())=>tracker.derive(a,ws,f);
+const states=r=>Object.fromEntries(r.steps.map(x=>[x.id,x.state]));
+test('only canonical registration starts green',()=>assert.deepEqual(states(result()),{registered:'verified',contacted:'pending',intake:'pending',dossier:'pending',appointment:'pending',attendance:'pending',hired:'pending'}));
+test('actual contact, digital intake, confirmed appointment only; not documents or hiring',()=>{
+ const f=feed({history:[event('new','contacted',2),event(null,'new',1)],intake:{application_id:aid,sources:[source()]},interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview()]}});
+ assert.deepEqual(states(result(app('contacted',2),f)),{registered:'verified',contacted:'verified',intake:'verified',dossier:'pending',appointment:'verified',attendance:'pending',hired:'pending'});
+});
+test('Messenger link is not preinterview or consent',()=>{const r=result(app(),feed({intake:{application_id:aid,sources:[source('messenger_link',{notice_version:null})]}}));assert.equal(states(r).intake,'pending');assert.match(r.steps[2].detail,/no prueba entrevista ni consentimiento/);});
+test('revoked web receipt is not verified',()=>assert.equal(states(result(app(),feed({intake:{application_id:aid,sources:[source('web_gc',{revoked_at:D})]}}))).intake,'review'));
+test('wrong intake application fails closed',()=>assert.equal(states(result(app(),feed({intake:{application_id:other,sources:[source()]}}))).intake,'review'));
+test('web receipt lacking notice version fails closed',()=>assert.equal(states(result(app(),feed({intake:{application_id:aid,sources:[source('web_gc',{notice_version:null})]}}))).intake,'review'));
+test('unknown or malformed source fails closed',()=>assert.equal(states(result(app(),feed({intake:{application_id:aid,sources:[source('made-up')]}}))).intake,'review'));
+test('wrong agenda workspace never verifies another tenant',()=>assert.equal(states(result(app(),feed({interviews:{workspace_id:other,application_id:aid,total:1,interviews:[interview()]}}))).appointment,'review'));
+test('attendance requires actual outcome timestamp',()=>{const r=result(app(),feed({interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview('attended',{outcome_at:null})]}}));assert.equal(states(r).attendance,'review');});
+test('no show requires review, not success',()=>{const r=result(app(),feed({interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview('no_show',{outcome_at:D})]}}));assert.equal(states(r).appointment,'review');assert.equal(states(r).attendance,'review');});
+test('partial agenda does not imply absence',()=>{const r=result(app(),feed({interviews:{workspace_id:ws,application_id:aid,total:101,interviews:[]}}));assert.equal(states(r).appointment,'review');assert.equal(states(r).attendance,'review');});
+test('verified hiring is separate from attendance and dossier',()=>{const r=result(app('hired',4),feed({history:[event('evaluation','hired',4),event('contacted','evaluation',3),event('new','contacted',2),event(null,'new',1)]}));assert.equal(states(r).hired,'verified');assert.equal(states(r).attendance,'pending');assert.equal(states(r).dossier,'pending');});
+test('hired stage without matching event requires human review',()=>{const r=result(app('hired',2),feed());assert.equal(states(r).hired,'review');});
+test('verified attendance from canonical agenda',()=>{const r=result(app(),feed({interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview('attended')]}}));assert.equal(states(r).attendance,'verified');});
+test('closed case is not hiring',()=>assert.equal(states(result(app('closed',2),feed({history:[event('new','closed',2),event(null,'new',1)]}))).hired,'review'));
+test('invalid app no renderable steps',()=>assert.equal(result(app('made-up',1)).valid,false));
+class E {constructor(tag,doc){this.tagName=tag;this.ownerDocument=doc;this.children=[];this.dataset={};this.attrs={};this.textContent='';this.isConnected=true;}append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs}setAttribute(k,v){this.attrs[k]=v}}
+const doc={createElement(tag){return new E(tag,doc)}};
+test('accessible labels, ordered list, noncolor cues',()=>{const host=doc.createElement('section');tracker.render(host,result());const list=host.children[2];assert.equal(list.tagName,'ol');assert.equal(list.attrs['aria-label'],'Etapas y evidencia registrada');assert.equal(list.children.length,7);assert.equal(list.children[0].children[2].textContent,'Verificado');assert.equal(list.children[1].children[2].textContent,'Pendiente');assert.equal(list.children[0].children[0].attrs['aria-hidden'],'true');});
+const ctx=()=>({user:uid,workspace:ws,area:'candidatos'});
+test('only three exact read RPCs, no mutations',async()=>{const host=doc.createElement('section'),calls=[];const f=feed();
+ const byName={cl360_saas_application_history:f.history,cl360_saas_central_intake_evidence:f.intake,cl360_saas_interview_history:f.interviews};
+ assert.equal(await tracker.load(host,{application:app(),context:ctx,rpc:async(name,args)=>{calls.push({name,args});return{data:byName[name]}}}),true);
+ assert.deepEqual(calls.map(x=>x.name).sort(),Object.keys(byName).sort());for(const c of calls)assert.deepEqual(c.args,{p_workspace:ws,p_application:aid});});
+test('backend denial displays uncertainty without leak',async()=>{const host=doc.createElement('section');await tracker.load(host,{application:app(),context:ctx,rpc:async()=>({error:{message:'private error'}})});assert.equal(host.children[2].children[1].dataset.state,'review');assert.doesNotMatch(JSON.stringify(host.children,(k,v)=>k==='ownerDocument'?undefined:v),/private error/);});
+test('tenant switch suppresses stale results',async()=>{const host=doc.createElement('section');let current=ctx(),release;const wait=new Promise(r=>release=r);const pending=tracker.load(host,{application:app(),context:()=>current,rpc:async()=>{await wait;return {data:[]}}});current={...current,workspace:other};release();assert.equal(await pending,false);assert.equal(host.children.length,1);});
+test('close/clear cancels stale requests',async()=>{const host=doc.createElement('section');let visible=true,release;const wait=new Promise(r=>release=r);const pending=tracker.load(host,{application:app(),context:ctx,visible:()=>visible,rpc:async()=>{await wait;return {data:[]}}});visible=false;tracker.clear(host);release();assert.equal(await pending,false);assert.equal(host.children.length,0);});
+test('no RPC on hidden/non-candidate area',async()=>{const host=doc.createElement('section');let calls=0;assert.equal(await tracker.load(host,{application:app(),context:()=>({...ctx(),area:'agenda'}),rpc:async()=>{calls++}}),false);assert.equal(calls,0);});
+
+test('opaque web receipt ID remains internal and unused by tracker',()=>{const r=result(app(),feed({intake:{application_id:aid,sources:[source('web_gc',{receipt_id:'opaque-test-id'})]}}));assert.equal(states(r).intake,'verified');assert.doesNotMatch(JSON.stringify(r),/opaque-test-id/);});

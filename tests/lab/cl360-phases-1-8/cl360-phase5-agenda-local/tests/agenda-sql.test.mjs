@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const pkg = process.env.PGLITE_MODULE || '@electric-sql/pglite';
+const {PGlite}=await import(pkg);
+const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const [w,otherW,a,a2,a3,actor,otherActor,p,p2,i1,i2,i3]=Array.from({length:12},(_,i)=>uuid(i+1));
+test('SQL exact scoped verifier, both canonical conflict axes and grants in isolated PGlite',async()=>{
+ const db=new PGlite();
+ try {
+ await db.exec(`create role anon;create role authenticated;create role service_role;
+ create schema auth;create schema cl360_saas_private;
+ grant usage on schema cl360_saas_private,auth to authenticated;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.actor',true),'')::uuid$$;
+ create function cl360_saas_private.caller_recruitment_role(uuid) returns text language sql stable as $$select case when $1='${w}'::uuid and auth.uid() in ('${actor}'::uuid,'${otherActor}'::uuid) then 'recruiter' end$$;
+ create table public.cl360_saas_applications(workspace_id uuid,id uuid,assigned_user_id uuid,person_id uuid,stage text);
+ create table public.cl360_saas_interviews(workspace_id uuid,id uuid,application_id uuid,status text,starts_at timestamptz,ends_at timestamptz);
+ insert into public.cl360_saas_applications values ('${w}','${a}','${actor}','${p}','contacted'),('${w}','${a2}','${otherActor}','${p}','contacted'),('${w}','${a3}','${actor}','${p2}','contacted');`);
+ await db.exec(await readFile(new URL('../agenda-verify-slots.sql',import.meta.url),'utf8'));
+ const ts=(n)=>new Date(Date.now()+n*3600000).toISOString();
+ const times=[ts(2),ts(3),ts(4),ts(5),ts(6)];
+ await db.query("insert into public.cl360_saas_interviews values ($1,$2,$3,'confirmed',$4,$5),($1,$6,$7,'scheduled',$8,$9),($1,$10,$3,'cancelled',$9,$11)",[w,i1,a2,times[0],times[1],i2,a3,times[1],times[2],i3,times[3]]);
+ const fn="select public.cl360_saas_agenda_verify_slots($1,$2,$3::jsonb,$4::timestamptz,$5::timestamptz) as data";
+ const mk=(n,t)=>({slotId:uuid(n),startsAt:times[t],endsAt:times[t+1],mode:'phone',location:null});
+ const slots=[mk(100,0),mk(101,1),mk(102,2),mk(103,3)];
+ const params=[w,a,JSON.stringify(slots),new Date().toISOString(),times[4]];
+ const grants=await db.query(`select has_function_privilege('anon','public.cl360_saas_agenda_verify_slots(uuid,uuid,jsonb,timestamptz,timestamptz,uuid)','execute') anon,has_function_privilege('service_role','public.cl360_saas_agenda_verify_slots(uuid,uuid,jsonb,timestamptz,timestamptz,uuid)','execute') service,has_function_privilege('authenticated','public.cl360_saas_agenda_verify_slots(uuid,uuid,jsonb,timestamptz,timestamptz,uuid)','execute') authenticated`);
+ assert.deepEqual(grants.rows[0],{anon:false,service:false,authenticated:true});
+ await db.exec(`set role authenticated;select set_config('test.actor','${actor}',false)`);
+ const got=(await db.query(fn,params)).rows[0].data;
+ assert.equal(got.workspaceId,w);assert.equal(got.personId,p);assert.equal(got.recruiterId,actor);
+ assert.deepEqual(got.declaredSlots.map(s=>s.slotId),[uuid(102),uuid(103)]);
+ assert.equal(got.busy.length,0);assert.doesNotMatch(JSON.stringify(got),new RegExp(i1+'|'+i2+'|'+otherActor));
+ await assert.rejects(db.query(fn,[otherW,...params.slice(1)]),/agenda_unavailable/);
+ await assert.rejects(db.query(fn,[w,a2,...params.slice(2)]),/agenda_unavailable/);
+ await assert.rejects(db.query(fn,[w,a,JSON.stringify([]),...params.slice(3)]),/invalid_agenda_slots/);
+ await assert.rejects(db.query(fn,[w,a,JSON.stringify([slots[0],slots[0]]),...params.slice(3)]),/invalid_agenda_slot/);
+ await assert.rejects(db.query("select public.cl360_saas_agenda_verify_slots($1,$2,$3::jsonb,$4,$5,$6)",[...params,i1]),/agenda_unavailable/);
+ } finally {await db.close();}
+});

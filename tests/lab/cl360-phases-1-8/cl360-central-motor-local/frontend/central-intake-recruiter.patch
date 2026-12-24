@@ -1,0 +1,62 @@
+--- a/saas/recruiter/recruiter.js
++++ b/saas/recruiter/recruiter.js
+@@ -110,7 +110,7 @@
+  }catch{/* Keep unavailable values distinct from verified zero. */}
+ }
+ let thaySeq=0;
+-const webVacancies=Object.freeze({'QUALTIA-PROD':{label:'Qualtia',prefix:'cl360_qualtia_intake_'},'LIVERPOOL-AYUDANTE-CHOFER':{label:'Liverpool',prefix:'cl360_liverpool_intake_'}});
++const webVacancies=Object.freeze({'QUALTIA-PROD':{label:'Qualtia',prefix:'cl360_qualtia_intake_',source:'web_qualtia'},'LIVERPOOL-AYUDANTE-CHOFER':{label:'Liverpool',prefix:'cl360_liverpool_intake_',source:'web_liverpool'}});
+ const webPending=document.createElement('p');webPending.hidden=true;webPending.setAttribute('role','status');$('thay-vacancy').after(webPending);
+ const qualQueue=document.createElement('section');
+ qualQueue.hidden=true;
+@@ -119,7 +119,7 @@
+  const valid=()=>n===thaySeq&&ws===workspace&&uid===user&&$('thay-vacancy').value===vacancy;
+  const key=vacancies.find(v=>v.id===vacancy)?.code;
+  if(!valid())return;
+- const config=Object.hasOwn(webVacancies,key)?webVacancies[key]:(typeof key==='string'&&/^SPCE-VAC-[0-9]{3}$/.test(key)?{label:'Rubén Martínez · '+key.slice(5),prefix:'cl360_eterni_web_'}:null);
++ const config=Object.hasOwn(webVacancies,key)?webVacancies[key]:(typeof key==='string'&&/^SPCE-VAC-[0-9]{3}$/.test(key)?{label:'Rubén Martínez · '+key.slice(5),prefix:'cl360_eterni_web_',source:'web_freelance'}:null);
+  if(!config)return;
+  const title=document.createElement('h3'),notice=document.createElement('p'),list=document.createElement('ol');
+  title.textContent='Bandeja web de '+config.label; notice.setAttribute('role','status');
+@@ -136,9 +136,12 @@
+    take.onclick=async()=>{
+     if(!valid()||take.disabled)return;take.disabled=true;
+     try{
+-     const saved=await client.rpc(config.prefix+'take',{p_workspace:ws,p_vacancy:vacancy,p_request:row.id});
++     const saved=await client.rpc('cl360_saas_central_intake_take',{p_workspace:ws,p_source:config.source,p_vacancy:vacancy,p_receipt:row.id,p_confirm:true});
+      if(!valid())return;
+-     if(saved.error||saved.data!==true)throw Error('unavailable');
++     if(saved.error?.message==='intake_identity_review_required'){
++      take.textContent='Revisión de identidad';notice.textContent='Hay una posible coincidencia de contacto. Revisa la identidad antes de crear otra postulación; no se fusionaron expedientes.';return;
++     }
++     if(saved.error||typeof saved.data?.application_id!=='string'||typeof saved.data?.created!=='boolean')throw Error('unavailable');
+      await snapshot();if(ws===workspace&&uid===user)msg('Postulación agregada a Candidatos. No se envió ningún mensaje.');
+     }catch{if(valid()){take.disabled=false;notice.textContent='No se pudo tomar la postulación. Actualiza e inténtalo de nuevo.';}}
+    };
+@@ -159,18 +162,19 @@
+ 
+ function resetThay(){thaySeq++;webPending.hidden=true;webPending.textContent='';qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
+ async function readEterniPending(n,ws,uid){
+- if(!vacancies.some(v=>/^SPCE-VAC-[0-9]{3}$/.test(v.code||''))){webPending.hidden=true;return;}
++ const own=vacancies.filter(v=>Object.hasOwn(webVacancies,v.code)||/^SPCE-VAC-[0-9]{3}$/.test(v.code||''));
++ if(!own.length||workspace!==ws||user!==uid){webPending.hidden=true;return;}
+  webPending.hidden=false;webPending.textContent='Consultando recepciones web…';
+  try{
+-  const {data,error}=await client.rpc('cl360_eterni_web_pending',{p_workspace:ws});
++  const {data,error}=await client.rpc('cl360_saas_central_intake_pending',{p_workspace:ws});
+   if(n!==thaySeq||workspace!==ws||user!==uid)return;
+-  if(error||!Array.isArray(data)||data.length>50||data.some(x=>typeof x.vacancy_id!=='string'||!Number.isSafeInteger(x.pending)||x.pending<0))throw Error('pending');
+-  const counts=new Map(data.map(x=>[x.vacancy_id,x.pending]));
+-  const own=vacancies.filter(v=>/^SPCE-VAC-[0-9]{3}$/.test(v.code||''));
++  if(error||!Array.isArray(data)||data.length>150||data.some(x=>typeof x.vacancy_id!=='string'||!['web_qualtia','web_liverpool','web_freelance'].includes(x.source)||!Number.isSafeInteger(x.pending)||x.pending<0))throw Error('pending');
++  const counts=new Map();
++  for(const x of data)counts.set(x.vacancy_id,(counts.get(x.vacancy_id)||0)+x.pending);
+   const total=own.reduce((sum,v)=>sum+(counts.get(v.id)||0),0);
+-  webPending.textContent='Postulaciones web de Eterni pendientes por tomar: '+total;
++  webPending.textContent='Postulaciones web pendientes por tomar: '+total;
+   for(const option of $('thay-vacancy').options){const v=own.find(x=>x.id===option.value);if(v)option.textContent=[v.title,v.location,v.code,counts.get(v.id)?counts.get(v.id)+' nuevas':null].filter(Boolean).join(' · ');}
+- }catch{if(n===thaySeq&&workspace===ws&&user===uid)webPending.textContent='Total web de Eterni no disponible.';}
++ }catch{if(n===thaySeq&&workspace===ws&&user===uid)webPending.textContent='Total web no disponible.';}
+ }
+ async function readThay(){
+  const ws=workspace,uid=user,vacancy=$('thay-vacancy').value,n=++thaySeq;

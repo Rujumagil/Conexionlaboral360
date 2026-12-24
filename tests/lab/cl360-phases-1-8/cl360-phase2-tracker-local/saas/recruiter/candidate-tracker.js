@@ -1,0 +1,113 @@
+/* CL360 phase 2: read-only candidate progress. No mutations, no inference from later stages. */
+(function (root, factory) {
+ 'use strict';
+ const api = factory();
+ if (typeof module === 'object' && module.exports) module.exports = api;
+ else root.cl360CandidateTracker = api;
+})(typeof window === 'object' ? window : globalThis, function () {
+ 'use strict';
+ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+ const stages = new Set(['new','contacted','interview','evaluation','hired','closed']);
+ const web = new Set(['web_qualtia','web_liverpool','web_freelance','web_gc']);
+ const statuses = new Set(['scheduled','confirmed','attended','no_show','cancelled']);
+ const row = (id,label,state,detail) => ({id,label,state,detail});
+ const pending = (id,label,detail='Aún sin registro verificado.')=>row(id,label,'pending',detail);
+ const review = (id,label,detail)=>row(id,label,'review',detail);
+ const verified = (id,label,detail)=>row(id,label,'verified',detail);
+ const date = value => new Date(value).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});
+ function validApplication(a){return !!a&&uuid.test(a.id||'')&&stages.has(a.stage)&&Number.isSafeInteger(a.version)&&a.version>0;}
+ function historyState(raw,a) {
+  if(!Array.isArray(raw)||raw.some(x=>!x||!stages.has(x.after_stage)||!(x.before_stage===null||x.before_stage===undefined||stages.has(x.before_stage))||!Number.isSafeInteger(x.version)||x.version<1||!timestamp(x.occurred_at)))return null;
+  const events=raw.slice().sort((x,y)=>y.version-x.version);
+  if(events.some((e,i)=>i>0&&events[i-1].version===e.version)||events.some(e=>e.version>a.version))return null;
+  // Version increments also occur on reassignment; history's latest stage still must match snapshot.
+  if(events.length&&events[0].after_stage!==a.stage)return null;
+  return events;
+ }
+ function intakeState(raw,a){
+  if(!raw||raw.application_id!==a.id||!Array.isArray(raw.sources))return null;
+  if(raw.sources.some(s=>!s||!(web.has(s.source)||s.source==='messenger_link')||!timestamp(s.received_at)||!timestamp(s.recorded_at)||!(s.revoked_at==null||timestamp(s.revoked_at))||(web.has(s.source)&&!(typeof s.notice_version==='string'&&s.notice_version.trim()))))return null;
+  return raw.sources;
+ }
+ function interviewState(raw,a,workspace){
+  if(!raw||raw.workspace_id!==workspace||raw.application_id!==a.id||!Array.isArray(raw.interviews)||!Number.isSafeInteger(raw.total)||raw.total<raw.interviews.length||raw.interviews.some(i=>!i||!uuid.test(i.id||'')||!statuses.has(i.status)||!timestamp(i.starts_at)))return null;
+  if(new Set(raw.interviews.map(i=>i.id)).size!==raw.interviews.length)return null;
+  return {full: raw.total===raw.interviews.length,rows:raw.interviews.slice().sort((x,y)=>Date.parse(y.starts_at)-Date.parse(x.starts_at)||x.id.localeCompare(y.id))};
+ }
+ function derive(a,workspace,feeds={}){
+  if(!validApplication(a)||!uuid.test(workspace||''))return {valid:false,steps:[],notice:'No se pudo verificar esta postulación.'};
+  const hist=historyState(feeds.history,a),sources=intakeState(feeds.intake,a),agenda=interviewState(feeds.interviews,a,workspace);
+  const entered=hist?.find(e=>e.version===1&&e.before_stage==null&&e.after_stage==='new');
+  const contact=hist?.find(e=>e.after_stage==='contacted');
+  const hired=hist?.find(e=>e.after_stage==='hired');
+  const intake=sources?.filter(s=>web.has(s.source)&&s.revoked_at==null).sort((x,y)=>Date.parse(y.recorded_at)-Date.parse(x.recorded_at))[0];
+  const activeMessenger=sources?.find(s=>s.source==='messenger_link'&&s.revoked_at==null);
+  const active=agenda?.rows.filter(i=>i.status==='scheduled'||i.status==='confirmed')||[];
+  const attended=agenda?.rows.find(i=>i.status==='attended'&&timestamp(i.outcome_at));
+  const unknownOutcome=agenda?.rows.some(i=>i.status==='attended'&&!timestamp(i.outcome_at));
+  const latestException=agenda?.rows.find(i=>i.status==='no_show'||i.status==='cancelled');
+  const schedule=active[0]||attended;
+  const steps=[
+   entered?verified('registered','Postulación registrada','Alta verificada · '+date(entered.occurred_at)):verified('registered','Postulación registrada','Expediente canónico visible en tu cartera.'),
+   contact?verified('contacted','Contacto registrado','Etapa registrada · '+date(contact.occurred_at)):
+    a.stage==='contacted'?verified('contacted','Contacto registrado','Etapa actual confirmada por la cartera.'):
+    hist?pending('contacted','Contacto registrado','La etapa no aparece en los eventos disponibles.'):review('contacted','Contacto registrado','Historial no verificable. Actualiza antes de continuar.'),
+   intake?verified('intake','Recepción digital registrada','Recepción web acreditada (no equivale a entrevista concluida) · '+date(intake.received_at)):
+    sources===null?review('intake','Recepción digital registrada','No se pudo verificar el origen.'):
+    activeMessenger?pending('intake','Recepción digital registrada','Vínculo de Messenger confirmado; no prueba entrevista ni consentimiento.'):
+    sources.some(s=>web.has(s.source)&&s.revoked_at!=null)?review('intake','Recepción digital registrada','Recepción anterior revocada; no se acredita autorización vigente.'):
+    pending('intake','Recepción digital registrada','Sin recepción web acreditada.'),
+   pending('dossier','Expediente validado por RH','Aún sin fuente de validación documental. No equivale a falta de documentos.'),
+   schedule?verified('appointment','Cita registrada',(schedule.status==='confirmed'?'Confirmación registrada':schedule.status==='attended'?'Cita con asistencia registrada':'Cita programada')+' · '+date(schedule.starts_at)):
+    agenda===null?review('appointment','Cita registrada','No se pudo verificar la agenda.'):
+    latestException?review('appointment','Cita registrada',latestException.status==='no_show'?'Última cita con inasistencia; revisar nueva fecha.':'Cita cancelada; revisar nueva fecha.'):
+    agenda.full?pending('appointment','Cita registrada'):review('appointment','Cita registrada','Agenda parcial; no es posible confirmar ausencia.'),
+   attended?verified('attendance','Asistencia registrada','Asistencia confirmada por RH · '+date(attended.outcome_at)):
+    agenda===null||unknownOutcome?review('attendance','Asistencia registrada','Resultado de cita no verificable.'):
+    latestException&&latestException.status==='no_show'?review('attendance','Asistencia registrada','Inasistencia registrada; requiere seguimiento humano.'):
+    agenda.full?pending('attendance','Asistencia registrada'):review('attendance','Asistencia registrada','Agenda parcial; revisar historial.'),
+   a.stage==='hired'&&hired?verified('hired','Contratación registrada','Etapa de contratación registrada · '+date(hired.occurred_at)):
+    a.stage==='hired'?review('hired','Contratación registrada','La cartera indica contratado; falta verificar el evento de contratación.'):
+    a.stage==='closed'?review('hired','Contratación registrada','Expediente cerrado; no se acredita contratación.'):
+    pending('hired','Contratación registrada','Decisión final y registro a cargo de RH.')
+  ];
+  return {valid:true,steps,notice:'Cada punto refleja solo registros disponibles; no es una calificación ni una decisión automática. Si una fase no aplica o está sin evidencia, permanece sin confirmar.'};
+ }
+ const labels={verified:'Verificado',pending:'Pendiente',review:'Requiere revisión'};
+ function el(doc,tag,className,text){const n=doc.createElement(tag);if(className)n.className=className;if(text!=null)n.textContent=text;return n;}
+ function render(host,result,doc=host.ownerDocument){
+  host.replaceChildren();
+  const title=el(doc,'h3','tracker-title','Seguimiento de la postulación');
+  host.append(title,el(doc,'p','tracker-note',result.notice));
+  if(!result.valid)return;
+  const list=el(doc,'ol','tracker-steps');list.setAttribute('aria-label','Etapas y evidencia registrada');
+  for(const item of result.steps){
+   const li=el(doc,'li','tracker-step tracker-'+item.state);
+   li.dataset.state=item.state;
+   const dot=el(doc,'span','tracker-dot',item.state==='verified'?'✓':item.state==='review'?'!':'○');dot.setAttribute('aria-hidden','true');
+   const name=el(doc,'strong','tracker-name',item.label);
+   const state=el(doc,'span','tracker-state',labels[item.state]);
+   const detail=el(doc,'small','tracker-detail',item.detail);
+   li.append(dot,name,state,detail);list.append(li);
+  }
+  host.append(list);
+ }
+ const active=new WeakMap();
+ function clear(host){active.delete(host);host.replaceChildren();}
+ async function load(host,{application,context,rpc,visible=()=>true}){
+  const initial=context();const token={};active.set(host,token);
+  const ws=initial?.workspace,uid=initial?.user,app=application&&{id:application.id,stage:application.stage,version:application.version};
+  const current=()=>{const c=context();return active.get(host)===token&&host.isConnected&&visible()&&c?.user===uid&&c?.workspace===ws&&c?.area==='candidatos';};
+  if(!uid||!validApplication(app)||!uuid.test(ws||'')||!current()){clear(host);return false;}
+  host.replaceChildren(el(host.ownerDocument,'p','tracker-note','Consultando registros autorizados…'));
+  const args={p_workspace:ws,p_application:app.id};
+  const call=async name=>{try{const {data,error}=await rpc(name,args);return !error?data:null}catch{return null}};
+  const [history,intake,interviews]=await Promise.all([
+   call('cl360_saas_application_history'),call('cl360_saas_central_intake_evidence'),call('cl360_saas_interview_history')
+  ]);
+  if(!current())return false;
+  render(host,derive(app,ws,{history,intake,interviews}));return true;
+ }
+ return {derive,render,load,clear};
+});

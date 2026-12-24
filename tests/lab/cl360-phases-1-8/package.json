@@ -1,0 +1,14 @@
+{
+  "name": "cl360-candidate-phases-1-8",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  },
+  "scripts": {
+    "test": "bash run-local-rehearsals.sh"
+  }
+}
