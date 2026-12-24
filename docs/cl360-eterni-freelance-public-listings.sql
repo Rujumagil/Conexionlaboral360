@@ -1,10 +1,14 @@
--- Public, read-only catalog for the 22 explicitly approved Eterni freelance services.
+-- Public, read-only catalog for the 26 explicitly approved Eterni freelance services.
 -- No salary, client name, internal ID, commission, address or candidate data.
 begin;
 create or replace function public.cl360_eterni_freelance_public_listings()
 returns jsonb language sql stable security definer set search_path=''
 as $$
 with approved(code,ref,title,location) as (values
+ ('SPCE-VAC-020','ET-020','Auxiliar contable · L-V 8–18; S 9–12','Lindavista, CDMX'),
+ ('SPCE-VAC-063','ET-063','Promotor de ventas Oriente · 11–20','Iztapalapa / Oriente: Antenas, Delta y Ciudad Jardín'),
+ ('SPCE-VAC-064','ET-064','Promotor de ventas Centro-Poniente · 11–20','Centro, Polanco y Santa Fe, CDMX'),
+ ('SPCE-VAC-065','ET-065','Auxiliar técnico de instalaciones · L-S 11–20','Col. Álamos, Benito Juárez, CDMX'),
  ('SPCE-VAC-024','ET-024','Guardia de seguridad · 12x12','Cuauhtémoc, CDMX'),
  ('SPCE-VAC-028','ET-028','Guardia de seguridad · 12x12','Cuauhtémoc, CDMX'),
  ('SPCE-VAC-032','ET-032','Guardia de seguridad · 12x12','Cuauhtémoc, CDMX'),
