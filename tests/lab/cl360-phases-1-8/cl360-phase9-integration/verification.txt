@@ -1,0 +1,16 @@
+PASS 1 F3 orientation and consent before structured answers
+PASS 2 F3 receipt exact scope, then F1 authenticated canonical intake
+PASS 3 F1 idempotent application + F2 only verified points green
+PASS 4 same number in another tenant remains independent, foreign access denied
+PASS 5 F6 checklist from actual receipt; explicit verification vs declaration
+PASS 6 F1 Messenger human link does not fabricate consent; same candidate stays one record
+PASS 7 F4 no follow-up without separate opt-in, then one draft; takeover cancels
+PASS 8 human contact is a canonical explicit transition, stale requests fail
+PASS 9 F5 actual scheduling and reprogramming, no invented confirmation
+PASS 10 F5 actual slot verifier plus accepted offer and canonical schedule
+PASS 11 F5 confirmation receipt distinct, reminder cannot send
+PASS 12 F7 report and ANDY follow-up worklist only current recruiter
+PASS 13 F5 no-show recorded only after end, not counted as attended
+PASS 14 attendance and hiring use separate authenticated canonical RPCs
+PASS 15 F8 reviewed knowledge never auto-publishes or crosses company
+TOTAL 15 INTEGRATED CHECKPOINTS PASS — simulated adapter and PGlite only, no production/no sends
