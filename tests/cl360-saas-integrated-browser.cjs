@@ -92,7 +92,13 @@ await page.getByText('No hay postulaciones que coincidan.').waitFor();
 await routeArea(page,'inicio');await page.locator('#executive-pipeline').getByRole('button',{name:'Nuevo 1',exact:true}).click();
 await page.locator('#applications').getByText('Persona A QA integrada').waitFor();
 assert.equal(await page.locator('#executive-stage').inputValue(),'new');
-await page.locator('#applications summary').click();await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
+await page.locator('#applications summary').click();
+const tracker=page.locator('#applications .cl360-tracker');await tracker.getByRole('list',{name:'Etapas y evidencia registrada'}).waitFor();
+assert.equal(await tracker.locator('.tracker-step').count(),8);assert.equal(await tracker.locator('.tracker-verified').count(),1);
+assert.equal(await tracker.locator('.tracker-pending').count(),7);
+await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'tracker mobile overflow');
+await page.setViewportSize({width:1280,height:850});
+await page.getByRole('button',{name:'Entrevistas',exact:true}).click();await page.getByText('No hay entrevistas registradas para esta postulación.').waitFor();
 const dates=await page.evaluate(()=>{const f=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);return [2,3,4,5,6].map(n=>f(new Date(Date.now()+n*3600000)));});
 await page.locator('#interview-start').fill(dates[0]);await page.locator('#interview-end').fill(dates[1]);await page.getByRole('button',{name:'Programar entrevista'}).click();await page.locator('.interview-card').waitFor();
 await page.getByRole('button',{name:'Confirmar cita'}).click();await page.getByText('Confirmada (registro manual)',{exact:true}).waitFor();
@@ -192,3 +198,4 @@ const before=(await db.query(countSql)).rows[0];for(const step of steps)await db
 console.log('PASS: Chromium to real local SQL: register, schedule, confirm, reschedule, day/week/month calendar, followup, ANDY consent, KPI, completion, history, multi-company denial, reassignment, hire attribution, organization suspension, logout, mobile, idempotent installation and unchanged legacy sentinel');
 console.log(JSON.stringify(before));
 }finally{if(browser)await browser.close();await db.close()}})().catch(e=>{console.error(e);process.exit(1)});
+
