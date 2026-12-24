@@ -6,3 +6,8 @@ Cuatro grupos de hitos auditados: captación y registro, validación externa, RH
 La habilitación administrativa posterior debe validar la vacante, afiliación y asignación vigentes, y las condiciones comerciales en una fuente autorizada. Deshabilitar el alcance conserva los eventos y oculta la interfaz. No modificar el rol del usuario. Uso de la sesión real del reclutador para registrar un hito; no impersonar para pruebas.
 
 Pruebas locales: `node tests/cl360-freelance-pipeline.test.mjs` (PGlite, fixture sintético) y `node --test tests/cl360-freelance-pipeline-ui.test.cjs`. Prueba integrada usa el navegador, dos empresas sintéticas y los RPC reales.
+
+## Extensión multivacante
+La segunda migración conserva el proceso configurado, sus registros y permisos. Agrega selección por vacante, plantillas estándar (sin prueba de manejo ni cierre de garantía contractual) y completa (incluye ambos), e hitos opcionales marcados expresamente como "No aplica", nunca verdes. Los importes desconocidos permanecen nulos y no habilitan el registro de cobros. Los nuevos cobros confirmados guardan el importe configurado en el evento; no se efectúan pagos. Habilitar otras vacantes solo desde su asignación exacta y una fuente aprobada, sin copiar condiciones económicas de otra vacante.
+
+Pruebas de extensión: `node tests/cl360-freelance-pipeline-multi.test.mjs` y `node --test tests/cl360-freelance-pipeline-ui.test.cjs`. El navegador comprueba selección, un avance real contra SQL sintético y aislamiento.

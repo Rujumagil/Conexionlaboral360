@@ -9,7 +9,7 @@ const actor=n=>'10000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const flatten=p=>fs.readFileSync(p,'utf8').replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
 const steps=['interviews','calendar','followups','recruiter-kpis','andy-reminders','supervisor-report','thay-queue'];
 const map={
- cl360_saas_freelance_pipeline:['p_workspace','p_page'],cl360_saas_freelance_pipeline_command:['p_workspace','p_application','p_expected','p_request','p_command','p_milestone'],
+ cl360_saas_freelance_pipeline_catalog:['p_workspace'],cl360_saas_freelance_pipeline_v2:['p_workspace','p_vacancy','p_page'],cl360_saas_freelance_pipeline:['p_workspace','p_page'],cl360_saas_freelance_pipeline_command:['p_workspace','p_application','p_expected','p_request','p_command','p_milestone'],
  cl360_saas_thay_queue:['p_workspace','p_vacancy'],cl360_saas_my_workspaces:[],cl360_saas_supervisor_report:['p_workspace','p_anchor'],cl360_saas_my_vacancies:['p_workspace'],cl360_saas_recruiter_snapshot:['p_workspace'],cl360_saas_candidate_workbench:['p_workspace'],
  cl360_saas_create_linked_application:['p_workspace','p_request','p_name','p_phone','p_vacancy_id'],
  cl360_saas_advance_application:['p_workspace','p_application','p_version','p_stage'],
@@ -41,6 +41,7 @@ create table if not exists public.conversations(workspace_id uuid,id uuid,contac
 create table if not exists public.cl360_saas_messenger_thread_access(workspace_id uuid,conversation_id uuid,enabled boolean);`);
 await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-current-intake-evidence.sql'),'utf8'));
 await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-freelance-pipeline.sql'),'utf8'));
+await db.exec(fs.readFileSync(path.join(root,'docs/cl360-saas-freelance-pipeline-multi.sql'),'utf8'));
 
 let chain=Promise.resolve();
 function rpc(uid,name,p={}){
@@ -85,10 +86,10 @@ await page.setViewportSize({width:1280,height:850});
 await page.locator('#person').fill('Persona A QA integrada');await page.locator('#vacancy').selectOption(vac);await page.getByRole('button',{name:'Registrar',exact:true}).click();await page.locator('#applications').getByText('Persona A QA integrada',{exact:true}).waitFor();const app=(await rpc(actor(2),'cl360_saas_recruiter_snapshot',{p_workspace:A})).data.applications[0].id;
 await page.locator('.rail-nav a[href="#pipeline-freelance"]').waitFor();
 await routeArea(page,'pipeline-freelance');await page.locator('#freelance-pipeline').getByText('Persona A QA integrada',{exact:true}).waitFor();
-assert.equal(await page.locator('.fp-card').count(),1);
+assert.equal(await page.locator('.fp-card').count(),1);assert.equal(await page.getByLabel('Vacante del proceso').inputValue(),vac);
 await page.getByRole('button',{name:'Confirmar Atracción y contacto',exact:true}).click();
 await page.getByRole('button',{name:'Confirmar registro',exact:true}).click();
-await page.locator('.fp-detail summary').getByText('1 de 17 pasos comprobados',{exact:false}).waitFor();
+await page.locator('.fp-detail summary').getByText('1 de 17 pasos registrados',{exact:false}).waitFor();
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'pipeline mobile overflow');await page.setViewportSize({width:1280,height:850});
 await routeArea(page,'candidatos');
 assert.equal(await page.locator('#executive-pipeline button').count(),6);
