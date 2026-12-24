@@ -93,11 +93,12 @@ function mountReminders(anchor,context,rpc,openApplication){
   try{
    const {data,error}=await rpc('cl360_saas_agenda_reminder_snapshot',{p_workspace:c.workspace});
    const current=context();if(n!==gen||!current?.active||current.workspace!==c.workspace||current.user!==c.user)return;
-   if(error||data?.workspace_id!==c.workspace||!Array.isArray(data.reminders)||!Number.isSafeInteger(data.total))throw Error();
+   const validReminder=r=>r&&U.test(r.interview_id)&&U.test(r.application_id)&&Number.isFinite(Date.parse(r.due_at))&&Number.isFinite(Date.parse(r.starts_at))&&Date.parse(r.due_at)<Date.parse(r.starts_at)&&typeof r.full_name==='string'&&['new','contacted','interview','evaluation'].includes(r.stage);
+   if(error||data?.workspace_id!==c.workspace||!Array.isArray(data.reminders)||!Number.isSafeInteger(data.total)||data.total<0||data.reminders.length>100||data.reminders.length>data.total||!data.reminders.every(validReminder)||new Set(data.reminders.map(r=>r.interview_id)).size!==data.reminders.length)throw Error();
    info.textContent=data.total+' tareas internas pendientes; no se envían avisos automáticamente.';
-   for(const r of data.reminders){if(!U.test(r.application_id)||!Number.isFinite(Date.parse(r.due_at))||typeof r.full_name!=='string')continue;
+   for(const r of data.reminders){
     const b=document.createElement('button');b.type='button';b.textContent=(Date.parse(r.due_at)<=Date.now()?'Vencido · ':'')+r.full_name+' · '+new Date(r.due_at).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});
-    b.addEventListener('click',()=>openApplication(r));panel.append(b);
+    b.addEventListener('click',()=>{const next=context();if(n!==gen||!next?.active||next.workspace!==c.workspace||next.user!==c.user)return;openApplication(r);});panel.append(b);
    }
   }catch{if(n===gen)info.textContent='No se pudieron consultar recordatorios. La agenda habitual sigue disponible.';}
  }

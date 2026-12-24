@@ -14,13 +14,14 @@ function mount(context,rpc,catalog){
  let gen=0,period='week',inventory=null,daily=null,capacity=null,current=null;const staffingHost=el('section');staffingHost.hidden=true;staffingHost.className='staffing-coverage';by('counts').before(staffingHost);
  let periodVersion=0,legacy=null,canonicalTrend=null;
  const verifiedHost=el('section');verifiedHost.className='dashboard-period-metric';verifiedHost.hidden=true;verifiedHost.setAttribute('aria-live','polite');by('dashboard-period-metrics').after(verifiedHost);
- const portfolioHost=el('section');portfolioHost.className='dashboard-period-metric';portfolioHost.hidden=true;portfolioHost.setAttribute('aria-live','polite');verifiedHost.after(portfolioHost);
+ const qualityHost=el('section');qualityHost.className='dashboard-period-metric';qualityHost.hidden=true;qualityHost.setAttribute('aria-live','polite');verifiedHost.after(qualityHost);
+ const portfolioHost=el('section');portfolioHost.className='dashboard-period-metric';portfolioHost.hidden=true;portfolioHost.setAttribute('aria-live','polite');qualityHost.after(portfolioHost);
  const attentionHost=el('section');attentionHost.className='dashboard-period-metric';attentionHost.hidden=true;by('dashboard-priority-list').after(attentionHost);
 
  const names={day:'Hoy',week:'Semana',month:'Mes'};
  const same=(n,c)=>n===gen&&context()?.active&&context()?.workspace===c.workspace&&context()?.user===c.user&&context()?.role===c.role;
  function clearLegacy(){legacy=null;canonicalTrend=null;for(const id of ['dashboard-legacy-hero','dashboard-legacy-goal','dashboard-legacy-distribution','dashboard-trend-legend']){const n=by(id);if(n){n.replaceChildren();n.hidden=true;}}document.querySelector('.dashboard-grid')?.classList.remove('legacy-integrated-ready');for(const n of by('counts')?.querySelectorAll('[data-legacy-note]')||[])n.remove();}
- function clearMetrics(){for(const host of [verifiedHost,portfolioHost,attentionHost]){host.replaceChildren();host.hidden=true;}staffingHost.hidden=true;staffingHost.replaceChildren();clearLegacy();by('dashboard-period-label').textContent='Consultando periodo…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();by('dashboard-trend').replaceChildren(el('p','Consultando tendencia…'));}
+ function clearMetrics(){for(const host of [verifiedHost,qualityHost,portfolioHost,attentionHost]){host.replaceChildren();host.hidden=true;}staffingHost.hidden=true;staffingHost.replaceChildren();clearLegacy();by('dashboard-period-label').textContent='Consultando periodo…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();by('dashboard-trend').replaceChildren(el('p','Consultando tendencia…'));}
  function reset(){gen++;periodVersion++;period='week';inventory=daily=capacity=current=null;clearMetrics();by('dashboard-priority-list').replaceChildren(el('p','Consultando asignaciones y agenda…'));for(const b of by('dashboard-period').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.period===period));}
  function leave(){gen++;periodVersion++;current=null;clearMetrics();}
  function setInventory(data){inventory=int(data?.counts?.new)?data.counts.new:null;priority();}
@@ -91,7 +92,24 @@ function mount(context,rpc,catalog){
   attendance(root,'Resultados de entrevistas de cohorte',a.attended_interviews,a.no_show_interviews);
   metricValue(root,'Tareas pendientes',i.pending_tasks);metricValue(root,'Tareas vencidas',i.overdue_tasks);
   if(d.excluded_missing_creation_evidence)metricValue(root,'Filas excluidas por falta de evento inicial',d.excluded_missing_creation_evidence);
-  root.append(el('small','Contratos efectivos y coste publicitario atribuido: sin evidencia en esta fuente. No se suman a los registros previos.'));
+  root.append(el('small','Contratos efectivos y coste publicitario atribuido: sin evidencia en esta fuente. No se suman a los registros previos. Esta cohorte operativa puede incluir pruebas; consulta el indicador de calidad separado.'));
+ }
+ function qualityValid(d,c,from,until){
+  const q=d?.counts,r=d?.rates,ratio=(n,den,v)=>den===0?v===null:typeof v==='number'&&Number.isFinite(v)&&Math.abs(v-100*n/den)<=0.005001;
+  return verifiedEnvelope(d,c,'canonical_recruitment_quality_current_assignment')&&d.scope==='own_current_assignment'&&d.timezone===zone&&d.cohort_from===from&&d.cohort_until_exclusive===until&&d.qa_exclusion_status==='explicit_markers_only_unmarked_not_verified_real'&&int(d.qa_excluded_applications)&&int(d.excluded_missing_creation_evidence)&&
+   ['applications','people','consented_application_count','checklist_configured_application_count','checklist_complete_application_count','checklist_complete_people','contacted_people','scheduled_people','attended_people','hired_stage_people'].every(k=>int(q?.[k]))&&q.people<=q.applications&&q.consented_application_count<=q.applications&&q.checklist_configured_application_count<=q.consented_application_count&&q.checklist_complete_application_count<=q.checklist_configured_application_count&&q.checklist_complete_people<=q.checklist_complete_application_count&&q.checklist_complete_people<=q.people&&['contacted','scheduled','attended','hired_stage'].every(k=>q[k+'_people']<=q.people)&&
+   r&&ratio(q.contacted_people,q.people,r.contact_rate_people)&&ratio(q.scheduled_people,q.people,r.schedule_rate_people)&&ratio(q.attended_people,q.people,r.attendance_rate_people)&&ratio(q.hired_stage_people,q.people,r.hire_stage_rate_people)&&ratio(q.checklist_complete_application_count,q.checklist_configured_application_count,r.checklist_confirmation_rate_applications)&&d.human_viability_decisions===null&&d.viability_rate===null&&d.effective_contracts===null;
+ }
+ function drawQuality(d){
+  const root=qualityHost;root.hidden=false;root.replaceChildren(el('h3','Calidad del proceso · evidencia humana'));
+  if(!d){root.append(el('p','No fue posible verificar las métricas de calidad. Sin datos no significa cero.'));return;}
+  const q=d.counts,r=d.rates,rate=x=>x===null?'sin denominador':new Intl.NumberFormat('es-MX',{maximumFractionDigits:2}).format(x)+'%';
+  root.append(el('p','Mis asignaciones actuales · altas del periodo y eventos válidos hasta la consulta. Excluye '+d.qa_excluded_applications+' postulaciones marcadas como prueba y '+d.excluded_missing_creation_evidence+' sin evento inicial verificable. Sin marca de prueba no significa persona real verificada.'));
+  metricValue(root,'Postulaciones sin marca de prueba',q.applications);metricValue(root,'Personas registradas distintas sin marca de prueba',q.people);
+  for(const [label,n,x] of [['Contactado',q.contacted_people,r.contact_rate_people],['Entrevista programada',q.scheduled_people,r.schedule_rate_people],['Asistencia registrada',q.attended_people,r.attendance_rate_people],['Etapa de contratación registrada',q.hired_stage_people,r.hire_stage_rate_people]])root.append(el('p',label+': '+n+'/'+q.people+' · '+rate(x)));
+  metricValue(root,'Origen web con consentimiento vigente',q.consented_application_count);
+  root.append(el('p','Expedientes con todos los criterios confirmados por una persona: '+q.checklist_complete_application_count+'/'+q.checklist_configured_application_count+' postulaciones con perfil y origen vigente · '+rate(r.checklist_confirmation_rate_applications)+'. '+q.checklist_complete_people+' personas distintas con al menos un expediente completo.'));
+  root.append(el('small','Viabilidad confirmada por reclutador: sin indicador de decisión humana. Contrataciones efectivas: sin fuente verificada. Completar el expediente no determina viabilidad, aprobación ni contratación.'));
  }
  function portfolioValid(d,c,from,until){
   return verifiedEnvelope(d,c,'private_freelance_pipeline_recorded_v1')&&d.timezone===zone&&d.from_date===from&&d.until_exclusive===until&&d.verified_bank_receipts_mxn===null&&d.effective_contracts===null&&int(d.scope_count)&&int(d.distinct_people)&&Array.isArray(d.pipelines)&&d.pipelines.length===d.scope_count&&new Set(d.pipelines.map(x=>x.vacancy_id)).size===d.scope_count&&d.pipelines.every(x=>typeof x.code==='string'&&/^[A-Z0-9_-]{2,32}$/.test(x.code)&&typeof x.vacancy_id==='string'&&
@@ -106,7 +124,14 @@ function mount(context,rpc,catalog){
   for(const x of d.pipelines){const row=el('details');row.className='dashboard-attendance-source';row.append(el('summary',x.code+' · '+x.applications+' postulaciones · '+x.hired_stage+' etapas de contratación con hito'));row.append(el('p','Día 3: '+x.verified3+'/'+x.due3+' · Día 7: '+x.verified7+'/'+x.due7+' · Día 15: '+x.verified15+'/'+x.due15+' hitos registrados entre los vencidos. 0/0 = aún sin denominador.'));row.append(el('p','Marcadores de pago: '+x.recorded_markers+' · sin importe: '+x.markers_without_amount+' · ambiguos excluidos: '+x.ambiguous_markers+' · marcadores sin evidencia suficiente: '+x.unverified_markers+'.'));row.append(el('p','Ingreso: '+money(x.recorded_entry_mxn)+' · Permanencia: '+money(x.recorded_retention_mxn)+'.'));root.append(row);}
   root.append(el('small','Marcadores manuales del proceso: no acreditan cobro, saldo ni depósito bancario. No se calcula comisión por transcurrir el tiempo.'));
  }
- async function readVerified(n,c,p,v,anchor){const [from,until]=periodBounds(p,anchor),args={p_workspace:c.workspace,p_from:from,p_until:until};verifiedHost.hidden=false;verifiedHost.replaceChildren(el('p','Consultando cohorte canónica…'));portfolioHost.hidden=c.role!=='recruiter';portfolioHost.replaceChildren();
+ async function readQuality(n,c,v,from,until){
+  let response;try{response=await rpc('cl360_saas_recruitment_quality_report',{p_workspace:c.workspace,p_from:from,p_until:until});}catch{return;}
+  if(!same(n,c)||v!==periodVersion)return;
+  // Candidate SQL is intentionally deployed separately: missing/unavailable RPC must never block existing F7 or appear as zero.
+  if(response?.error){if(!['PGRST202','42883'].includes(response.error.code)&&response.error.code&&response.error.code!=='42501')drawQuality(null);return;}
+  drawQuality(qualityValid(response?.data,c,from,until)?response.data:null);
+ }
+ async function readVerified(n,c,p,v,anchor){const [from,until]=periodBounds(p,anchor),args={p_workspace:c.workspace,p_from:from,p_until:until};verifiedHost.hidden=false;verifiedHost.replaceChildren(el('p','Consultando cohorte canónica…'));portfolioHost.hidden=c.role!=='recruiter';portfolioHost.replaceChildren();qualityHost.hidden=true;qualityHost.replaceChildren();if(c.role==='recruiter')void readQuality(n,c,v,from,until);
   if(!portfolioHost.hidden)portfolioHost.append(el('p','Consultando portafolio privado…'));
   const safe=async name=>{try{const r=await rpc(name,args);return r?.error?null:r?.data}catch{return null}};
   const [cohort,portfolio]=await Promise.all([safe('cl360_saas_cohort_report'),c.role==='recruiter'?safe('cl360_saas_freelance_portfolio_report'):Promise.resolve(null)]);
