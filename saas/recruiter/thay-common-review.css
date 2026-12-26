@@ -1,0 +1,6 @@
+#thay-common-review .thay-review-card{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem;border:1px solid #d8e4ed;border-radius:.8rem;padding:1rem;margin:.6rem 0;background:#f9fcfe}
+#thay-common-review .thay-review-card strong{flex:1 1 100%;color:#173b56}
+#thay-common-review .thay-review-card p{flex:1 1 100%;margin:0;color:#42576a;font-size:.9rem;line-height:1.4}
+#thay-common-review .thay-review-card input{flex:1 1 100%;min-width:0;font-size:.85rem;padding:.55rem;border:1px solid #c3d6e2;border-radius:.4rem;background:white}
+#thay-common-review button{min-height:2.6rem;white-space:normal}
+#thay-common-review[hidden]{display:none}
