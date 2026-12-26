@@ -5,6 +5,7 @@ const kinds={access:'Acceso',rectification:'Rectificación',cancellation:'Cancel
 const states={received:'Recibida',restricted_review:'Verificada · restringida',response_recorded:'Respuesta registrada',closed:'Cerrada · bloqueo conservado'};
 const outcomes={granted:'Procedente',partial:'Parcialmente procedente',denied:'No procedente',withdrawn:'Desistimiento'};
 const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+function validScopes(v){return Array.isArray(v)&&v.length<=100&&new Set(v.map(x=>x?.workspace_id)).size===v.length&&v.every(x=>x&&uuid(x.workspace_id)&&typeof x.slug==='string'&&/^[a-z0-9-]{1,100}$/.test(x.slug));}
 function validCases(v){return Array.isArray(v)&&v.length<=200&&new Set(v.map(x=>x?.request_id)).size===v.length&&v.every(x=>x&&uuid(x.request_id)&&uuid(x.conversation_id)&&has(kinds,x.kind)&&has(states,x.state)&&date(x.received_at)&&(x.hold_request_id===null||uuid(x.hold_request_id))&&typeof x.internal_attention==='boolean'&&(x.outcome===null||has(outcomes,x.outcome))&&(x.verified_at===null||date(x.verified_at))&&(x.response_at===null||date(x.response_at))&&(x.closed_at===null||date(x.closed_at)));}
 function validRetention(v){return Array.isArray(v)&&v.length<=200&&new Set(v.map(x=>x?.conversation_id)).size===v.length&&v.every(x=>x&&uuid(x.conversation_id)&&date(x.last_activity)&&x.review_required===true&&x.legacy_and_backup_review_required===true&&x.eligible_for_deletion===false);}
 function text(tag,value=''){const n=document.createElement(tag);n.textContent=value;return n;}
@@ -14,28 +15,43 @@ const fmt=v=>date(v)?new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeSty
 const localTime=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 function mount({trigger,dialog,host,context,rpc,selectedChat,openChat}){
  if(!trigger||!dialog||!host||typeof rpc!=='function')return null;
- let generation=0,scope=null,view=0,authorized=false,busy=false,uncertain=null,cases=[],retention=[],page=0,retPage=0;
+ let generation=0,scope=null,scopes=[],view=0,authorized=false,busy=false,uncertain=null,cases=[],retention=[],page=0,retPage=0;
  const current=()=>{const c=context();return c?.active===true&&uuid(c.user)&&uuid(c.workspace)?{user:c.user,workspace:c.workspace}:null};
- const same=(g,c)=>{const n=current();return !!n&&g===generation&&n.user===c?.user&&n.workspace===c?.workspace&&scope?.user===c.user&&scope?.workspace===c.workspace;};
+ const same=(g,c)=>{const n=current();return !!n&&g===generation&&n.user===c?.user&&n.workspace===c?.baseWorkspace&&scope?.user===c.user&&scope?.workspace===c.workspace;};
  const visible=(g,c,v)=>same(g,c)&&authorized&&dialog.open&&v===view;
  function clearView(){view++;busy=false;cases=[];retention=[];page=retPage=0;host.replaceChildren();}
- function reset(){generation++;authorized=false;scope=null;uncertain=null;trigger.hidden=true;clearView();if(dialog.open)dialog.close();}
+ function reset(){generation++;authorized=false;scope=null;scopes=[];uncertain=null;trigger.hidden=true;clearView();if(dialog.open)dialog.close();}
  dialog.addEventListener('close',clearView);
  async function probe(){
   const c=current();if(!c){reset();return;}
-  if(scope?.user===c.user&&scope?.workspace===c.workspace&&authorized)return;
-  reset();scope=c;const g=generation;
-  try{const r=await rpc('cl360_thay_privacy_case_queue',{p_workspace:c.workspace,p_limit:1});if(!same(g,c))return;if(!r?.error&&validCases(r?.data)){authorized=true;trigger.hidden=false;}}catch{if(same(g,c))reset();}
+  if(scope?.user===c.user&&scope?.baseWorkspace===c.workspace&&authorized)return;
+  reset();scope={...c,baseWorkspace:c.workspace};const g=generation,base=scope;
+  try{
+   const r=await rpc('cl360_thay_privacy_scopes',{});if(!same(g,base))return;
+   if(!r?.error&&validScopes(r?.data)){
+    scopes=r.data;if(!scopes.length)return;
+    const target=scopes.find(x=>x.workspace_id===c.workspace)??scopes[0];
+    scope={...base,workspace:target.workspace_id};
+   }else if(r?.error){
+    // Compatibility while the new RPC has not yet been installed: verify only the current workspace.
+    const q=await rpc('cl360_thay_privacy_case_queue',{p_workspace:c.workspace,p_limit:1});if(!same(g,base)||q?.error||!validCases(q?.data))return;
+    scopes=[{workspace_id:c.workspace,slug:'empresa-actual'}];
+   }else return;
+   authorized=true;trigger.hidden=false;
+  }catch{if(same(g,base))reset();}
  }
  function label(value,input){const l=text('label');l.append(text('span',value),input);return l;}
  const fail=(status,message)=>{if(status)status.textContent=message;};
- async function chat(id,g,c,v,status){if(!visible(g,c,v)||busy||!uuid(id))return;busy=true;try{const opened=await openChat(id,c);if(!visible(g,c,v))return;if(opened){dialog.close();return;}fail(status,'No se encontró esta conversación en tu bandeja autorizada. No cambies asignaciones para acceder.');}catch{if(visible(g,c,v))fail(status,'No se pudo verificar el chat.');}finally{if(visible(g,c,v))busy=false;}}
+ async function chat(id,g,c,v,status){if(!visible(g,c,v)||busy||!uuid(id)||c.workspace!==c.baseWorkspace)return;busy=true;try{const opened=await openChat(id,c);if(!visible(g,c,v))return;if(opened){dialog.close();return;}fail(status,'No se encontró esta conversación en tu bandeja autorizada. No cambies asignaciones para acceder.');}catch{if(visible(g,c,v))fail(status,'No se pudo verificar el chat.');}finally{if(visible(g,c,v))busy=false;}}
  function render(g,c,v){
   if(!visible(g,c,v))return;host.replaceChildren();
   const intro=text('p','Área restringida. Registra y revisa solicitudes de datos; no envía mensajes, no borra expedientes y no libera bloqueos.');
   const status=text('p','');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const refresh=button('Actualizar registros',()=>{if(!busy)void refreshQueues(g,c,v);});
-  host.append(intro,refresh,status);
+  const chooser=text('select');chooser.disabled=busy||!!uncertain;options(chooser,Object.fromEntries(scopes.map(x=>[x.workspace_id,x.slug==='gc-seguridad-privada-rh'?'G&C Seguridad Privada':x.slug==='conexion-laboral-360'?'CL360 Martínez':x.slug.replaceAll('-',' ')])));chooser.value=c.workspace;
+  chooser.addEventListener('change',()=>{if(!visible(g,c,v)||busy||uncertain||!scopes.some(x=>x.workspace_id===chooser.value))return;const target=chooser.value;clearView();scope={...c,workspace:target};void refreshQueues(g,scope,view);});
+  host.append(label('Ámbito exclusivo de privacidad',chooser),intro,refresh,status);
+  if(c.workspace!==c.baseWorkspace)host.append(text('p','Acceso delegado solo para privacidad. No permite abrir la bandeja ni cambiar asignaciones de reclutamiento.'));
   const form=text('form');form.className='privacy-case-form';const convo=text('input');convo.required=true;convo.maxLength=36;convo.placeholder='Referencia interna de la conversación';convo.autocomplete='off';convo.spellcheck=false;
   const selected=selectedChat?.();if(selected?.workspace===c.workspace&&uuid(selected.id))convo.value=selected.id;
   const kind=text('select');options(kind,kinds);const received=text('input');received.type='datetime-local';received.required=true;received.value=localTime();
@@ -62,7 +78,7 @@ function mount({trigger,dialog,host,context,rpc,selectedChat,openChat}){
   if(!cap.length)caseWrap.append(text('p','No hay solicitudes registradas.'));
   for(const row of cap.slice(page*5,page*5+5)){
    const card=text('article');card.className='privacy-case-card';card.append(text('strong',kinds[row.kind]+' · '+states[row.state]),text('small','Folio '+row.request_id+' · '+fmt(row.received_at)),text('p',row.internal_attention?'Requiere atención interna.':row.outcome?'Respuesta: '+outcomes[row.outcome]:'Pendiente de trámite.'));
-   card.append(button('Abrir conversación',()=>void chat(row.conversation_id,g,c,v,status)));
+   if(c.workspace===c.baseWorkspace)card.append(button('Abrir conversación',()=>void chat(row.conversation_id,g,c,v,status)));
    if(row.state==='received')card.append(button('Verificar y restringir',()=>void mutate(row,'verify',null,'restricted_review','Confirma que verificaste la identidad de la persona por canal seguro (o la revisión de conservación por el responsable). Se bloquearán nuevas respuestas; no se elimina información.')));
    if(row.state==='restricted_review'){const sel=text('select');options(sel,outcomes);card.append(label('Determinación registrada',sel),button('Registrar respuesta manual',()=>void mutate(row,'record_manual_response',sel.value,'response_recorded','¿Confirmas que la respuesta ya fue comunicada por el responsable a través del canal seguro? Este botón no envía nada.')));}
    if(row.state==='response_recorded')card.append(button('Cerrar trámite manual',()=>void mutate(row,'close_manual_case',null,'closed','¿Confirmas que revisaste y completaste las actuaciones aplicables fuera de esta pantalla? El bloqueo se conserva y no se borra nada.')));
@@ -72,7 +88,7 @@ function mount({trigger,dialog,host,context,rpc,selectedChat,openChat}){
   host.append(caseWrap);
   const ret=text('section');ret.className='privacy-case-list';ret.append(text('h3','Revisión de conservación · '+retention.length),text('p','Actividad de 30 días o más. Debes comprobar también expedientes anteriores, respaldos y obligaciones. Ninguna fila significa autorización para eliminar.'));
   if(!retention.length)ret.append(text('p','No se encontraron revisiones pendientes en este ámbito.'));
-  for(const row of retention.slice(retPage*5,retPage*5+5)){const card=text('article');card.className='privacy-case-card';card.append(text('strong','Pendiente de revisión'),text('small','Última actividad: '+fmt(row.last_activity)),button('Abrir conversación',()=>void chat(row.conversation_id,g,c,v,status)),button('Preparar folio de revisión',()=>{if(visible(g,c,v)&&!busy){convo.value=row.conversation_id;kind.value='retention_review';form.scrollIntoView?.({block:'start'});convo.focus?.();}}));ret.append(card);}
+  for(const row of retention.slice(retPage*5,retPage*5+5)){const card=text('article');card.className='privacy-case-card';card.append(text('strong','Pendiente de revisión'),text('small','Última actividad: '+fmt(row.last_activity)));if(c.workspace===c.baseWorkspace)card.append(button('Abrir conversación',()=>void chat(row.conversation_id,g,c,v,status)));card.append(button('Preparar folio de revisión',()=>{if(visible(g,c,v)&&!busy){convo.value=row.conversation_id;kind.value='retention_review';form.scrollIntoView?.({block:'start'});convo.focus?.();}}));ret.append(card);}
   if(retention.length>5)ret.append(pager(retPage,retention.length,()=>{if(!busy&&retPage>0){retPage--;render(g,c,v)}},()=>{if(!busy&&(retPage+1)*5<retention.length){retPage++;render(g,c,v)}}));
   host.append(ret);
  }
@@ -86,5 +102,5 @@ function mount({trigger,dialog,host,context,rpc,selectedChat,openChat}){
  trigger.onclick=()=>{if(!authorized||!same(generation,scope)||typeof dialog.showModal!=='function')return;clearView();dialog.showModal();void refreshQueues(generation,scope,view);};
  return {probe,reset};
 }
-window.cl360PrivacyAdmin={mount,validCases,validRetention};
+window.cl360PrivacyAdmin={mount,validCases,validRetention,validScopes};
 })();
