@@ -1,4 +1,4 @@
-const {chromium}=require('playwright');const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');
+let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require('playwright-core'));}const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');
 const root=path.join(__dirname,'..'),source=fs.readFileSync(path.join(root,'saas/recruiter/privacy-admin.js'),'utf8'),css=fs.readFileSync(path.join(root,'saas/recruiter/privacy-admin.css'),'utf8');
 const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
