@@ -10,6 +10,7 @@
  const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
  const stages = new Set(['new','contacted','interview','evaluation','hired','closed']);
  const web = new Set(['web_qualtia','web_liverpool','web_freelance','web_gc']);
+ const portalSource='thay_private_portal'; const consentedSource=s=>web.has(s)||s===portalSource;
  const statuses = new Set(['scheduled','confirmed','attended','no_show','cancelled']);
  const row = (id,label,state,detail) => ({id,label,state,detail});
  const pending = (id,label,detail='Aún sin registro verificado.')=>row(id,label,'pending',detail);
@@ -27,7 +28,7 @@
  }
  function intakeState(raw,a){
   if(!raw||raw.application_id!==a.id||!Array.isArray(raw.sources))return null;
-  if(raw.sources.some(s=>!s||!(web.has(s.source)||s.source==='messenger_link')||!timestamp(s.received_at)||!timestamp(s.recorded_at)||!(s.revoked_at==null||timestamp(s.revoked_at))||(web.has(s.source)&&!(typeof s.notice_version==='string'&&s.notice_version.trim()))))return null;
+  if(raw.sources.some(s=>!s||!(consentedSource(s.source)||s.source==='messenger_link')||!timestamp(s.received_at)||!timestamp(s.recorded_at)||!(s.revoked_at==null||timestamp(s.revoked_at))||(consentedSource(s.source)&&!(typeof s.notice_version==='string'&&s.notice_version.trim()))||(s.source===portalSource&&(!timestamp(s.preinterview_completed_at)||Date.parse(s.preinterview_completed_at)>Date.parse(s.received_at)))))return null;
   return raw.sources;
  }
  function interviewState(raw,a,workspace){
@@ -56,7 +57,8 @@
   const entered=hist?.find(e=>e.version===1&&e.before_stage==null&&e.after_stage==='new');
   const contact=hist?.find(e=>e.after_stage==='contacted');
   const hired=hist?.find(e=>e.after_stage==='hired');
-  const intake=sources?.filter(s=>web.has(s.source)&&s.revoked_at==null).sort((x,y)=>Date.parse(y.recorded_at)-Date.parse(x.recorded_at))[0];
+  const portal=sources?.find(s=>s.source===portalSource&&s.revoked_at==null);
+  const intake=sources?.filter(s=>consentedSource(s.source)&&s.revoked_at==null).sort((x,y)=>Date.parse(y.recorded_at)-Date.parse(x.recorded_at))[0];
   const activeMessenger=sources?.find(s=>s.source==='messenger_link'&&s.revoked_at==null);
   const active=agenda?.rows.filter(i=>i.status==='scheduled'||i.status==='confirmed')||[];
   const attended=agenda?.rows.find(i=>i.status==='attended'&&timestamp(i.outcome_at));
@@ -68,11 +70,12 @@
    contact?verified('contacted','Contacto registrado','Etapa registrada · '+date(contact.occurred_at)):
     a.stage==='contacted'?verified('contacted','Contacto registrado','Etapa actual confirmada por la cartera.'):
     hist?pending('contacted','Contacto registrado','La etapa no aparece en los eventos disponibles.'):review('contacted','Contacto registrado','Historial no verificable. Actualiza antes de continuar.'),
-   feeds.coreOnly===true?pending('intake','Recepción digital registrada','Origen digital aún no conectado a este expediente.'):intake?verified('intake','Recepción digital registrada','Recepción web acreditada (no equivale a entrevista concluida) · '+date(intake.received_at)):
+   feeds.coreOnly===true?pending('intake','Recepción digital registrada','Origen digital aún no conectado a este expediente.'):intake?verified('intake','Recepción digital registrada',(intake.source===portalSource?'Registro privado THAY con consentimiento · ':'Recepción web acreditada (no equivale a entrevista concluida) · ')+date(intake.received_at)):
     sources===null?review('intake','Recepción digital registrada','No se pudo verificar el origen.'):
     activeMessenger?pending('intake','Recepción digital registrada','Vínculo de Messenger confirmado; no prueba entrevista ni consentimiento.'):
-    sources.some(s=>web.has(s.source)&&s.revoked_at!=null)?review('intake','Recepción digital registrada','Recepción anterior revocada; no se acredita autorización vigente.'):
+    sources.some(s=>consentedSource(s.source)&&s.revoked_at!=null)?review('intake','Recepción digital registrada','Recepción anterior revocada; no se acredita autorización vigente.'):
     pending('intake','Recepción digital registrada','Sin recepción web acreditada.'),
+   portal?verified('preinterview','Preentrevista concluida','Entrevista THAY acreditada · '+date(portal.preinterview_completed_at)+'; pendiente de revisión RH.'):
    feeds.preinterview?.application_id===a.id&&feeds.preinterview.preinterview?.notice_version==='eterni-freelance-interview-v2'&&timestamp(feeds.preinterview.preinterview.completed_at)?verified('preinterview','Preentrevista concluida','Entrevista guiada registrada · '+date(feeds.preinterview.preinterview.completed_at)+'; pendiente de revisión RH.'):
    pending('preinterview','Preentrevista concluida','Sin registro durable de conclusión; la recepción web sola no la demuestra.'),
    (feeds.coreOnly===true||feeds.dossierDeferred===true)?pending('dossier','Expediente validado por RH','Checklist verificado disponible en una próxima integración.'):dossier===null?review('dossier','Expediente validado por RH','No se pudo comprobar el expediente de requisitos.'):
@@ -103,11 +106,12 @@
  function compact(a,feeds={}){
   if(!validApplication(a))return [];
   const sources=intakeState(feeds.intake,a);
-  const intake=sources?.some(s=>web.has(s.source)&&s.revoked_at==null);
-  const revoked=sources?.some(s=>web.has(s.source)&&s.revoked_at!=null);
-  const pre=feeds.preinterview?.application_id===a.id&&feeds.preinterview.preinterview?.notice_version==='eterni-freelance-interview-v2'&&timestamp(feeds.preinterview.preinterview.completed_at);
+  const portal=sources?.find(s=>s.source===portalSource&&s.revoked_at==null);
+  const intake=sources?.some(s=>consentedSource(s.source)&&s.revoked_at==null);
+  const revoked=sources?.some(s=>consentedSource(s.source)&&s.revoked_at!=null);
+  const pre=!!portal||feeds.preinterview?.application_id===a.id&&feeds.preinterview.preinterview?.notice_version==='eterni-freelance-interview-v2'&&timestamp(feeds.preinterview.preinterview.completed_at);
   return [
-   row('intake','Recepción web',intake?'verified':revoked?'review':feeds.loaded&&sources===null?'review':'pending',intake?'Recepción acreditada; no demuestra una entrevista concluida.':'Sin recepción web comprobada.'),
+   row('intake',portal?'Registro THAY':'Recepción web',intake?'verified':revoked?'review':feeds.loaded&&sources===null?'review':'pending',portal?'Registro privado y consentimiento acreditados.':intake?'Recepción acreditada; no demuestra una entrevista concluida.':'Sin recepción comprobada.'),
    row('preinterview','Preentrevista THAY',pre?'verified':'pending',pre?'Conclusión acreditada; pendiente de revisión RH.':'Sin conclusión durable comprobada.'),
    row('registered','En cartera','verified','Postulación registrada.'),
    row('stage',stageNames[a.stage],a.stage==='closed'?'closed':'current','Etapa actual de la cartera; no implica actuación de THAY.')

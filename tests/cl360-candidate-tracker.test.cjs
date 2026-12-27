@@ -44,7 +44,7 @@ test('no RPC on hidden/non-candidate area',async()=>{const host=doc.createElemen
 
 test('opaque web receipt ID remains internal and unused by tracker',()=>{const r=result(app(),feed({intake:{application_id:aid,sources:[source('web_gc',{receipt_id:'opaque-test-id'})]}}));assert.equal(states(r).intake,'verified');assert.doesNotMatch(JSON.stringify(r),/opaque-test-id/);});
 test('production mode never pretends unavailable digital evidence or dossier exists',()=>{const r=result(app(),feed({coreOnly:true,intake:{application_id:aid,sources:[source()]},dossier:{workspace_id:ws,application_id:aid,profileRevision:1,requiredCount:1,humanConfirmedCount:1,outstandingCount:0,documentationComplete:true,items:[{key:'relevant_experience',state:'human_confirmed',sequence:1,noticeVersion:'qual-intake-v3',reviewMethod:'human_interview'}]}}));assert.equal(states(r).intake,'pending');assert.equal(states(r).preinterview,'pending');assert.equal(states(r).dossier,'pending')});
-test('integration accesses only authorized candidate details, not legacy or mirrored inbox',()=>{const fs=require('node:fs'),path=require('node:path');const js=fs.readFileSync(path.join(__dirname,'../saas/recruiter/recruiter.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../saas/recruiter/index.html'),'utf8');assert.match(js,/meta\.prepend\(tracker\)/);assert.match(js,/visible:\(\)=>detail\.open/);assert.match(js,/window\.cl360CandidateTracker\.clear\(tracker\)/);assert.match(html,/candidate-tracker\.js\?v=progress1" defer><\/script>.*<script src="recruiter\.js\?v=/)});
+test('integration accesses only authorized candidate details, not legacy or mirrored inbox',()=>{const fs=require('node:fs'),path=require('node:path');const js=fs.readFileSync(path.join(__dirname,'../saas/recruiter/recruiter.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../saas/recruiter/index.html'),'utf8');assert.match(js,/meta\.prepend\(tracker\)/);assert.match(js,/visible:\(\)=>detail\.open/);assert.match(js,/window\.cl360CandidateTracker\.clear\(tracker\)/);assert.match(html,/candidate-tracker\.js\?v=(?:progress1|pipeline1)" defer><\/script>.*<script src="recruiter\.js\?v=/)});
 
 test('compact dots show actual stage independently from THAY evidence',()=>{
  let xs=tracker.compact(app('evaluation',4));assert.deepEqual(xs.map(x=>x.state),['pending','pending','verified','current']);assert.equal(xs[3].label,'Evaluación');
@@ -73,4 +73,20 @@ test('compact evidence ignores stale workspace',async()=>{
 test('compact evidence is loaded only in the candidate area',async()=>{
  const host=doc.createElement('div');let calls=0;
  assert.equal(await tracker.loadCompact(host,{application:app(),context:()=>({...ctx(),area:'agenda'}),rpc:async()=>{calls++}}),false);assert.equal(calls,0);
+});
+
+test('THAY portal origin verifies preinterview and consent only, never hiring or documentation',()=>{
+ const p=source('thay_private_portal',{preinterview_completed_at:'2026-12-24T01:59:00Z'});
+ const out=tracker.derive(app(),ws,feed({intake:{application_id:aid,sources:[p]}}));
+ const by=Object.fromEntries(out.steps.map(x=>[x.id,x]));
+ assert.equal(by.intake.state,'verified');assert.match(by.intake.detail,/Registro privado THAY/);
+ assert.equal(by.preinterview.state,'verified');assert.equal(by.dossier.state,'pending');assert.equal(by.hired.state,'pending');
+ const dots=tracker.compact(app(),{intake:{application_id:aid,sources:[p]},loaded:true});
+ assert.equal(dots[0].label,'Registro THAY');assert.equal(dots[0].state,'verified');assert.equal(dots[1].state,'verified');assert.equal(dots[3].state,'current');
+});
+test('THAY evidence with no notice, future completion or revoked receipt cannot show green dots',()=>{
+ for(const p of [source('thay_private_portal'),source('thay_private_portal',{notice_version:null,preinterview_completed_at:D}),source('thay_private_portal',{preinterview_completed_at:'2026-12-24T03:00:00Z'}),source('thay_private_portal',{preinterview_completed_at:D,revoked_at:D})]){
+  const dots=tracker.compact(app(),{intake:{application_id:aid,sources:[p]},loaded:true});
+  assert.notEqual(dots[0].state,'verified');assert.notEqual(dots[1].state,'verified');
+ }
 });
