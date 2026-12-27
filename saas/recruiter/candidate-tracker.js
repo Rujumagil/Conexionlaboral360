@@ -51,6 +51,39 @@
    raw.items.filter(i=>i.state==='human_confirmed').length!==raw.humanConfirmedCount)return null;
   return raw;
  }
+ // A single next human action, based only on the already-authorized evidence.
+ // This is a workflow hint, never an eligibility assessment or a stage mutation.
+ function nextAction(a,steps,agenda,dossier,now=Date.now()){
+  const by=Object.fromEntries(steps.map(s=>[s.id,s.state]));
+  const make=(code,label,detail,state='pending')=>({code,label,detail,state});
+  if(a.stage==='closed')return make('closed','Expediente cerrado','Consulta el historial; no se genera seguimiento automático.','done');
+  if(a.stage==='hired')return by.hired==='verified'?
+   make('hired','Contratación registrada','Consulta el historial de incorporación. No se infiere la contratación de otros candidatos.','done'):
+   make('verify_hiring','Verificar contratación','Confirma el evento de contratación en el historial antes de reportarla.','review');
+  if(by.intake==='review')return make('verify_origin','Revisar origen y autorización','No uses los datos de una recepción revocada o no verificable. Revisa el aviso y el origen antes de continuar.','review');
+  if(!agenda||!agenda.full)return make('verify_agenda','Verificar agenda','Actualiza los registros de la cita antes de proponer otra; la información disponible es parcial.','review');
+  const current=agenda.rows.find(i=>i.status==='scheduled'||i.status==='confirmed');
+  if(current){
+   if(Date.parse(current.starts_at)<=now)return make('verify_outcome','Revisar resultado de la cita','Verifica si se realizó y registra asistencia, inasistencia o reprogramación cuando corresponda.','review');
+   if(current.status==='scheduled')return make('confirm_appointment','Confirmar cita programada','Consulta la agenda y confirma con la persona por un canal autorizado.');
+   return make('await_appointment','Cita confirmada','Da seguimiento a la cita ya confirmada; evita duplicar el agendamiento.');
+  }
+  const latest=agenda.rows[0];
+  if(latest&&(latest.status==='no_show'||latest.status==='cancelled'))return make('reschedule_review','Revisar cita anterior','La última cita figura como inasistencia o cancelada. Contacta a la persona si procede y acuerda una nueva fecha.','review');
+  if(latest?.status==='attended'&&!timestamp(latest.outcome_at))return make('verify_outcome','Verificar asistencia','La fecha del resultado no está comprobada. Revisa la agenda.','review');
+  if(by.contacted==='review')return make('verify_history','Verificar historial de contacto','Actualiza los registros antes de dar por hecho el contacto.','review');
+  if(by.contacted!=='verified'&&a.stage==='new')return make('contact','Registrar contacto','Si no está registrado, realiza el contacto por un canal autorizado y registra el resultado.');
+  if(by.preinterview!=='verified'&&by.intake==='verified')return make('review_preinterview','Revisar preentrevista','Comprueba las respuestas registradas o completa la entrevista con la persona; no es un rechazo.');
+  if(!dossier)return make('verify_dossier','Verificar expediente','No se pudo consultar el checklist autorizado. Actualiza el expediente antes de continuar.','review');
+  if(dossier.requiredCount===0)return make('configure_dossier','Configurar requisitos de la vacante','Revisa y publica el checklist de requisitos desde el expediente o Vacantes.');
+  if(!dossier.documentationComplete){
+   if(dossier.canReview===false)return make('review_authorization','Revisar autorización del expediente','El checklist está visible pero no se acredita autorización para registrar evidencia.','review');
+   return make('complete_dossier','Revisar requisitos pendientes',dossier.outstandingCount+' requisito(s) por confirmar por RH. No se considera una decisión de contratación.',by.dossier==='review'?'review':'pending');
+  }
+  if(by.attendance==='verified')return make('human_evaluation','Registrar evaluación humana','Revisa la entrevista y el expediente. Solo RH decide y registra la contratación o el seguimiento.');
+  if(by.attendance==='review')return make('verify_outcome','Verificar asistencia','La evidencia de la cita no es completa; revisa el historial.','review');
+  return make('schedule','Coordinar siguiente cita','El checklist consta revisado, no existe una cita activa y la agenda completa está disponible. Verifica disponibilidad y acuerda una cita con la persona.');
+ }
  function derive(a,workspace,feeds={}){
   if(!validApplication(a)||!uuid.test(workspace||''))return {valid:false,steps:[],notice:'No se pudo verificar esta postulación.'};
   const hist=historyState(feeds.history,a),sources=intakeState(feeds.intake,a),agenda=interviewState(feeds.interviews,a,workspace),dossier=dossierState(feeds.dossier,a,workspace);
@@ -96,7 +129,7 @@
     a.stage==='closed'?review('hired','Contratación registrada','Expediente cerrado; no se acredita contratación.'):
     pending('hired','Contratación registrada','Decisión final y registro a cargo de RH.')
   ];
-  return {valid:true,steps,notice:'Cada punto refleja solo registros disponibles; no es una calificación ni una decisión automática. Si una fase no aplica o está sin evidencia, permanece sin confirmar.'};
+  return {valid:true,steps,nextAction:nextAction(a,steps,agenda,(feeds.coreOnly===true||feeds.dossierDeferred===true)?null:dossier,Number.isFinite(feeds.nowMs)?feeds.nowMs:Date.now()),notice:'Cada punto refleja solo registros disponibles; no es una calificación ni una decisión automática. Si una fase no aplica o está sin evidencia, permanece sin confirmar.'};
  }
  const labels={verified:'Verificado',pending:'Pendiente',review:'Requiere revisión'};
  function el(doc,tag,className,text){const n=doc.createElement(tag);if(className)n.className=className;if(text!=null)n.textContent=text;return n;}
@@ -166,6 +199,12 @@
    li.append(dot,name,state,detail);list.append(li);
   }
   host.append(list);
+  if(result.nextAction){
+   const action=result.nextAction,section=el(doc,'section','tracker-next-action tracker-next-'+action.state);
+   section.setAttribute('aria-label','Siguiente acción sugerida');
+   section.append(el(doc,'span','tracker-next-kicker','Siguiente acción sugerida'),el(doc,'strong','tracker-next-title',action.label),el(doc,'p','tracker-next-detail',action.detail));
+   host.append(section);
+  }
  }
  function renderDossierEditor(host,raw,{app,ws,rpc,current,reload}){
   const d=dossierState(raw,app,ws);

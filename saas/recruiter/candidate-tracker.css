@@ -25,3 +25,11 @@
 .progress-closed .cl360-progress-dot{background:#a02d38;color:#fff;border-color:#a02d38}
 .cl360-progress-label{overflow-wrap:anywhere}
 @media(max-width:480px){.cl360-progress-dots{gap:.4rem .65rem}.cl360-progress-dot-item{font-size:.77rem}}
+
+/* Next human action: visible, accessible and independent of the stage writer. */
+.cl360-tracker .tracker-next-action{box-sizing:border-box;display:grid;gap:.25rem;min-width:0;margin:.75rem 0 0;padding:.75rem .85rem;border:1px solid #b9d5e4;border-left:4px solid #236485;border-radius:.7rem;background:#eff7fb;color:#183449}
+.cl360-tracker .tracker-next-review{background:#fff7e8;border-color:#e9c482;border-left-color:#9a5a00}
+.cl360-tracker .tracker-next-done{background:#eef8f1;border-color:#a9d4b6;border-left-color:#176e41}
+.cl360-tracker .tracker-next-kicker{font-size:.72rem;font-weight:700;letter-spacing:.035em;color:#3b5869}
+.cl360-tracker .tracker-next-title{font-size:.94rem;line-height:1.25;overflow-wrap:anywhere}
+.cl360-tracker .tracker-next-detail{font-size:.8rem;line-height:1.4;margin:0;color:#3b5869;overflow-wrap:anywhere}
