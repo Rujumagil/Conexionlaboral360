@@ -8,6 +8,8 @@ on:
       - 'saas/alta/**'
       - tests/cl360-trial-oauth.test.mjs
       - assets/cl360-commercial.*
+      - assets/cl360-adre-*
+      - tests/cl360-adre-public.test.mjs
       - assets/cl360-agentic-flow.js
       - vacantes/index.html
       - assets/cl360-public-jobs.mjs
@@ -31,4 +33,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test tests/cl360-commercial-home.test.mjs tests/cl360-thay-demo.test.mjs tests/cl360-public-jobs.test.mjs tests/cl360-trial-oauth.test.mjs tests/cl360-publicar-vacante.test.mjs
+      - run: node --test tests/cl360-commercial-home.test.mjs tests/cl360-adre-public.test.mjs tests/cl360-thay-demo.test.mjs tests/cl360-public-jobs.test.mjs tests/cl360-trial-oauth.test.mjs tests/cl360-publicar-vacante.test.mjs

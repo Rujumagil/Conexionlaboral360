@@ -11,7 +11,11 @@ test("commercial homepage is for businesses, without application forms or candid
   assert.match(home, /Plataforma para empresas y agencias/);
   assert.match(home, /Diagnóstico|diagnóstico empresarial/);
   assert.doesNotMatch(home, /type="tel"|tel:|wa\.me|supabase\.co|cl360_jobs|Astrid/);
-  assert.equal((home.match(/<form\b/g)||[]).length,1);
+  assert.equal((home.match(/<form\b/g)||[]).length,2);
+  const chat=home.match(/<form class="adre-form" method="dialog" autocomplete="off">([\s\S]*?)<\/form>/);
+  assert.ok(chat,"ADRE chat is local-only");
+  assert.doesNotMatch(chat[1],/name=|type="tel"|type="email"|type="file"|action=/);
+  assert.match(home,/<form id="buscador-portada"/);
   assert.match(home, /datos ficticios/);
   assert.match(home, /Las decisiones siguen en manos de las personas/);
 });
