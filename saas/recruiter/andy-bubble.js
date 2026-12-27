@@ -11,6 +11,7 @@
   if(/\b(thay|conocimiento|faq|respuestas|capacitacion)\b/.test(v)&&/\b(ensenar|ensenarle|entrenar|entrenarla|capacitar|capacitarla|educar|educarla|aprender|aprenda|preparar|mejorar|respuestas|conocimiento|faq|preguntas)\b/.test(v))choices.add('knowledge');
   if(/\b(borradores?|revisar|aprobar)\b/.test(v)&&!/\b(prioridades|pendientes|agenda|tareas)\b/.test(v)&&!/\b(ensenar|entrenar|capacitar|educar)\b/.test(v))choices.add('work');
   if(/\b(vacante|vacantes|puesto|oferta)\b/.test(v)&&/\b(crear|nueva|nuevo|publicar|alta|registrar|agregar|preparar)\b/.test(v)&&!/\b(borrador|borradores|revisar|aprobar)\b/.test(v))choices.add('vacancy');
+  if(/\b(vacante|vacantes|puesto|ficha)\b/.test(v)&&/\b(modificar|editar|actualizar|corregir|cambiar)\b/.test(v)&&!choices.has('knowledge'))choices.add('edit');
   return choices.size===1?[...choices][0]:null;
  }
  function mount(context,navigate,changed){
@@ -31,11 +32,11 @@
   function choose(which){
    if(!same(bound,scope())||!dialog.open)return;
    if(which==='prioridades'){const hadUpdate=updated;updated=false;close({notify:false,focus:false});unload();navigate('prioridades');if(hadUpdate)changed?.();return;}
-   if(!['vacancy','knowledge','work'].includes(which))return;
+   if(!['vacancy','edit','knowledge','work'].includes(which))return;
    if(task===which)return;
    if(task&&!window.confirm('¿Volver al menú de ANDY? Se descartarán respuestas no guardadas.'))return;
    task=which;dialog.classList.add('andy-bubble-expanded');menu.hidden=true;panel.hidden=false;back.hidden=false;full.hidden=false;
-   workTitle.textContent={vacancy:'Crear vacante',knowledge:'Enseñar a THAY',work:'Borradores y conocimiento'}[which];
+   workTitle.textContent={vacancy:'Crear vacante',edit:'Modificar vacante',knowledge:'Enseñar a THAY',work:'Borradores y conocimiento'}[which];
    const url=new URL('../andy/',location.href);url.searchParams.set('workspace',bound.workspace);url.searchParams.set('embedded','1');url.searchParams.set('task',which);frame.src=url.href;frame.hidden=false;
    const external=new URL('../andy/',location.href);external.searchParams.set('workspace',bound.workspace);external.searchParams.set('task',which);full.href=external.href;
    back.focus({preventScroll:true});
@@ -45,9 +46,10 @@
   dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
   back.addEventListener('click',()=>{if(task&&window.confirm('¿Volver al menú de ANDY? Guarda primero si quieres conservar tus respuestas.')){unload();menu.querySelector('[data-andy-intent]')?.focus({preventScroll:true});}});
   menu.querySelectorAll('[data-andy-intent]').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.andyIntent)));
-  form.addEventListener('submit',e=>{e.preventDefault();const task=intent(input.value);input.value='';if(task)choose(task);else reply.textContent='Puedo ayudarte a crear una vacante, preparar respuestas para THAY, revisar borradores o ver prioridades. Elige una opción; no compartas datos personales en este campo.';});
+  form.addEventListener('submit',e=>{e.preventDefault();const task=intent(input.value);input.value='';if(task)choose(task);else reply.textContent='Puedo ayudarte a crear o modificar una vacante, preparar respuestas para THAY, revisar borradores o ver prioridades. Elige una opción; no compartas datos personales en este campo.';});
   window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow||!same(bound,scope())||!e.data||e.data.type!=='cl360-andy-vacancy-published'||e.data.workspace!==bound.workspace||e.data.actor!==bound.user)return;updated=true;});
   sync();return {sync,reset,show};
  }
  const api={mount,intent};if(typeof module==='object'&&module.exports)module.exports=api;if(typeof window!=='undefined')window.cl360AndyBubble=api;
 })();
+
