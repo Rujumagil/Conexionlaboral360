@@ -1,17 +1,17 @@
 (()=>{'use strict';
 const origin='https://conexionlaboral360.app';
-const routes=new Set(['/crm/','/saas/recruiter/','/saas/alta/']);
+const routes=new Set(['/crm/','/saas/recruiter/','/saas/alta/','/saas/platform/commercial/']);
 const authArgs=['code','error','error_code','error_description'];
 const pendingMs=10*60*1000;
 function mount({client,serviceUrl,publicKey,form,message}){
  const route=location.pathname;
  if(!client||!form||location.origin!==origin||!routes.has(route))return null;
- const entry=route==='/saas/alta/'?'trial':route==='/saas/recruiter/'?'recruiter':null,callback='/crm/';
+ const entry=route==='/saas/alta/'?'trial':route==='/saas/recruiter/'?'recruiter':route==='/saas/platform/commercial/'?'commercial':null,callback='/crm/';
  const service=new URL(serviceUrl),redirectTo=origin+callback,key='cl360.google.pending:'+callback,intentKey=key+':trial';
  function clearIntent(){try{sessionStorage.removeItem(intentKey);}catch{}}
- function takeIntent(){try{const value=route===callback?sessionStorage.getItem(intentKey):null;clearIntent();return value==='trial'||value==='recruiter'?value:null;}catch{return null;}}
+ function takeIntent(){try{const value=route===callback?sessionStorage.getItem(intentKey):null;clearIntent();return ['trial','recruiter','commercial'].includes(value)?value:null;}catch{return null;}}
  function returnToEntry(value,failed){
-  const path=value==='trial'?'/saas/alta/':'/saas/recruiter/';
+  const path=value==='trial'?'/saas/alta/':value==='commercial'?'/saas/platform/commercial/':'/saas/recruiter/';
   location.replace(origin+path+(failed?'?inicio=fallido':value==='recruiter'?'#vacantes':''));
   return value;
  }

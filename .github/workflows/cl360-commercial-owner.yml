@@ -2,6 +2,9 @@ name: CL360 commercial owner security QA
 on:
   pull_request:
     paths:
+      - 'assets/cl360-google-auth.js'
+      - 'crm/app.js'
+      - 'crm/index.html'
       - 'saas/platform/commercial/**'
       - 'saas/platform/commercial.js'
       - 'saas/platform/commercial.css'
@@ -22,6 +25,8 @@ jobs:
           node-version: 24
       - name: Install pinned synthetic QA dependencies
         run: npm install --prefix /tmp/cl360-owner-qa --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.3.14 playwright@1.56.1 @sparticuz/chromium@131.0.1
+      - name: Google owner callback and existing entry tests
+        run: node --test tests/cl360-saas-commercial-owner-google.cjs tests/cl360-trial-oauth.test.mjs
       - name: Isolated schema and access tests
         env:
           NODE_PATH: /tmp/cl360-owner-qa/node_modules

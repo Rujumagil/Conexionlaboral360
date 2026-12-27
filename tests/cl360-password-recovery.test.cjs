@@ -62,7 +62,7 @@ test('do not navigate to another OAuth project, login path, or redirect; leave p
 test('web clients are configured for PKCE and still call their existing access controls',()=>{
  const crm=fs.readFileSync('crm/app.js','utf8'),saas=fs.readFileSync('saas/recruiter/recruiter.js','utf8');
  for(const s of [crm,saas]){assert.match(s,/flowType:['"]pkce['"]/);assert.match(s,/detectSessionInUrl:false/);assert.match(s,/signInWithPassword/);}
- assert.match(crm,/oauthReturn==='trial'\|\|oauthReturn==='recruiter'\)return;await checkAuth\(\)/);
+ assert.match(crm,/oauthReturn==='trial'\|\|oauthReturn==='recruiter'\|\|oauthReturn==='commercial'\)return;await checkAuth\(\)/);
  assert.match(crm,/cl360_recruiter_profiles/);assert.match(saas,/cl360_saas_my_workspaces/);assert.doesNotMatch(src,/signUp|linkIdentity/);
 });
 

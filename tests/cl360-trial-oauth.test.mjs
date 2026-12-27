@@ -26,7 +26,7 @@ test('trial redirects via the existing exact callback and returns only to the in
  assert.equal(await finish.helper.finish(),'trial');
  assert.deepEqual(finish.assigned,[base+'/saas/alta/']);
  assert.deepEqual(finish.redeemed,['fixture-code']);
- assert.match(read('crm/app.js'),/oauthReturn==='trial'\|\|oauthReturn==='recruiter'\)return;await checkAuth\(\)/);
+ assert.match(read('crm/app.js'),/oauthReturn==='trial'\|\|oauthReturn==='recruiter'\|\|oauthReturn==='commercial'\)return;await checkAuth\(\)/);
  const replay=mount('/crm/?code=fixture-code',memory);
  assert.equal(await replay.helper.finish(),false);
  assert.deepEqual(replay.redeemed,[]);
