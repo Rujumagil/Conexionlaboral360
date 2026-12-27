@@ -5,3 +5,10 @@
   X-Frame-Options: DENY
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://app.proyectocompas.app; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+
+/saas/andy/*
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
