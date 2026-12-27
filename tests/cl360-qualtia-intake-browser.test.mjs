@@ -16,6 +16,7 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
   if(url.origin===site&&url.pathname===base)return route.fulfill({body:read('index.html'),contentType:'text/html'});
   if(url.origin===site&&url.pathname===base+'postulacion.mjs')return route.fulfill({body:read('postulacion.mjs'),contentType:'text/javascript'});
   if(url.origin===site&&url.pathname===base+'entrevista.mjs')return route.fulfill({body:read('entrevista.mjs'),contentType:'text/javascript'});
+  if(url.origin===site&&url.pathname===base+'rutas.mjs')return route.fulfill({body:read('rutas.mjs'),contentType:'text/javascript'});
   if(url.origin===site&&url.pathname===base+'entrevista.css')return route.fulfill({body:read('entrevista.css'),contentType:'text/css'});
   if(url.origin===site&&url.pathname==='/assets/cl360-qualtia-facts.mjs')return route.fulfill({body:readFileSync(new URL('../assets/cl360-qualtia-facts.mjs',import.meta.url),'utf8'),contentType:'text/javascript'});
   if(url.origin===site&&url.pathname===base+'aviso.html')return route.fulfill({body:read('aviso.html'),contentType:'text/html'});
@@ -39,7 +40,7 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
  await page.getByRole('heading',{name:'THAY · Reclutamiento'}).waitFor();
  const greeting=page.locator('#thay-history .thay-turn').first();
  await greeting.waitFor();
- assert.equal(await greeting.evaluate(el=>el.lastChild.textContent),"Hola, soy THAY. Te acompaño en tu postulación para Qualtia, de Ruben Martinez. ¿Puedes trasladarte a San Nicolás de los Garza, Nuevo León, o necesitas revisar el trayecto?");
+ assert.equal(await greeting.evaluate(el=>el.lastChild.textContent),"Hola, soy THAY. Te acompaño en tu postulación para Qualtia, de Ruben Martinez. ¿En qué municipio y colonia vives? Dime una referencia cercana (por ejemplo una tienda o parada), sin domicilio exacto. También puedes llegar por tus propios medios.");
  assert.equal(await page.getByLabel('Nombre y apellido').isVisible(),false);
  const input=page.getByRole('textbox',{name:'Tu respuesta para THAY'});const reply=page.getByRole('button',{name:'Responder',exact:true});
  await input.fill('¿Cuánto pagan?');await reply.click();
@@ -48,10 +49,11 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
  await page.locator('#thay-history').getByText(/Av\. Conductores.*Petro Seven y Banregio/).waitFor();
  assert.equal(await page.getByText('Pregunta 1 de 3',{exact:true}).isVisible(),true);
  await input.fill('Texto de muestra no reconocible 8818888888');await reply.click();
- await page.getByText(/No quiero interpretar mal/).waitFor();
+ await page.getByText(/No compartas datos personales/).waitFor();
  assert.equal(await page.locator('#thay-history').getByText(/8818888888/).count(),0);
  assert.equal(posts.length,0);
- await input.fill('Vivo lejos, necesito revisar el traslado');await reply.click();
+ await input.fill('Metro Sendero');await reply.click();
+ await page.getByRole('button',{name:'Confirmo Q01-16 · METRO SENDERO'}).click();
  await page.getByText('Pregunta 2 de 3',{exact:true}).waitFor();
  await input.fill('No tengo experiencia');await reply.click();
  await page.getByText('Pregunta 3 de 3',{exact:true}).waitFor();
@@ -68,7 +70,7 @@ test('candidate visits the exact Qualtia route: disabled by default, visible con
  assert.equal(posts.length,2);
  assert.deepEqual(posts[0],posts[1]);
  assert.equal(posts[0].consent,true);
- assert.deepEqual(posts[0].screening,{traslado:'revisar',experiencia:'no',disponibilidad:'confirmar'});
+ assert.deepEqual(posts[0].screening,{traslado:'route_q01-16',experiencia:'no',disponibilidad:'confirmar'});
  assert.deepEqual(Object.keys(posts[0]).sort(),['consent','name','phone','requestId','screening','version','website']);
  assert.equal(await button.isDisabled(),true);
  await page.getByText(/Listo, Eterni recibió tu postulación/).waitFor();

@@ -139,6 +139,8 @@ async function loadQualQueue(n,ws,uid,vacancy){
   const {data,error}=await client.rpc(config.prefix+'my',{p_workspace:ws,p_vacancy:vacancy});
   if(!valid())return;
   if(error||!Array.isArray(data)||data.length>40)throw Error('queue');
+  const commuteModule=config.prefix==='cl360_qualtia_intake_'?await import('../../vacantes/qualtia/rutas.mjs?v=1').catch(()=>null):null;
+  if(!valid())return;
   for(const row of data){
    if(typeof row.id!=='string'||typeof row.taken!=='boolean'||typeof row.name!=='string')throw Error('payload');
    const li=document.createElement('li'),name=document.createElement('strong'),take=document.createElement('button');
@@ -155,7 +157,7 @@ async function loadQualQueue(n,ws,uid,vacancy){
    const summary=document.createElement('details'),label=document.createElement('summary');
    label.textContent='Resumen de entrevista THAY';summary.append(label);
    const answers=[
-    ['Traslado',row.screening?.traslado==='si'?'Puede trasladarse':'Necesita revisar el traslado'],
+    ['Traslado',config.prefix==='cl360_qualtia_intake_'?(commuteModule?.commuteLabel(row.screening?.traslado)??'Traslado por revisar'):(row.screening?.traslado==='si'?'Puede trasladarse':'Necesita revisar el traslado')],
     ['Experiencia',({si:'Tiene experiencia',no:'No tiene experiencia',comentar:'Prefiere comentarlo'})[row.screening?.experiencia]||'Por confirmar'],
     ['Disponibilidad',row.screening?.disponibilidad==='disponible'?'Puede revisar horarios':'Necesita confirmar horario']
    ];

@@ -41,3 +41,14 @@ test('no writes until edge is enabled and no tenant override',async()=>{
  const limit=fixture({code:400});
  assert.equal((await limit.handler(limit.form())).status,429);
 });
+
+test('only exact route and self transport codes reach the private receiver',async()=>{
+ const opened=fixture();
+ for(const traslado of ['route_q01-16','pending_q09-01','own_confirmed']) {
+  assert.equal((await opened.handler(opened.form({screening:{traslado,experiencia:'no',disponibilidad:'confirmar'}}))).status,202);
+ }
+ for(const traslado of ['route_q09-01','pending_q01-16','route_q99-99','home address']) {
+  assert.equal((await opened.handler(opened.form({screening:{traslado,experiencia:'no',disponibilidad:'confirmar'}}))).status,400);
+ }
+ assert.equal(opened.calls.length,3);
+});

@@ -1,7 +1,8 @@
-import {qualtiaFacts} from "../../assets/cl360-qualtia-facts.mjs?v=1";
+import {commuteQuestion,commuteOptions,commuteStep} from "./rutas.mjs?v=1";
+import {qualtiaFacts} from "../../assets/cl360-qualtia-facts.mjs?v=2";
 // Local guided interview. Never transmit or store free text; map only to the screening allowlist.
 export const steps = Object.freeze([
- { key:"traslado", question:"¿Puedes trasladarte a San Nicolás de los Garza, Nuevo León, o necesitas revisar el trayecto?", options:[["si","Sí, puedo trasladarme"],["revisar","Necesito revisar el traslado"]]},
+ { key:"traslado", question:commuteQuestion, options:commuteOptions},
  { key:"experiencia", question:"¿Has trabajado en producción o como ayudante general?", options:[["si","Sí, tengo experiencia"],["no","Aún no tengo experiencia"],["comentar","Prefiero comentarlo con Eterni"]]},
  { key:"disponibilidad", question:"¿Tienes disponibilidad para rolar turnos de 8 horas de lunes a sábado, o necesitas confirmar el horario?", options:[["disponible","Puedo revisar opciones de horario"],["confirmar","Necesito confirmar el horario"]]}
 ]);
@@ -50,6 +51,14 @@ const responses=[
 ];
 export function turn(state,input,{choice=false}={}){
  const q=steps[state.index];if(!q)return {state,message:"",done:true};
+ if(q.key==="traslado"){
+  const faq=info(norm(input)+(String(input).includes("?")?" ?":""));
+  if(faq)return {state,message:faq+" "+q.question,done:false};
+  const r=commuteStep(state,input);
+  if(r.same)return {state,message:r.message,done:false};
+  if(!r.value)return {state:{...state,transport:{pending:r.pending,codes:r.codes??[],options:r.options}},message:r.message,done:false};
+  return {state:{index:1,answers:{...state.answers,traslado:r.value}},label:r.label,message:r.message+steps[1].question,done:false};
+ }
  const result=choice&&q.options.some(x=>x[0]===input)?{kind:"value",value:input}:interpret(state.index,input);
  if(result.kind!=="value")return {state,message:result.kind==="faq"?result.text+" "+q.question:"No quiero interpretar mal tu respuesta. "+q.question,done:false};
  const index=state.index+1,done=index===steps.length;

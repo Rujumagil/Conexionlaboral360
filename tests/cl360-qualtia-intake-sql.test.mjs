@@ -5,6 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {runInNewContext} from 'node:vm';
 import {stripTypeScriptTypes} from 'node:module';
 import {webcrypto} from 'node:crypto';
+import {stops} from '../vacantes/qualtia/rutas.mjs';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [ws,job,eterni,gc,other,org]=[1,2,3,4,5,6].map(id);
 test('disabled by default, routed only to the assigned Eterni recruiter, consented receipt and transactional claim',async()=>{
@@ -47,6 +48,10 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
  await db.query("insert into cl360_saas_memberships values($1,$2,'recruiter','active'),($1,$3,'recruiter','active')",[ws,eterni,gc]);
  await db.exec(readFileSync(new URL('../docs/cl360-qualtia-intake.sql',import.meta.url),'utf8'));
  await db.exec(readFileSync(new URL('../docs/cl360-qualtia-retention.sql',import.meta.url),'utf8'));
+ await db.exec("create function cl360_saas_private.eterni_internal_grant(uuid,uuid,timestamptz,timestamptz) returns boolean language sql as $$select false$$; alter table public.cl360_saas_trial_access add column if not exists internal_granted_at timestamptz;");
+ await db.exec("CREATE FUNCTION cl360_saas_private.thay_qualtia_stops() RETURNS jsonb LANGUAGE sql IMMUTABLE AS $catalog$ SELECT $data$"+JSON.stringify(stops)+"$data$::jsonb $catalog$; REVOKE ALL ON FUNCTION cl360_saas_private.thay_qualtia_stops() FROM PUBLIC,anon,authenticated,service_role;");
+ const candidate=readFileSync(new URL('../docs/cl360-qualtia-transport-web.candidate.sql',import.meta.url),'utf8');
+ await db.exec(candidate.slice(candidate.indexOf('CREATE OR REPLACE FUNCTION public.cl360_qualtia_intake_receive'),candidate.lastIndexOf('COMMIT;')));
  const roles=new Set(['anon','authenticated','service_role']);
  async function as(role,actor,q,args=[]){
    assert.ok(roles.has(role));
@@ -99,7 +104,10 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
  assert.deepEqual(apps,[{actor:eterni,workspace_id:ws,vacancy_id:job}]);
  const consent=(await db.query('select name,phone,notice_version,application_id from cl360_saas_private.qual_intake_queue')).rows;
  assert.deepEqual(consent,[{name:null,phone:null,notice_version:'qual-intake-v3',application_id:id(11)}]);
- for(let i=1;i<=5;i++)await receive(20+i);
+ for(const traslado of ['route_q09-01','pending_q01-16','route_q99-99'])await assert.rejects(receive(50,{screening:{traslado,experiencia:'no',disponibilidad:'confirmar'}}),e=>e.code==='22023');
+ const choices=['route_q01-16','own_confirmed','pending_q09-01','revisar','si'];
+ for(let i=1;i<=5;i++)await receive(20+i,{screening:{traslado:choices[i-1],experiencia:'no',disponibilidad:'confirmar'}});
+ const received=await list(eterni); for(const traslado of choices)assert.ok(received.some(r=>r.screening.traslado===traslado));
  await assert.rejects(receive(30),e=>e.code==='54000');
  await db.query("update cl360_saas_trial_access set expires_at=now() where workspace_id=$1",[ws]);
  assert.equal(await ready(),false);assert.deepEqual(await list(eterni),[]);
