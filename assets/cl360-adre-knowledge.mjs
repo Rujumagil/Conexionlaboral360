@@ -2,6 +2,7 @@
 const links = Object.freeze({
   demo: { text: "Explorar la demo", href: "demo-tableros/" },
   diagnostic: { text: "Solicitar diagnóstico", href: "#solicitar-demo" },
+  trial: { text: "Solicitar prueba con Google", href: "saas/alta/" },
   jobs: { text: "Ver vacantes", href: "vacantes/" },
   access: { text: "Acceso al sistema", href: "crm/?elegir=1" },
   register: { text: "Solicitar acceso", href: "saas/alta/" },
@@ -20,6 +21,8 @@ export function reply(input, prior="") {
     intent="applicant";result=answer("¡Con gusto te oriento! Este espacio es de atención comercial para empresas. Si buscas empleo, consulta la bolsa y elige la vacante que te interese; ahí podrás iniciar tu postulación.",["¿Cómo funciona CL360?"],["jobs"]);
   } else if (/\b(ayuda humana|persona real|asesor humano|hablar con|contactar|contacto|telefono|humano|atencion personalizada|representante|whatsapp de ventas|solicitar diagnostico|quiero una cotizacion)\b/.test(s)){
     intent="human";result=answer("Con gusto. Puedes solicitar un diagnóstico comercial; nuestro equipo revisará tu necesidad y coordinará una demostración. No necesitas compartir tu teléfono ni documentos en este chat.",["¿Qué incluye el piloto?"],["diagnostic"]);
+  } else if (/\b(a medida|desarrollo personalizado|implementacion especial|proyecto personalizado)\b/.test(s)){
+    intent="custom";result=answer("Para una implementación a medida, el equipo realiza un diagnóstico para definir alcance, canales y requisitos antes de cotizar. Si solo quieres probar CL360, no necesitas ese cuestionario.",["Quiero una demo","¿Qué planes tienen?"],["diagnostic","trial"]);
   } else if (/\b(precio|precios|costo|costos|cuesta|coste|cotizacion|cotizar|planes|plan|paquete|mensualidad|cuota|presupuesto|pago|tarifa|cobran|factura)\b/.test(s)){
     intent="pricing";result=answer("El plan y su cotización dependen de tus vacantes, usuarios, canales y volumen de conversaciones. Revisamos esos puntos en el diagnóstico; no te daré un precio que no esté confirmado. ¿Reclutas para tu propia empresa o para varios clientes?",["Para mi empresa","Para varios clientes","Quiero una cotización"],["diagnostic"]);
   } else if (/\b(para mi empresa|empresa propia|recursos humanos|somos empresa|soy empresa|mi equipo)\b/.test(s)){
@@ -39,7 +42,7 @@ export function reply(input, prior="") {
   } else if (/\b(entrevista|entrevistas|agenda|citas|agendar|asistencia|seguimiento|seguimientos|expediente|documentacion|documentos)\b/.test(s)){
     intent="workflow";result=answer("CL360 conecta cada etapa del proceso: contacto, revisión de la postulación, agenda, asistencia, seguimiento y contratación. Tu equipo puede consultar el expediente y las tareas pendientes dentro de su operación.",["Medir resultados","¿Cómo funciona THAY?"],["demo"]);
   } else if (/\b(demo|demostracion|piloto|prueba|probar|ver la plataforma)\b/.test(s)){
-    intent="demo";result=answer("Puedes explorar los tableros con datos ficticios sin registrarte. Si quieres revisar tu propio proceso y definir el alcance del piloto, solicita una demo guiada con el equipo comercial.",["¿Qué planes tienen?","¿Qué canales conecta?"],["demo","diagnostic"]);
+    intent="demo";result=answer("Puedes explorar los tableros con datos ficticios sin registrarte. Si quieres probar CL360 con tu primera vacante, solicita la prueba de 30 días con Google, sin tarjeta ni cobros automáticos. El plazo empieza al activar tu acceso.",["¿Qué planes tienen?","¿Qué canales conecta?"],["demo","trial"]);
   } else if (/\b(acceso|registrar|registro|iniciar sesion|cuenta|contratar|alta|usuarios|activar|activacion|comprar|login)\b/.test(s)){
     intent="access";result=answer("Si tu empresa ya tiene acceso autorizado, entra al sistema. Si estás iniciando, solicita el acceso con Google o un diagnóstico; la activación no es automática.",["¿Qué planes tienen?","Quiero una demo"],["access","register","diagnostic"]);
   } else if (/\b(captacion de candidatos|atraer candidatos|recibir mas postulaciones)\b/.test(s)){
