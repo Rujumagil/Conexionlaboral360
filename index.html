@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101d32">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Centraliza tu reclutamiento desde la captación hasta la contratación: expedientes, Andy, entrevistas, seguimiento e indicadores semanales.">
   <meta property="og:title" content="Conexión Laboral 360 | Reclutamiento inteligente para empresas">
   <meta property="og:description" content="Conecta cada etapa de tu reclutamiento, desde la primera conversación hasta la contratación, con Andy y tu equipo.">
@@ -12,11 +12,14 @@
   <link rel="canonical" href="https://conexionlaboral360.app/">
   <link rel="icon" href="assets/logo-oficial.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/cl360-commercial.css?v=buscador-portada-v1">
+  <link rel="stylesheet" href="assets/cl360-commercial.editorial.css?v=design-standard-v1">
+  <link rel="preload" href="assets/fonts/manrope-latin.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-latin.woff" as="font" type="font/woff" crossorigin>
   <script src="assets/cl360-commercial.js" defer></script>
   <script src="assets/cl360-agentic-flow.js" defer></script>
   <title>Software de reclutamiento para empresas | Conexión Laboral 360</title>
 </head>
-<body>
+<body class="cl360-editorial">
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <header class="site-header">
   <div class="wrap topbar">
@@ -41,9 +44,9 @@
       </div>
       <div class="job-entry-controls">
         <form id="buscador-portada" class="job-entry-search" role="search" aria-label="Buscar vacantes" action="vacantes/#vacantes" method="get">
-          <label for="portada-puesto">Puesto o empresa<input id="portada-puesto" type="search" name="q" maxlength="120" placeholder="Ej. auxiliar de almacén"></label>
-          <label for="portada-ubicacion">Ciudad o zona<input id="portada-ubicacion" type="search" name="ubicacion" maxlength="120" placeholder="Ej. Zapopan"></label>
-          <button type="submit" class="button job-entry-action">Buscar vacantes <span aria-hidden="true">→</span></button>
+          <label for="portada-puesto">Puesto o empresa<input id="portada-puesto" type="search" autocomplete="off" name="q" maxlength="120" placeholder="Ej. auxiliar de almacén"></label>
+          <label for="portada-ubicacion">Ciudad o zona<input id="portada-ubicacion" type="search" autocomplete="off" name="ubicacion" maxlength="120" placeholder="Ej. Zapopan"></label>
+          <button type="submit" class="button job-entry-action">Buscar vacantes</button>
         </form>
         <div class="job-entry-shortcuts" aria-label="Búsquedas por área">
           <span>Explora por área:</span>
@@ -57,25 +60,29 @@
   <section class="hero" id="inicio" aria-labelledby="titulo">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span></span> Plataforma para empresas y agencias · ARM de reclutamiento</p>
-        <h1 id="titulo">En 2027, que ninguna postulación <span>se quede sin seguimiento.</span></h1>
-        <p class="lead">Reúne candidatos, entrevistas y pendientes en un solo lugar. Con Conexión Laboral 360, tu equipo puede ver quién necesita respuesta y qué sigue en cada vacante.</p>
+        <p class="eyebrow"><span aria-hidden="true"></span> Plataforma para empresas y agencias · ARM de reclutamiento</p>
+        <h1 id="titulo">Recluta sin perder el rastro de cada candidato.</h1>
+        <p class="lead">Desde la primera conversación hasta la contratación, reúne el expediente, la agenda y los pendientes para que tu equipo sepa qué sigue y quién debe actuar.</p>
         <div class="actions">
-          <a class="button primary" href="#prueba">Solicitar demo guiada <span aria-hidden="true">↓</span></a>
+          <a class="button primary" href="#prueba">Solicitar demo guiada</a>
           <a class="button secondary" href="demo-tableros/">Explorar la demo</a>
         </div>
-        <p class="hero-note">Para agencias y equipos de Recursos Humanos. La IA organiza y orienta. Las decisiones siguen en manos de las personas.</p>
+        <p class="hero-note">La IA organiza y orienta. Las decisiones siguen en manos de las personas.</p>
           </div>
       <figure class="product-hero CL-home-hero-art">
-        <img src="assets/portada-v2/equipo-tablero.webp" width="960" height="640" fetchpriority="high" decoding="async" alt="Reclutadora revisa el tablero ejecutivo de Conexión Laboral 360 en un monitor.">
-        <figcaption>Ilustración del tablero con datos ficticios.</figcaption>
+        <div class="editorial-product-frame">
+          <div class="editorial-product-head"><span class="editorial-product-title">Centro de reclutamiento</span><span class="editorial-product-tag">Demo del producto</span></div>
+          <img src="assets/portada-v2/demo-real-reclutador.webp" width="1280" height="866" fetchpriority="high" decoding="async" alt="Captura del tablero demo de CL360 con las postulaciones, entrevistas, asistencia, contrataciones y expedientes ficticios.">
+          <div class="editorial-product-foot"><span><b>De la postulación al siguiente paso.</b><small>Explora el tablero con datos ficticios.</small></span><a href="demo-tableros/" aria-label="Abrir la demostración del tablero de reclutamiento">Abrir demo <span aria-hidden="true">↗</span></a></div>
+        </div>
+        <figcaption>Interfaz real del simulador CL360 · datos ficticios, no resultados de clientes.</figcaption>
       </figure>
     </div>
   </section>
 
   <section class="section wrap needs" aria-labelledby="needs-title">
     <div class="section-heading"><p class="label">Reclutamiento conectado</p><h2 id="needs-title">Menos información dispersa. Más control del proceso.</h2><p>Cuando una postulación llega por un canal, la entrevista se organiza en otro y el resultado queda en una hoja de cálculo, es difícil saber qué pasó con cada candidato.</p></div>
-    <div class="needs-intro"><img src="assets/cl360-rh-colaboracion.webp" width="1200" height="800" alt="Profesionales de recursos humanos revisan sus expedientes en equipo." loading="lazy" decoding="async"><div class="need-grid">
+    <div class="needs-intro"><img src="assets/portada-v2/equipo-tablero.webp" width="960" height="640" alt="Ilustración de una reclutadora revisando el tablero ejecutivo de Conexión Laboral 360." loading="lazy" decoding="async"><div class="need-grid">
       <article><h3>Conoce el estado real</h3><p>Consulta el expediente, la etapa actual, el responsable y los seguimientos pendientes.</p></article>
       <article><h3>Coordina las entrevistas</h3><p>Registra citas, confirma asistencia, reprograma y retoma a los candidatos que no llegaron.</p></article>
       <article><h3>Evalúa tus resultados</h3><p>Compara postulaciones, citas y contratos por periodo y por reclutador autorizado.</p></article>
@@ -91,7 +98,7 @@
         <li><span class="process-node">4</span><h3>Seguimiento</h3><p>Gestiona pendientes, reprogramaciones y decisiones del equipo.</p></li>
         <li><span class="process-node">5</span><h3>Contratación</h3><p>Registra el resultado y consulta su impacto en los reportes.</p></li>
       </ol>
-      <a class="text-link" href="#demo">Ver un ejemplo de este recorrido →</a>
+      <a class="text-link" href="#demo">Ver un ejemplo de este recorrido</a>
     </div>
   </section>
 
@@ -116,7 +123,7 @@
       </article>
       <article class="CL-story-row">
         <figure><img src="assets/portada-v2/equipo-reportes.webp" width="720" height="480" loading="lazy" decoding="async" alt="Dos profesionales de RH revisan en equipo un reporte de entrevistas por semana."></figure>
-        <div class="CL-story-copy"><p class="label">Reportes y tablero ejecutivo</p><h3>Mide resultados y encuentra en qué etapa se atora el proceso.</h3><p>Compara citas, asistencia y contrataciones por periodo. El líder consulta el avance del equipo autorizado.</p><a class="text-link" href="#resultados">Ver las gráficas de muestra →</a></div>
+        <div class="CL-story-copy"><p class="label">Reportes y tablero ejecutivo</p><h3>Mide resultados y encuentra en qué etapa se atora el proceso.</h3><p>Compara citas, asistencia y contrataciones por periodo. El líder consulta el avance del equipo autorizado.</p><a class="text-link" href="#resultados">Ver las gráficas de muestra</a></div>
       </article>
     </div>
     <div class="CL-demo-link"><div><strong>¿Quieres ver el producto por dentro?</strong><p>Explora el tablero del reclutador y el de su líder con expedientes ficticios.</p></div><a class="button preview-link" href="demo-tableros/">Probar los tableros</a></div>
@@ -231,7 +238,7 @@
   </section>
 
   <section class="close" aria-labelledby="close-titulo">
-    <div class="wrap close-grid"><div><h2 id="close-titulo">¿Necesitas una implementación a medida?</h2><p>Revisemos juntos tus canales, etapas y necesidades de seguimiento para definir la implementación de tu equipo.</p></div><a class="button primary" href="#solicitar-demo">Solicitar diagnóstico empresarial <span aria-hidden="true">↑</span></a></div>
+    <div class="wrap close-grid"><div><h2 id="close-titulo">¿Necesitas una implementación a medida?</h2><p>Revisemos juntos tus canales, etapas y necesidades de seguimiento para definir la implementación de tu equipo.</p></div><a class="button primary" href="#solicitar-demo">Solicitar diagnóstico empresarial</a></div>
   </section>
 </main>
 <footer><div class="wrap footer"><span>Conexión Laboral 360 <small>Un producto de Compás Evolution</small></span><nav aria-label="Otros accesos"><a href="vacantes/#vacantes">¿Buscas empleo? Ver vacantes</a><a href="crm/?elegir=1">Acceso al sistema</a><a href="https://proyectocompas.app/privacidad">Privacidad comercial</a><a href="aviso-candidatos.html">Información para postulantes</a></nav></div></footer>

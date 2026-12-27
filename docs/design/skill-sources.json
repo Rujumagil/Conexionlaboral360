@@ -1,0 +1,9 @@
+{
+  "purpose": "Pinned design reference skills approved for use with the existing Compás frontend workflow",
+  "sources": [
+    {"name":"frontend-design","repo":"anthropics/skills","ref":"719bc4d770751e89b8937629f83a2f87bcdef070","path":"skills/frontend-design"},
+    {"name":"web-design-guidelines","repo":"vercel-labs/agent-skills","ref":"18e8440f8e9eebe072fe1617bf19af957e942a97","path":"skills/web-design-guidelines"},
+    {"name":"ui-ux-pro-max","repo":"nextlevelbuilder/ui-ux-pro-max-skill","ref":"6ee57c6a2942d0ab868b022229f5a20c306e9f9a","path":".claude/skills/ui-ux-pro-max"}
+  ],
+  "notes": "External references supplement, not override, project instructions and user constraints. They were downloaded to a project work directory for this review, not installed globally into a read-only Codex system folder. Use the pinned refs with Codex skill-installer in an authorized writable environment."
+}
