@@ -1,0 +1,40 @@
+/* ADRE is public, local and isolated from recruiting modules. */
+.adre-launch{position:fixed;z-index:20;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;min-height:54px;border:1px solid #b8d1c9;border-radius:40px;background:#fff;color:#17384c;box-shadow:0 12px 36px #123d592c;padding:6px 14px 6px 6px;cursor:pointer;font:inherit;font-weight:750}
+.adre-launch[hidden]{display:none}
+.adre-mark{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:linear-gradient(145deg,#1d7863,#124b40);color:white;box-shadow:inset 0 1px 0 #ffffff5c}
+.adre-mark svg{width:23px;height:23px}
+.adre-launch small{display:block;color:#55746f;font-size:.68rem;font-weight:600;line-height:1.3;text-align:left}
+.adre-launch b{display:block;font-size:.85rem;line-height:1.2;text-align:left}
+.adre-dialog{position:fixed;inset:auto max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) auto;margin:0;width:min(400px,calc(100vw - 32px));max-height:min(700px,calc(100dvh - 32px));padding:0;border:1px solid #bdd0d9;border-radius:24px;background:#f4f8f9;color:#17384c;box-shadow:0 24px 80px #112e4952;overflow:hidden}
+.adre-dialog[open]{display:flex;flex-direction:column}
+.adre-dialog::backdrop{background:#132c402b}
+.adre-header{display:flex;gap:10px;align-items:center;flex:none;padding:13px 13px 11px;background:#ffffff;border-bottom:1px solid #dce8e7}
+.adre-title{flex:1;min-width:0}
+.adre-title h2{font-size:1.08rem;line-height:1.2;letter-spacing:-.03em}
+.adre-title p{font-size:.74rem;line-height:1.25;color:#58746c;margin-top:3px}
+.adre-close,.adre-reset{flex:none;border:1px solid #d7e4e5;border-radius:50%;width:42px;height:42px;background:#f6faf9;color:#17384c;cursor:pointer;font:inherit;font-weight:750}
+.adre-reset{font-size:1.1rem}
+.adre-close{font-size:1.4rem}
+.adre-log{padding:14px;display:flex;flex-direction:column;gap:11px;min-height:110px;overflow:auto;overscroll-behavior:contain;flex:1}
+.adre-message{align-self:flex-start;max-width:92%;border:1px solid #dce6e9;border-radius:4px 16px 16px 16px;background:#fff;padding:10px 12px;box-shadow:0 2px 8px #122c4408;overflow-wrap:anywhere}
+.adre-message.visitor{align-self:flex-end;background:#e0f1e9;border-color:#c9e3d6;border-radius:16px 4px 16px 16px}
+.adre-message small{display:block;color:#176453;font-size:.68rem;font-weight:750;margin-bottom:4px}
+.adre-message p{font-size:.88rem;line-height:1.48;margin:0}
+.adre-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.adre-links a{display:inline-flex;align-items:center;min-height:40px;padding:6px 10px;border-radius:12px;background:#176453;color:#fff;text-decoration:none;font-size:.75rem;font-weight:700}
+.adre-choices{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px 12px;background:#f4f8f9;flex:none;max-height:126px;overflow:auto}
+.adre-choices button{font-family:inherit;font-size:.75rem;font-weight:650;line-height:1.2;color:#176453;background:#fff;border:1px solid #bdd7cc;border-radius:16px;min-height:38px;padding:7px 10px;cursor:pointer}
+.adre-composer{padding:10px 12px;background:#fff;border-top:1px solid #dce8e7;flex:none}
+.adre-form{display:flex;gap:8px}
+.adre-form input{min-width:0;flex:1;border:1px solid #b8ccd3;border-radius:22px;padding:10px 13px;font:inherit;font-size:16px;background:#fff;color:#17384c}
+.adre-send{min-height:44px;border:0;border-radius:22px;background:#176453;color:white;padding:0 14px;font:inherit;font-weight:700;font-size:.85rem;cursor:pointer}
+.adre-note{font-size:.69rem;color:#526d76;margin:8px 3px 0;line-height:1.3}
+.adre-note a{color:#176453}
+.adre-launch:focus-visible,.adre-dialog button:focus-visible,.adre-dialog input:focus-visible{outline:3px solid #287dc7;outline-offset:2px}
+@media(max-width:480px){
+  .adre-dialog{inset:auto 8px max(8px,env(safe-area-inset-bottom)) 8px;width:auto;max-width:none;max-height:calc(100dvh - 16px);border-radius:21px}
+  .adre-launch{right:12px;bottom:max(12px,env(safe-area-inset-bottom));min-height:50px}
+  .adre-choices{max-height:110px}
+  .adre-note{font-size:.68rem}
+}
+@media(max-height:500px){.adre-dialog{max-height:calc(100dvh - 12px)}.adre-choices{max-height:70px}.adre-header{padding-block:7px}.adre-log{min-height:64px}}

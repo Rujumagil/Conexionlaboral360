@@ -21,6 +21,8 @@
   <link rel="stylesheet" href="assets/cl360-apple-concept.css?v=2">
   <link rel="stylesheet" href="assets/cl360-device-concept.css?v=1">
   <script src="assets/cl360-home-menu.js?v=1" defer></script>
+  <link rel="stylesheet" href="assets/cl360-adre-public.css?v=1">
+  <script type="module" src="assets/cl360-adre-public.mjs?v=1"></script>
 </head>
 <body class="cl360-editorial cl360-apple-concept cl360-device-concept">
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -274,5 +276,26 @@
   </section>
 </main>
 <footer><div class="wrap footer"><span>Conexión Laboral 360 <small>Un producto de Compás Evolution</small></span><nav aria-label="Otros accesos"><a href="vacantes/#vacantes">¿Buscas empleo? Ver vacantes</a><a href="crm/?elegir=1">Acceso al sistema</a><a href="https://proyectocompas.app/privacidad">Privacidad comercial</a><a href="aviso-candidatos.html">Información para postulantes</a></nav></div></footer>
+<button id="adre-launch" class="adre-launch" type="button" aria-controls="adre-dialog" aria-expanded="false" aria-label="Hablar con ADRE, asesora comercial" hidden>
+  <span class="adre-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.3A8 8 0 1 1 20 11.5Z"/><path d="M9 11h6M9 14h4"/></svg></span>
+  <span><b>ADRE</b><small>Asesora comercial</small></span>
+</button>
+<dialog id="adre-dialog" class="adre-dialog" aria-labelledby="adre-title">
+  <header class="adre-header">
+    <span class="adre-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.3A8 8 0 1 1 20 11.5Z"/><path d="M9 11h6M9 14h4"/></svg></span>
+    <div class="adre-title"><h2 id="adre-title">ADRE</h2><p>Asistencia comercial automatizada</p></div>
+    <button type="button" class="adre-reset" aria-label="Reiniciar conversación" title="Reiniciar">↻</button>
+    <button type="button" class="adre-close" aria-label="Cerrar conversación" title="Cerrar">×</button>
+  </header>
+  <div class="adre-log" role="log" aria-live="polite" aria-label="Conversación con ADRE"></div>
+  <div class="adre-choices" aria-label="Preguntas sugeridas"></div>
+  <div class="adre-composer">
+    <form class="adre-form" method="dialog" autocomplete="off">
+      <input type="text" aria-label="Escribe tu duda comercial" placeholder="Escribe tu duda…" maxlength="600" required>
+      <button class="adre-send" type="submit">Enviar</button>
+    </form>
+    <p class="adre-note">Respuestas basadas en información confirmada. No se guardan ni envían mensajes. Evita compartir datos personales. <a href="https://proyectocompas.app/privacidad">Privacidad comercial</a>.</p>
+  </div>
+</dialog>
 </body>
 </html>
