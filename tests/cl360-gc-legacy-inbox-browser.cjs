@@ -129,7 +129,7 @@ async function assertComposerLayout(page,desktop){
   await manualPanel.getByRole("heading",{name:"Responder por Messenger"}).waitFor({state:"hidden"});
   await manualPanel.getByRole("button",{name:/Contacto nuevo QA/}).click();
   await manualPanel.getByText(/tú tomas el control/).waitFor();
-  await manualPanel.getByText(/Ventana Messenger:/).waitFor();
+  await manualPanel.getByText(/Ventana de respuesta de Messenger:/).waitFor();
   await assertComposerLayout(manual,false);
   await manualPanel.getByLabel("Mensaje",{exact:true}).fill("No se debe conservar");
   await manual.getByRole("button",{name:"Conversaciones anteriores"}).click();
