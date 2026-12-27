@@ -24,6 +24,8 @@ try{for(const width of [1440,768,390,320]){
  await page.keyboard.press("Escape");assert.equal(await dialog.isVisible(),false);await page.waitForFunction(()=>document.querySelector('#adre-launch').getAttribute('aria-expanded')==='false');
  await launcher.click();await dialog.getByRole("button",{name:"Reiniciar conversación"}).click();assert.equal(await dialog.locator(".adre-message").count(),1);
  await dialog.getByRole("button",{name:"Quiero una demo"}).click();
+ assert.equal(await dialog.locator(".adre-message").last().getByRole("link",{name:"Solicitar prueba con Google"}).getAttribute("href"),"saas/alta/");
+ await input.fill("Necesito una implementación a medida"); await input.press("Enter");
  const a=dialog.locator(".adre-message").last().getByRole("link",{name:"Solicitar diagnóstico"});await a.click();assert.equal(await dialog.isVisible(),false);
  assert.equal(new URL(page.url()).hash,"#solicitar-demo");
  assert.equal(requests.filter(r=>r.method!=="GET"||!r.url.startsWith(origin)).length,0);

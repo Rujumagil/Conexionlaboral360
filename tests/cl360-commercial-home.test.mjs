@@ -201,14 +201,15 @@ test("demo requires no registration and existing RH access remains separate",()=
  const section=home.match(/<section[^>]*id="prueba"[\s\S]*?<\/section>/)?.[0];
  assert.ok(section);
  assert.equal((home.match(/href="#prueba"/g)||[]).length,1);
- assert.match(home, /href="#prueba">Solicitar demo guiada/);
- assert.match(section, /id="solicitar-demo"[^>]+>Solicitar demo guiada/);
+ assert.match(home, /href="#prueba">Solicitar prueba de 30 días/);
+ assert.match(section, /id="solicitar-prueba" href="saas\/alta\/">Solicitar prueba de 30 días/);
+ assert.match(home,/id="solicitar-demo" href="https:\/\/proyectocompas\.app\/diagnostico[^"]+">Solicitar diagnóstico empresarial/);
  assert.match(section, /La activación no es automática/);
  assert.match(section,/datos ficticios/);
  assert.match(section,/30 días desde que activamos tu acceso/);
  assert.match(section,/Sin tarjeta/);
  assert.match(section,/Sin cobros automáticos/);
- assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["https://proyectocompas.app/diagnostico?utm_source=conexionlaboral360&amp;utm_medium=referral&amp;utm_campaign=reclutamiento_inteligente","demo-tableros/","saas/alta/","crm/?elegir=1"]);
+ assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),["saas/alta/","demo-tableros/","crm/?elegir=1"]);
  assert.match(section,/Probar la demo sin registro/);
  assert.match(read("demo-tableros/index.html"),/ENTORNO DEMO · DATOS FICTICIOS/);
  assert.doesNotMatch(section,/diagnóstico|stripe|checkout|<form|supabase|Acceso inmediato/i);
@@ -226,6 +227,6 @@ test("applicants see the job board before the sales hero and reach visible filte
  for(const area of ["Seguridad","Log%C3%ADstica","Producci%C3%B3n"]) assert.ok(entry.includes("vacantes/?area="+area+"#vacantes"));
   assert.doesNotMatch(entry, /#prueba|diagnostico|action="https?:|href="#vacantes"/);
   assert.match(vacancies, /id="job-filters"/);
-  assert.match(home, /href="#prueba">Solicitar demo guiada/);
+  assert.match(home, /href="#prueba">Solicitar prueba de 30 días/);
   assert.equal((home.match(/id="bolsa"/g) || []).length, 1);
 });

@@ -9,7 +9,7 @@ const cases=[
   ["Medir resultados","reporting"],["Organizar entrevistas","workflow"],["Quiero una demo","demo"],
   ["¿Cómo solicito acceso?","access"],["Busco guardias para mi empresa","company"],
   ["Busco trabajo","applicant"],["Quiero postularme","applicant"],["Quiero hablar con una persona","human"],
-  ["¿Qué es CL360?","overview"],["¿Pueden cambiar el color de mi logo?","unknown"]
+  ["¿Qué es CL360?","overview"],["Necesito una implementación a medida","custom"],["¿Pueden cambiar el color de mi logo?","unknown"]
 ];
 for(const [question,intent] of cases)test(question,()=>assert.equal(reply(question).intent,intent));
 test("pricing does not manufacture amounts or guarantees",()=>{
@@ -26,3 +26,5 @@ test("public chat is local-only and text rendered safely",()=>{
   for(const s of files)assert.doesNotMatch(s,/\b(fetch|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|innerHTML)\b/);
   assert.match(files[0],/p\.textContent=text/);
 });
+
+test("demo and trial routes are separated from custom consultation",()=>{const a=reply("Quiero una demo");assert.deepEqual(a.actions.map(x=>x.href),["demo-tableros/","saas/alta/"]);assert.ok(reply("Necesito una implementación a medida").actions.some(x=>x.href==="#solicitar-demo"));});

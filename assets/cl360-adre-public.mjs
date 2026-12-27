@@ -1,4 +1,4 @@
-import {greeting, reply} from "./cl360-adre-knowledge.mjs";
+import {greeting, reply} from "./cl360-adre-knowledge.mjs?v=2";
 const launch = document.querySelector("#adre-launch");
 const dialog = document.querySelector("#adre-dialog");
 if (launch && dialog && typeof dialog.showModal === "function") {
