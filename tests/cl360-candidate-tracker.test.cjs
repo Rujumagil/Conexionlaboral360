@@ -44,7 +44,7 @@ test('no RPC on hidden/non-candidate area',async()=>{const host=doc.createElemen
 
 test('opaque web receipt ID remains internal and unused by tracker',()=>{const r=result(app(),feed({intake:{application_id:aid,sources:[source('web_gc',{receipt_id:'opaque-test-id'})]}}));assert.equal(states(r).intake,'verified');assert.doesNotMatch(JSON.stringify(r),/opaque-test-id/);});
 test('production mode never pretends unavailable digital evidence or dossier exists',()=>{const r=result(app(),feed({coreOnly:true,intake:{application_id:aid,sources:[source()]},dossier:{workspace_id:ws,application_id:aid,profileRevision:1,requiredCount:1,humanConfirmedCount:1,outstandingCount:0,documentationComplete:true,items:[{key:'relevant_experience',state:'human_confirmed',sequence:1,noticeVersion:'qual-intake-v3',reviewMethod:'human_interview'}]}}));assert.equal(states(r).intake,'pending');assert.equal(states(r).preinterview,'pending');assert.equal(states(r).dossier,'pending')});
-test('integration accesses only authorized candidate details, not legacy or mirrored inbox',()=>{const fs=require('node:fs'),path=require('node:path');const js=fs.readFileSync(path.join(__dirname,'../saas/recruiter/recruiter.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../saas/recruiter/index.html'),'utf8');assert.match(js,/meta\.prepend\(tracker\)/);assert.match(js,/visible:\(\)=>detail\.open/);assert.match(js,/window\.cl360CandidateTracker\.clear\(tracker\)/);assert.match(html,/candidate-tracker\.js\?v=(?:progress1|pipeline1)" defer><\/script>.*<script src="recruiter\.js\?v=/)});
+test('integration accesses only authorized candidate details, not legacy or mirrored inbox',()=>{const fs=require('node:fs'),path=require('node:path');const js=fs.readFileSync(path.join(__dirname,'../saas/recruiter/recruiter.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../saas/recruiter/index.html'),'utf8');assert.match(js,/meta\.prepend\(tracker\)/);assert.match(js,/visible:\(\)=>detail\.open/);assert.match(js,/window\.cl360CandidateTracker\.clear\(tracker\)/);assert.match(html,/candidate-tracker\.js\?v=(?:progress1|pipeline1|next-action1)" defer><\/script>.*<script src="recruiter\.js\?v=/)});
 
 test('compact dots show actual stage independently from THAY evidence',()=>{
  let xs=tracker.compact(app('evaluation',4));assert.deepEqual(xs.map(x=>x.state),['pending','pending','verified','current']);assert.equal(xs[3].label,'Evaluación');
@@ -89,4 +89,45 @@ test('THAY evidence with no notice, future completion or revoked receipt cannot 
   const dots=tracker.compact(app(),{intake:{application_id:aid,sources:[p]},loaded:true});
   assert.notEqual(dots[0].state,'verified');assert.notEqual(dots[1].state,'verified');
  }
+});
+
+const nextNow=Date.parse('2026-12-23T12:00:00Z');
+const contactHistory=[event(null,'new',1),event('new','contacted',2)];
+const verifiedDossier={workspace_id:ws,application_id:aid,profileRevision:1,requiredCount:1,humanConfirmedCount:1,outstandingCount:0,documentationComplete:true,items:[{key:'shift_availability',state:'human_confirmed',sequence:1,noticeVersion:'lab-v1',reviewMethod:'human_interview'}]};
+const portalReceipt=source('thay_private_portal',{preinterview_completed_at:D});
+const forAction=(a=app('contacted',2),extra={})=>result(a,feed({nowMs:nextNow,history:contactHistory,intake:{application_id:aid,sources:[portalReceipt]},...extra})).nextAction;
+test('next action uses verified contact, preinterview, dossier and agenda, without mutation',()=>{
+ assert.equal(forAction(app(),{history:[event(null,'new',1)]}).code,'contact');
+ assert.equal(forAction().code,'configure_dossier');
+ assert.equal(forAction(app('contacted',2),{intake:{application_id:aid,sources:[source()]}}).code,'review_preinterview');
+ assert.equal(forAction(app('contacted',2),{dossier:verifiedDossier}).code,'schedule');
+ assert.equal(forAction(app('contacted',2),{dossier:verifiedDossier,coreOnly:true}).code,'verify_dossier');
+});
+test('next action distinguishes scheduled, confirmed and overdue appointments, no duplicate scheduling',()=>{
+ for(const [status,expected] of [['scheduled','confirm_appointment'],['confirmed','await_appointment']]){
+  const v=forAction(app('contacted',2),{interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview(status)]}});
+  assert.equal(v.code,expected);
+ }
+ assert.equal(forAction(app('contacted',2),{nowMs:Date.parse(D)+1,interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview('confirmed')]}}).code,'verify_outcome');
+ assert.equal(forAction(app('contacted',2),{interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview('no_show')]}}).code,'reschedule_review');
+ assert.equal(forAction(app('contacted',2),{interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview('attended',{outcome_at:null})]}}).code,'verify_outcome');
+ assert.equal(forAction(app('contacted',2),{dossier:verifiedDossier,interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview('attended')]}}).code,'human_evaluation');
+});
+test('privacy, malformed or partial evidence and terminal stages fail closed',()=>{
+ assert.equal(forAction(app('contacted',2),{intake:{application_id:aid,sources:[source('web_gc',{revoked_at:D})]},interviews:{workspace_id:ws,application_id:aid,total:1,interviews:[interview()]}}).code,'verify_origin');
+ assert.equal(forAction(app('contacted',2),{interviews:{workspace_id:other,application_id:aid,total:1,interviews:[interview()]}}).code,'verify_agenda');
+ assert.equal(forAction(app('contacted',2),{interviews:{workspace_id:ws,application_id:aid,total:5,interviews:[]}}).code,'verify_agenda');
+ assert.equal(forAction(app('closed',2),{history:[event(null,'new',1),event('new','closed',2)]}).code,'closed');
+ assert.equal(forAction(app('hired',4),{history:[...contactHistory,event('contacted','evaluation',3),event('evaluation','hired',4)]}).code,'hired');
+ assert.equal(forAction(app('hired',4)).code,'verify_hiring');
+});
+test('dossier outstanding and authorization are separate from viability',()=>{
+ const pending={...verifiedDossier,humanConfirmedCount:0,outstandingCount:1,documentationComplete:false,items:[{key:'shift_availability',state:'declared_unclear',sequence:1,reviewMethod:'self_report'}]};
+ assert.equal(forAction(app('contacted',2),{dossier:pending}).code,'complete_dossier');
+ assert.equal(forAction(app('contacted',2),{dossier:{...pending,canReview:false}}).code,'review_authorization');
+ assert.equal(forAction(app('contacted',2),{dossier:{...verifiedDossier,workspace_id:other}}).code,'verify_dossier');
+});
+test('next action is rendered as plain accessible guidance, not an automatic control',()=>{
+ const host=doc.createElement('section');tracker.render(host,result());
+ const section=host.children[3];assert.equal(section.tagName,'section');assert.equal(section.attrs['aria-label'],'Siguiente acción sugerida');assert.equal(section.children.length,3);assert.equal(section.children[1].textContent,'Registrar contacto');
 });
