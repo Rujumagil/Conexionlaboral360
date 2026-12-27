@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'docs/cl360-saas-vacancy-center.candidate.sql'
+      - 'docs/cl360-dossier-vacancy-studio.sql'
+      - 'tests/cl360-dossier-vacancy-studio*'
       - 'saas/recruiter/**'
       - 'saas/team/**'
       - 'tests/cl360-vacancy-center-*'
@@ -20,6 +22,7 @@ jobs:
           node-version: '24'
       - run: node --check saas/recruiter/vacancy-center.js && node --check saas/recruiter/vacancy-editor.js && node --check saas/recruiter/recruiter.js && node --check saas/team/vacancy-admin.js && node --check tests/cl360-vacancy-center-browser.cjs
       - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.6.1 playwright-core@1.56.1
+      - run: node --test tests/cl360-dossier-vacancy-studio.test.mjs tests/cl360-dossier-vacancy-studio-ui.test.cjs
       - run: node tests/cl360-vacancy-center-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
