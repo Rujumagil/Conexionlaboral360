@@ -18,13 +18,16 @@
   <script src="assets/cl360-commercial.js" defer></script>
   <script src="assets/cl360-agentic-flow.js" defer></script>
   <title>Software de reclutamiento para empresas | Conexión Laboral 360</title>
+  <link rel="stylesheet" href="assets/cl360-apple-concept.css?v=2">
+  <link rel="stylesheet" href="assets/cl360-device-concept.css?v=1">
+  <script src="assets/cl360-home-menu.js?v=1" defer></script>
 </head>
-<body class="cl360-editorial">
+<body class="cl360-editorial cl360-apple-concept cl360-device-concept">
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <header class="site-header">
   <div class="wrap topbar">
     <a href="#inicio" class="brand"><img src="assets/logo-oficial.svg" width="42" height="42" alt=""><span>Conexión Laboral <b>360</b></span></a>
-    <nav aria-label="Navegación principal">
+    <nav class="desktop-nav" aria-label="Navegación principal">
       <a href="#proceso">Cómo funciona</a>
       <a href="#flujo">Plataforma</a>
       <a href="#agentes">Agentes</a>
@@ -32,6 +35,23 @@
       <a href="vacantes/">Buscar empleo</a>
       <a href="crm/?elegir=1" class="access">Acceso al sistema</a>
     </nav>
+    <div class="mobile-controls">
+      <details class="mobile-menu">
+        <summary class="mobile-menu-toggle" aria-label="Menú de navegación">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </summary>
+        <nav aria-label="Navegación móvil" class="mobile-menu-list">
+          <a href="#proceso">Cómo funciona</a>
+          <a href="#flujo">Plataforma</a>
+          <a href="#agentes">Agentes</a>
+          <a href="#resultados">Resultados</a>
+          <a href="vacantes/">Buscar empleo</a>
+        </nav>
+      </details>
+      <a href="crm/?elegir=1" class="mobile-access" aria-label="Acceso al sistema" title="Acceso al sistema">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg>
+      </a>
+    </div>
   </div>
 </header>
 <main id="contenido">
@@ -61,8 +81,8 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="eyebrow"><span aria-hidden="true"></span> Plataforma para empresas y agencias · ARM de reclutamiento</p>
-        <h1 id="titulo">Recluta sin perder el rastro de cada candidato.</h1>
-        <p class="lead">Desde la primera conversación hasta la contratación, reúne el expediente, la agenda y los pendientes para que tu equipo sepa qué sigue y quién debe actuar.</p>
+        <h1 id="titulo">Todo tu reclutamiento.<br> En un solo lugar.</h1>
+        <p class="lead">Candidatos, entrevistas y seguimiento, conectados desde la primera conversación hasta la contratación.</p>
         <div class="actions">
           <a class="button primary" href="#prueba">Solicitar demo guiada</a>
           <a class="button secondary" href="demo-tableros/">Explorar la demo</a>
@@ -70,12 +90,24 @@
         <p class="hero-note">La IA organiza y orienta. Las decisiones siguen en manos de las personas.</p>
           </div>
       <figure class="product-hero CL-home-hero-art">
-        <div class="editorial-product-frame">
-          <div class="editorial-product-head"><span class="editorial-product-title">Centro de reclutamiento</span><span class="editorial-product-tag">Demo del producto</span></div>
-          <img src="assets/portada-v2/demo-real-reclutador.webp" width="1280" height="866" fetchpriority="high" decoding="async" alt="Captura del tablero demo de CL360 con las postulaciones, entrevistas, asistencia, contrataciones y expedientes ficticios.">
-          <div class="editorial-product-foot"><span><b>De la postulación al siguiente paso.</b><small>Explora el tablero con datos ficticios.</small></span><a href="demo-tableros/" aria-label="Abrir la demostración del tablero de reclutamiento">Abrir demo <span aria-hidden="true">↗</span></a></div>
+        <div class="device-showcase" aria-label="Demostración del sistema en computadora y celular">
+          <div class="device-desktop">
+            <div class="device-laptop-shell">
+              <div class="device-laptop-camera" aria-hidden="true"></div>
+              <div class="device-laptop-display"><img src="assets/portada-v2/demo-glass-desktop.webp" width="1440" height="900" fetchpriority="high" decoding="async" alt="Vista de ejemplo del panel de reclutamiento: vacantes, agenda, meta semanal y pendientes de atención."></div>
+            </div>
+            <div class="device-laptop-base" aria-hidden="true"><i></i></div>
+            <p class="device-caption"><b>En escritorio</b><span>Tu centro de reclutamiento y tus prioridades.</span></p>
+          </div>
+          <div class="device-mobile">
+            <div class="device-mobile-shell">
+              <div class="device-mobile-camera" aria-hidden="true"></div>
+              <div class="device-mobile-display"><img src="assets/portada-v2/demo-glass-mobile.webp" width="390" height="844" decoding="async" alt="Vista móvil del centro de reclutamiento con información ficticia, meta, conversaciones y ANDY."></div>
+            </div>
+            <p class="device-caption"><b>Desde tu celular</b><span>Seguimiento sin perder contexto.</span></p>
+          </div>
         </div>
-        <figcaption>Interfaz real del simulador CL360 · datos ficticios, no resultados de clientes.</figcaption>
+        <figcaption>Capturas del panel en entorno de prueba con datos ficticios. <a href="demo-tableros/">Explorar demostración</a></figcaption>
       </figure>
     </div>
   </section>

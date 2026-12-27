@@ -1,0 +1,26 @@
+/* Real software captured in an isolated demo, framed by generic CSS hardware. */
+.cl360-device-concept .hero{background:radial-gradient(ellipse at 43% 87%,#e1edf2 0,transparent 67%),#fff}
+.cl360-device-concept .hero-grid{gap:35px;padding-bottom:45px}
+.cl360-device-concept .product-hero{width:min(1170px,100%);max-width:none}
+.device-showcase{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px);gap:0;align-items:end;position:relative;text-align:center}
+.device-desktop,.device-mobile{min-width:0;position:relative}
+.device-desktop{z-index:1}
+.device-laptop-shell{position:relative;margin-inline:3%;padding:14px 11px 13px;border:1px solid #5b626c;border-radius:17px 17px 8px 8px;background:linear-gradient(120deg,#20272e,#101419 55%,#323c44);box-shadow:0 18px 37px #1c374337,inset 0 1px 0 #8f9aa7,inset 1px 0 #777e82}
+.device-laptop-camera{width:6px;height:6px;border:1px solid #3b4858;background:#263e50;border-radius:50%;position:absolute;left:50%;top:4px;transform:translateX(-50%)}
+.device-laptop-display{background:#eef3f7;border:1px solid #090d11;border-radius:6px;overflow:hidden}
+.device-laptop-display img,.device-mobile-display img{width:100%;height:auto;display:block;filter:none}
+.device-laptop-base{position:relative;margin:0 -1%;height:18px;border-radius:3px 3px 45% 45%;background:linear-gradient(180deg,#dce3e9 0%,#a4b0ba 30%,#ced5dc 56%,#657782 95%);box-shadow:0 9px 11px #1837443b;border:1px solid #a5b1bc}
+.device-laptop-base i{position:absolute;left:44%;top:-1px;width:12%;height:5px;border-radius:0 0 8px 8px;background:#72838d;box-shadow:inset 0 -1px 2px #b2c0c8}
+.device-mobile{z-index:2;margin-inline-start:-32px;margin-inline-end:2px}
+.device-mobile-shell{position:relative;width:min(100%,238px);margin-inline:auto;border:2px solid #5d6772;background:linear-gradient(153deg,#323941,#11161b 52%,#424851);border-radius:34px;padding:6px;box-shadow:0 18px 39px #1c354252,inset 1px 1px 0 #a3acb2,inset -1px -1px 0 #47505a}
+.device-mobile-camera{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:53px;height:13px;background:#14191f;border-radius:12px;z-index:2;box-shadow:inset 0 0 1px #5a6874}
+.device-mobile-display{border-radius:26px;overflow:hidden;background:#f4f7fa}
+.device-mobile-display img{border-radius:25px;height:auto}
+.device-caption{font-family:CL Inter,system-ui,sans-serif;color:#21405b;font-size:.88rem;line-height:1.45;margin:14px 0 0}
+.device-caption b,.device-caption span{display:block}
+.device-caption b{font-weight:750}
+.device-caption span{color:#486475;font-size:.76rem;margin:3px 0 0}
+.cl360-device-concept figcaption{margin-top:20px;font-size:.76rem;line-height:1.5}
+.cl360-device-concept figcaption a{color:#166453;font-weight:700}
+@media(max-width:800px){.device-showcase{grid-template-columns:minmax(0,1fr) minmax(0,23%)}.device-mobile{margin-inline-start:-10px}.device-mobile-shell{border-radius:23px;padding:4px}.device-mobile-display,.device-mobile-display img{border-radius:18px}.device-mobile-camera{width:28px;height:7px;top:6px}.device-laptop-shell{padding:9px 7px 8px;border-radius:10px 10px 4px 4px}.device-laptop-base{height:11px}.device-caption{font-size:.78rem}.device-caption span{font-size:.69rem}}
+@media(max-width:580px){.device-showcase{display:grid;grid-template-columns:1fr;gap:24px}.device-mobile{margin:0}.device-mobile-shell{max-width:215px;width:65%;border-radius:28px;padding:6px}.device-mobile-camera{top:9px;width:47px;height:10px}.device-mobile-display,.device-mobile-display img{border-radius:22px}.device-laptop-shell{margin-inline:2%;padding:7px 5px}.device-laptop-camera{width:4px;height:4px;top:2px}.device-laptop-base{height:9px}.device-caption{margin-top:8px}}
