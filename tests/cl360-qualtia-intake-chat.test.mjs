@@ -24,7 +24,7 @@ test('THAY answers listed routes, benefits and process without advancing or aski
  const state=initial();
  for(const [input,expected] of [
   ['¿Por dónde pasa la ruta 041?',/105, 527, 041, 001 y 240.*Av\. Conductores.*Petro Seven y Banregio/],
-  ['rutas',/9 rutas/],
+  ['rutas',/10 rutas/],
   ['¿Qué prestaciones tienen?',/\$580.*\$1,950.*4%.*18 días.*12 días.*\$400/],
   ['¿La vacante pide secundaria?',/mínima: primaria/],
   ['¿Tengo que ir en ayunas?',/Eterni te confirmará.*si debes acudir en ayunas/],
@@ -35,4 +35,16 @@ test('THAY answers listed routes, benefits and process without advancing or aski
   assert.match(faq.message,expected);
  }
  assert.equal(interpret(2,'Puedo rolar los tres turnos').value,'disponible');
+});
+
+test("Qualtia exact stop, own transport, and uncertain schedule are recorded without free text",()=>{
+ let r=turn(initial(),"Metro Sendero");assert.equal(r.state.index,0);assert.match(r.message,/Q01-16/);
+ let a=turn(r.state,"Q01-16",{choice:true});assert.equal(a.state.answers.traslado,"route_q01-16");assert.equal(a.state.index,1);
+ assert.equal(turn(initial(),"Q01-16",{choice:true}).state.index,0);
+ r=turn(initial(),"transporte propio");assert.equal(r.state.index,0);
+ a=turn(r.state,"own_confirmed",{choice:true});assert.equal(a.state.answers.traslado,"own_confirmed");
+ r=turn(initial(),"OXXO SAN BENITO");assert.match(r.message,/horarios por confirmar/);
+ a=turn(r.state,"Q09-01",{choice:true});assert.equal(a.state.answers.traslado,"pending_q09-01");
+ assert.equal(turn(initial(),"si").state.index,0);
+ assert.equal(turn(initial(),"revisar",{choice:true}).state.answers.traslado,"revisar");
 });

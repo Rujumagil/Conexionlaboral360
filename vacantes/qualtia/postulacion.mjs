@@ -1,4 +1,4 @@
-import {initial,steps,turn} from "./entrevista.mjs?v=3";
+import {initial,steps,turn} from "./entrevista.mjs?v=4";
 const SERVICE="https://qwxydjotwhniahaovrff.supabase.co";
 const KEY="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
 const VERSION="qual-intake-v3";
@@ -18,7 +18,7 @@ function renderChoices(){
  const step=steps[state.index];options.replaceChildren();composer.hidden=!step;options.hidden=!step;
  progress.textContent=step?"Pregunta "+(state.index+1)+" de "+steps.length:"Entrevista lista";
  if(!step)return;
- for(const [value,label] of step.options){
+ for(const [value,label] of (state.transport?.options??step.options)){
   const item=document.createElement("button");item.type="button";item.textContent=label;
   item.addEventListener("click",()=>respond(value,true));options.append(item);
  }
