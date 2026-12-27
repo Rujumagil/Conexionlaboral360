@@ -1,0 +1,34 @@
+name: CL360 commercial owner security QA
+on:
+  pull_request:
+    paths:
+      - 'saas/platform/commercial/**'
+      - 'saas/platform/commercial.js'
+      - 'saas/platform/commercial.css'
+      - 'docs/cl360-saas-commercial-*.sql'
+      - 'tests/cl360-saas-commercial-owner*'
+      - '_headers'
+      - '.github/workflows/cl360-commercial-owner.yml'
+permissions:
+  contents: read
+jobs:
+  owner-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned synthetic QA dependencies
+        run: npm install --prefix /tmp/cl360-owner-qa --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.3.14 playwright@1.56.1 @sparticuz/chromium@131.0.1
+      - name: Isolated schema and access tests
+        env:
+          NODE_PATH: /tmp/cl360-owner-qa/node_modules
+        run: node tests/cl360-saas-commercial-owner-pglite.cjs
+      - name: Browser routes and simulated MFA
+        env:
+          NODE_PATH: /tmp/cl360-owner-qa/node_modules
+        run: |
+          export CHROMIUM_PATH="$(node -e "require('@sparticuz/chromium').executablePath().then(console.log)")"
+          node tests/cl360-saas-commercial-owner-browser.cjs
