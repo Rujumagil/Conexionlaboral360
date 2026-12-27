@@ -40,6 +40,17 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
    await p.evaluate(()=>{document.getElementById('status').textContent='Vista de demostración · datos ficticios';window.scrollTo(0,0)});
    await p.screenshot({path:'test-results/mobile-pro/inicio-'+w+'.png',fullPage:false});
  }
+ // Check the new layer against the same synthetic, fully working home surface, at desktop and mobile.
+ await p.setViewportSize({width:1440,height:1000});await p.locator('.rail-nav').waitFor({state:'visible'});
+ await p.waitForFunction(()=>document.querySelector('#inicio .executive-scope #workspace'));
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await p.evaluate(()=>{scrollTo(0,0);document.getElementById('status').textContent='Vista de demostración · datos ficticios'});
+ await p.screenshot({path:'test-results/mobile-pro/glass-desktop.png',fullPage:false});
+ await p.setViewportSize({width:412,height:844});await p.locator('.product-top #workspace').waitFor({state:'visible'});
+ await p.locator('#cl360-andy-launch').click();await p.locator('#cl360-andy-dialog[open]').waitFor();
+ await p.screenshot({path:'test-results/mobile-pro/glass-andy.png',fullPage:false});
+ await p.getByRole('button',{name:'Cerrar conversación'}).click();
+ assert.equal(await p.locator('#cl360-andy-dialog').evaluate(n=>n.open),false);
  await p.evaluate(()=>window.scrollTo(0,document.querySelector('.dashboard-today').getBoundingClientRect().top+window.scrollY-document.querySelector('.product-top').offsetHeight-8));await p.screenshot({path:'test-results/mobile-pro/resumen-412.png',fullPage:false});await p.evaluate(()=>window.scrollTo(0,0));
  await p.locator('#mobile-more summary').click();assert(await p.locator('.mobile-more-sheet').isVisible());
  for(const area of ['vacantes','seguimientos','reportes']){
