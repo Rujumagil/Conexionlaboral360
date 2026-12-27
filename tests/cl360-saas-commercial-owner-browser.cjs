@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-const allowed=new Map([['/saas/platform/commercial/','saas/platform/commercial/index.html'],['/saas/platform/commercial.js','saas/platform/commercial.js'],['/saas/platform/commercial.css','saas/platform/commercial.css'],['/saas/platform/platform.css','saas/platform/platform.css'],['/saas/team/team.css','saas/team/team.css'],['/assets/logo-oficial.svg','assets/logo-oficial.svg'],['/assets/fonts/inter-latin.woff','assets/fonts/inter-latin.woff'],['/assets/fonts/manrope-latin.woff','assets/fonts/manrope-latin.woff']]);
+const allowed=new Map([['/assets/cl360-google-auth.js','assets/cl360-google-auth.js'],['/saas/platform/commercial/','saas/platform/commercial/index.html'],['/saas/platform/commercial.js','saas/platform/commercial.js'],['/saas/platform/commercial.css','saas/platform/commercial.css'],['/saas/platform/platform.css','saas/platform/platform.css'],['/saas/team/team.css','saas/team/team.css'],['/assets/logo-oficial.svg','assets/logo-oficial.svg'],['/assets/fonts/inter-latin.woff','assets/fonts/inter-latin.woff'],['/assets/fonts/manrope-latin.woff','assets/fonts/manrope-latin.woff']]);
 const sdk=`(()=>{const mode=new URLSearchParams(location.search).get('mode');const enrollment=['enroll','pending-factor','revoked-enroll','bad-qr'].includes(mode);
 let level=['challenge','pending','recovery',...['enroll','pending-factor','revoked-enroll','bad-qr']].includes(mode)?'aal1':'aal2',logged=mode!=='anonymous',callback;
 let active=!enrollment&&!['pending','awaiting'].includes(mode);let factor=mode==='pending-factor'?'unverified':enrollment||['pending','recovery'].includes(mode)?null:'verified';
@@ -13,6 +13,7 @@ auth:{
 getUser:async()=>logged?{data:{user:{id:'10000000-0000-0000-0000-000000000001'}}}:{error:{code:'401'}},
 signOut:async()=>{logged=false;callback?.('SIGNED_OUT',null);return{}},
 signInWithPassword:async()=>{logged=true;return{}},
+signInWithOAuth:async o=>({data:{url:'https://qwxydjotwhniahaovrff.supabase.co/auth/v1/authorize?provider='+o.provider+'&redirect_to='+encodeURIComponent(o.options.redirectTo)}}),
 onAuthStateChange:f=>{callback=f},
 mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:level,nextLevel:factor==='verified'?'aal2':'aal1'}}),
 listFactors:async()=>({data:{all:factor?[{factor_type:'totp',status:factor,id}]:[],totp:factor==='verified'?[{factor_type:'totp',status:'verified',id}]:[]}}),
@@ -39,7 +40,9 @@ const calls=(page,name)=>page.evaluate(n=>window.rpcCalls.filter(x=>x.name===n),
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 try{
 async function open(width){const page=await browser.newPage({viewport:{width,height:900}});await page.route('**/*',async r=>{const u=new URL(r.request().url());if(u.hostname==='cdn.jsdelivr.net')return r.fulfill({body:sdk,contentType:'text/javascript'});
- const p=allowed.get(u.pathname);if(u.hostname!=='commercial.invalid'||!p)return r.fulfill({status:404,body:''});
+ if(u.hostname==='qwxydjotwhniahaovrff.supabase.co'&&u.pathname==='/auth/v1/settings')return r.fulfill({json:{external:{google:true}},headers:{'access-control-allow-origin':'https://conexionlaboral360.app'}});
+ if(u.hostname==='qwxydjotwhniahaovrff.supabase.co'&&u.pathname==='/auth/v1/authorize')return r.fulfill({body:'OAuth synthetic only',contentType:'text/plain'});
+ const p=allowed.get(u.pathname);if(!['commercial.invalid','conexionlaboral360.app'].includes(u.hostname)||!p)return r.fulfill({status:404,body:''});
  return r.fulfill({body:fs.readFileSync(path.join(root,p)),contentType:type(p),headers:p.endsWith('.html')?{'content-security-policy':csp,'cache-control':'no-store','referrer-policy':'no-referrer'}:undefined});});return page;}
 for(const width of [1200,390,320]){
  const page=await open(width),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -95,4 +98,13 @@ await page.goto(url+'?mode=bad-qr');await page.getByLabel('Entiendo y deseo conf
 console.log('PASS: cancellation preserves pending factor and prevents duplicate, revoked grant never displays secret, old refreshed session clears QR, hostile QR discarded');
 await page.goto(url+'?mode=trial');await page.getByText('Autorización de prueba o interna · consulta únicamente',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Pausar acceso CL360'}).count(),0);assert.equal(await page.getByRole('button',{name:'Reanudar acceso CL360'}).count(),0);console.log('PASS: trial/internal access record is read-only');
 await page.goto(url+'?mode=page');await page.getByRole('button',{name:'Cargar más clientes'}).click();await page.getByText('51 espacios cargados').waitFor();assert.equal(await page.locator('.commercial-client').count(),51);assert.equal((await calls(page,'cl360_saas_commercial_overview')).at(-1).args.p_after,'40000000-0000-0000-0000-000000000050');assert.equal(await page.getByRole('button',{name:'Cargar más clientes'}).isVisible(),false);await page.close();console.log('PASS: keyset pagination');
+const googlePage=await open(390);
+await googlePage.goto('https://conexionlaboral360.app/saas/platform/commercial/?mode=anonymous');
+await googlePage.getByRole('button',{name:'Continuar con Google'}).waitFor();
+assert.equal(await googlePage.locator('#workspace').isVisible(),false);
+assert.equal(await googlePage.evaluate(()=>window.rpcCalls.length),0);
+await googlePage.getByRole('button',{name:'Continuar con Google'}).click();
+await googlePage.waitForURL(u=>u.hostname==='qwxydjotwhniahaovrff.supabase.co'&&u.pathname==='/auth/v1/authorize');
+assert.equal(new URL(googlePage.url()).searchParams.get('redirect_to'),'https://conexionlaboral360.app/crm/');
+await googlePage.close();console.log('PASS: mobile owner login starts Google at existing callback; no data before authorization');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

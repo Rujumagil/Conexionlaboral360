@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const auth=window.supabase?.createClient('https://qwxydjotwhniahaovrff.supabase.co','sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+const auth=window.supabase?.createClient('https://qwxydjotwhniahaovrff.supabase.co','sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}});
 const workspace=$('workspace'),login=$('login'),logout=$('logout'),status=$('status'),more=$('more'),verify=$('verification'),factorForm=$('factor-form');
 const consent=$('enrollment-consent'),setup=$('enrollment-setup'),secrets=$('secret-view'),recheck=$('recheck'),enroll=$('enroll');
 const trialLabels={received:'Solicitudes recibidas',prepared:'Preparadas',activated:'Activaciones registradas',current:'Pruebas no vencidas'};
@@ -167,5 +167,7 @@ auth.auth.onAuthStateChange((event,session)=>{
    else if(mode==='authorized'&&!busy){workspace.hidden=true;setTimeout(()=>void start(),0);}
  }
 });
+const googleAuth=window.cl360GoogleAuth?.mount({client:auth,serviceUrl:'https://qwxydjotwhniahaovrff.supabase.co',publicKey:'sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3',form:$('login-form'),message:t=>{status.textContent=t;}});
+void googleAuth?.check();
 void start();
 })();

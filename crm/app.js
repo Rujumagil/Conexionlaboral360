@@ -4205,5 +4205,5 @@ async function maybeShowAccountSelector(){
  }
  return true;
 }
-(async()=>{if(await maybeShowAccountSelector())return;const oauthReturn=await googleAuth?.finish();if(oauthReturn==='trial'||oauthReturn==='recruiter')return;await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
+(async()=>{if(await maybeShowAccountSelector())return;const oauthReturn=await googleAuth?.finish();if(oauthReturn==='trial'||oauthReturn==='recruiter'||oauthReturn==='commercial')return;await checkAuth();})().catch(error=>{$("login-error").textContent="Error de conexión. Actualiza la página.";console.error(error?.message||"Error");});
 })();
