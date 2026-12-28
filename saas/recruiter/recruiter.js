@@ -32,9 +32,22 @@ function personalAttentionCandidate(id,c){
 }
 const dashboard=window.cl360Dashboard?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='inicio'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>({vacancies:vacancies.length,items:vacancies}),{
  lookup:personalAttentionCandidate,
- open:(id,area,c)=>{
-  if(!['agenda','seguimientos'].includes(area))return false;
+ list:c=>user===c.user&&workspace===c.workspace&&workspaceRoles.get(workspace)===c.role&&activeWorkbench==='inicio'&&!$('content').hidden&&!$('recruiter-nav').hidden?rows.filter(x=>!['hired','closed'].includes(x.stage)).map(x=>({id:x.id,stage:x.stage})):[],
+ openQueue:(area,kind,c)=>{
+  if(user!==c.user||workspace!==c.workspace||workspaceRoles.get(workspace)!==c.role||c.role!=='recruiter'||activeWorkbench!=='inicio'||$('content').hidden||$('recruiter-nav').hidden)return false;
+  if(area==='candidatos'&&kind==='thay'){showWorkbench(area,false,true);$('thay-common-review')?.scrollIntoView({block:'start'});return true;}
+  if(area==='vacantes'&&kind==='profiles'){showWorkbench(area,false,true);const panel=document.querySelector('.vacancy-dossier-panel');if(panel){panel.open=true;panel.scrollIntoView({block:'start'});}return true;}
+  return false;
+ },
+ open:(id,area,c,vacancyId)=>{
+  if(!['agenda','seguimientos','candidatos'].includes(area))return false;
   const app=personalAttentionCandidate(id,c);if(!app)return false;
+  if(area==='candidatos'){
+   const v=vacancies.find(x=>x.id===vacancyId);if(c.role!=='recruiter'||!v)return false;
+   focusVacancy({...v,total:1},[app.id]);
+   const target=$('applications').querySelector('tr[data-application="'+app.id+'"] details');
+   if(!target)return false;target.open=true;target.scrollIntoView({block:'nearest'});return true;
+  }
   showWorkbench(area,false,true);
   if(area==='agenda'){void openInterviews(app);$('interview-panel').scrollIntoView({block:'nearest'});}
   else void openFollowups(app);

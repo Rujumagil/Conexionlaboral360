@@ -19,6 +19,11 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
     if(name==='cl360_saas_my_weekly_hire_goal')return{data:{...basic,zone:'America/Mexico_City',source:'saas_recorded_events_v1',week_start:'2026-12-21',week_end_exclusive:'2026-12-28',as_of:new Date().toISOString(),target:active?5:null,confirmed_hires:0,remaining:active?5:null,percent:active?0:null}};
     if(name==='cl360_saas_freelance_portfolio_report')return{data:{...envelope,source:'private_freelance_pipeline_recorded_v1',from_date:a.p_from,until_exclusive:a.p_until,scope_count:active?vacancies.length:0,distinct_people:0,effective_contracts:null,verified_bank_receipts_mxn:null,pipelines:active?vacancies.map(v=>({code:v.code,vacancy_id:v.id,applications:0,people:0,hired_stage:0,due3:0,verified3:0,due7:0,verified7:0,due15:0,verified15:0,recorded_markers:0,markers_without_amount:0,ambiguous_markers:0,unverified_markers:0,recorded_amount_mxn:null,recorded_entry_mxn:null,recorded_retention_mxn:null})):[]}};
     if(name==='cl360_saas_andy_operational_attention')return{data:{...envelope,source:'canonical_saas_operational_attention',scope:'own_current_assignment',read_only:true,total:active?2:0,returned:active?2:0,items:active?[{application_id:APP1,evidence_id:F,evidence_version:1,reason:'OVERDUE_FOLLOWUP',deadline:new Date(Date.now()-3600000).toISOString()},{application_id:APP2,evidence_id:I,evidence_version:1,reason:'UPCOMING_INTERVIEW',deadline:new Date(Date.now()+3600000).toISOString()}]:[]}};
+    if(name==='cl360_thay_review_queue')return{data:active?[{receipt_id:'40000000-0000-4000-8000-000000000001',conversation_id:'40000000-0000-4000-8000-000000000002',vacancy_id:vacancies[0].id,state:'complete_review',application_created:false}]:[]};
+    if(name==='cl360_thay_registered_queue')return{data:[]};
+    if(name==='cl360_thay_portal_readiness')return{data:{eligible_vacancies:active?22:0,actor_ready:active}};
+    if(name==='cl360_dossier_vacancy_profiles')return{data:{...basic,source:'dossier_vacancy_profiles_v1',profiles:active?vacancies.map((v,i)=>({vacancy_id:v.id,code:v.code,title:v.title,location:v.location,revision:i===0?1:0,required_keys:i===0?['commute_feasibility']:[],policy_revision:1,suggested_keys:['commute_feasibility'],optional_keys:[]})):[]}};
+    if(name==='cl360_dossier_snapshot'){if(!active||a.p_application!==APP1)return{error:{code:'42501'}};return{data:{workspace_id:ws,application_id:APP1,vacancyId:vacancies[0].id,canConfigure:true,canReview:true,profileRevision:1,requiredCount:1,humanConfirmedCount:0,outstandingCount:1,documentationComplete:false,items:[{key:'commute_feasibility',state:'unrecorded',sequence:0,reviewMethod:null,noticeVersion:null}]}};}
     if(name==='cl360_saas_cohort_report')return{data:{...envelope,source:'canonical_saas_current_assignment_cohort',scope:'own_current_assignment',cohort_from:a.p_from,cohort_until_exclusive:a.p_until,counts:{applications:active?2:0,people:active?2:0,contacted_applications:active?1:0,contacted_people:active?1:0,scheduled_applications:active?1:0,scheduled_people:active?1:0,attended_applications:0,attended_people:0,hired_stage_applications:0,hired_stage_people:0},attendance:{attended_interviews:0,no_show_interviews:0,cancelled_interviews:0},current_inventory:{pending_tasks:0,overdue_tasks:0,open_interviews:0},excluded_missing_creation_evidence:0,effective_contracts:null,verified_ad_cost:null}};
     if(name==='cl360_saas_followup_snapshot'){const linked=active&&a.p_application===APP1;return{data:{...envelope,application_id:a.p_application,filter:a.p_filter,page:a.p_page,page_size:200,total:linked?1:0,counts:{pending:linked?1:0,overdue:linked?1:0,completed:0,cancelled:0},followups:linked?[{id:F,application_id:APP1,full_name:'Persona de demostración 1',vacancy_label:'Guardia de seguridad',stage:'new',kind:'call',status:'pending',version:1,due_at:new Date(Date.now()-3600000).toISOString(),overdue:true,note:null}]:[]}};}
     if(name==='cl360_saas_candidate_timeline')return{data:{...envelope,application_id:a.p_application,page:a.p_page,page_size:200,total:0,events:[]}};
@@ -72,7 +77,7 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  // Each verified dashboard priority opens the exact candidate with an authorized read, not a mutation.
  const openPriority=async(name)=>{
   const details=p.locator('#dashboard-andy-details');if(!await details.evaluate(n=>n.open))await details.locator('summary').click();
-  await p.locator('.dashboard-andy-action').filter({hasText:name}).click();
+  await p.locator('.dashboard-andy-action:not(.dashboard-dossier-action)').filter({hasText:name}).click();
  };
  await openPriority('Persona de demostración 1');await p.locator('#follow-context').filter({hasText:'Persona de demostración 1'}).waitFor();
  await p.locator('#follow-list .follow-card').filter({hasText:'Persona de demostración 1'}).waitFor();
@@ -83,6 +88,16 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  assert(await p.evaluate(id=>qaReads.some(x=>x.name==='cl360_saas_interview_history'&&x.a.p_application===id),'10000000-0000-4000-8000-000000000012'));
  await p.locator('.dock-nav>a[href="#inicio"]').click();await p.locator('[data-work-area=inicio]').waitFor();
 
+ await p.locator('.dashboard-dossier-action').filter({hasText:'Persona de demostración 1'}).click();
+ await p.locator('tr[data-application="10000000-0000-4000-8000-000000000011"] details[open]').waitFor();
+ assert.equal(await p.locator('#applications tr[data-application]').count(),1);
+ await p.locator('.dock-nav>a[href="#inicio"]').click();
+ await p.getByRole('button',{name:/Vacantes sin expediente configurado/}).click();
+ await p.locator('.vacancy-dossier-panel[open]').waitFor();
+ await p.locator('.dock-nav>a[href="#inicio"]').click();
+ await p.getByRole('button',{name:/Entrevistas THAY por revisar/}).click();
+ await p.locator('#thay-common-review').getByText('THAY · Postulaciones y revisión').waitFor();
+ await p.locator('.dock-nav>a[href="#inicio"]').click();
  await p.evaluate(()=>window.scrollTo(0,0));await p.locator('#mobile-more summary').click();await p.screenshot({path:'test-results/mobile-pro/mas-412.png',fullPage:false});
  await p.keyboard.press('Escape');assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
  await p.locator('#workspace').selectOption(OTHER);await p.getByText('Información autorizada actualizada.').waitFor();await p.getByText('Meta no configurada',{exact:true}).waitFor();
