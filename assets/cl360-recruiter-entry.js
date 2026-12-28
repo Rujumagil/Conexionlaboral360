@@ -23,19 +23,30 @@
   if(new Set(assigned.map(x=>x.code)).size!==assigned.length||new Set(assigned.map(x=>x.id)).size!==assigned.length)return false;
   return SLUGS.every(slug=>assigned.some(x=>x.code===codeFor(slug)));
  }
- function canonicalUrl(workspace=null){return "/saas/recruiter/"+(workspace===GC?"?workspace="+GC:"")+"#inicio";}
- function plainHome(location){return ["/crm/","/crm","/crm/index.html"].includes(location?.pathname)&&!location?.search&&!location?.hash;}
+ const routeAreas=Object.freeze({vacantes:"vacantes",candidatos:"candidatos",pipeline:"candidatos",conversaciones:"conversaciones",seguimientos:"seguimientos",fly:"prioridades",ajustes:"inicio"});
+ function canonicalUrl(workspace=null,area="inicio"){return "/saas/recruiter/"+(uuid(workspace)?"?workspace="+workspace:"")+"#"+(["inicio",...Object.values(routeAreas)].includes(area)?area:"inicio");}
+ function plainHome(location){return ["/crm/","/crm","/crm/index.html"].includes(location?.pathname)&&(!location?.search||location.search==="?elegir=1")&&!location?.hash;}
+ function defaultArea(location){
+  if(plainHome(location))return "inicio";
+  // An explicit historic query or bookmark stays where its original record can be opened.
+  if(location?.search||location?.hash)return null;
+  const match=/^\/crm\/(vacantes|candidatos|pipeline|conversaciones|seguimientos|fly|ajustes)(?:\/index\.html|\/)?$/.exec(location?.pathname||"");
+  return match?routeAreas[match[1]]:null;
+ }
  function decision({location,member,authorized,source,assigned,canonicalIntakeReady=false}){
-  if(!legacyAllowed(member))return spaces(authorized).length?{redirect:canonicalUrl(),link:null,ready:false}:{redirect:null,link:null,ready:false};
-  if(!gcRecruiter(authorized))return {redirect:null,link:null,ready:false};
-  const reconciled=catalogReady(source,assigned);
+  const rows=spaces(authorized);if(!rows.length)return {redirect:null,link:null,ready:false};
+  const preferred=gcRecruiter(rows)?GC:null,area=defaultArea(location);
+  const link=canonicalUrl(preferred),reconciled=preferred===GC&&catalogReady(source,assigned);
+  // The design choice is independent of whether historical intake has been migrated.
+  // The old operation still requires its own membership and explicit navigation.
   const ready=reconciled&&canonicalIntakeReady===true;
-  return {redirect:ready&&plainHome(location)?canonicalUrl(GC):null,link:canonicalUrl(GC),ready,reconciled};
+  if(!legacyAllowed(member))return {redirect:canonicalUrl(preferred,area||"inicio"),link:null,ready:false};
+  return {redirect:area?canonicalUrl(preferred,area):null,link,ready,reconciled};
  }
  function selectWorkspace(authorized,prior,requested){
   const rows=spaces(authorized);
   return rows.find(x=>x.id===prior)?.id??rows.find(x=>x.id===requested)?.id??rows[0]?.id??null;
  }
  function historyAllowed({workspace,role,member}){return workspace===GC&&role==="recruiter"&&legacyAllowed(member);}
- return Object.freeze({GC,LEGACY,SLUGS,codeFor,spaces,legacyAllowed,gcRecruiter,catalogReady,canonicalUrl,plainHome,decision,selectWorkspace,historyAllowed});
+ return Object.freeze({GC,LEGACY,SLUGS,codeFor,spaces,legacyAllowed,gcRecruiter,catalogReady,canonicalUrl,plainHome,defaultArea,decision,selectWorkspace,historyAllowed});
 });

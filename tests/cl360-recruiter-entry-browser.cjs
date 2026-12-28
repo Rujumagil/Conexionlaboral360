@@ -47,19 +47,18 @@ async function modern(p,workspace,expected){
  assert.equal(await p.locator("#workbench-vacancy-count").textContent(),String(expected));
 }
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||"/usr/bin/google-chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});try{
- const p=await open(browser,A,false);await p.locator("#dashboard").waitFor({state:"visible"});assert.match(p.url(),/\/crm\/$/);
- await p.getByText("Estamos conciliando las vacantes",{exact:false}).waitFor();
- await p.getByRole("link",{name:"Abrir centro de reclutamiento nuevo"}).click();await modern(p,entry.GC,0);
+ const p=await open(browser,A,false);await modern(p,entry.GC,0);assert.match(p.url(),/saas\/recruiter\//);
  await p.locator("#legacy-operations-bridge").waitFor({state:"hidden"});await p.locator(".rail-nav a[href=\"#reportes\"]").click();await p.locator("#legacy-operations-bridge").waitFor({state:"visible"});assert.equal(await p.getByRole("link",{name:"Abrir operación anterior"}).getAttribute("href"),"/crm/?legacy=1");
  await p.locator("#workspace").selectOption(OTHER);await modern(p,OTHER,1);await p.locator("#legacy-operations-bridge").waitFor({state:"hidden"});
- assert.equal(await p.locator("#workbench-vacancy-count").textContent(),"1");
  await p.locator("#workspace").selectOption(entry.GC);await modern(p,entry.GC,0);await p.locator("#legacy-operations-bridge").waitFor({state:"visible"});
  await p.getByRole("link",{name:"Abrir operación anterior"}).click();await p.locator("#dashboard").waitFor({state:"visible"});assert.match(p.url(),/legacy=1/);
  await p.evaluate(()=>document.querySelector('[data-nav="conversaciones"]').click());await p.locator("#inbox-threads").getByText("Historial anterior QA visible").waitFor();assert.match(p.url(),/legacy=1/);
  assert.equal(await p.evaluate(()=>window.__entryQA.mutations.length),0);await p.close();
- const complete=await open(browser,A,true,"/crm/",390);await complete.locator("#dashboard").waitFor({state:"visible"});await complete.getByText("Tus vacantes están conciliadas.",{exact:false}).waitFor();assert.match(complete.url(),/\/crm\/$/);await complete.getByRole("link",{name:"Abrir centro de reclutamiento nuevo"}).click();await modern(complete,entry.GC,5);
+ const complete=await open(browser,A,true,"/crm/",390);await modern(complete,entry.GC,5);assert.match(complete.url(),/saas\/recruiter\//);
  await complete.getByRole("navigation",{name:"Menú de reclutamiento móvil"}).waitFor();assert.equal(await complete.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await complete.locator("#legacy-operations-bridge").waitFor({state:"hidden"});if(!await complete.locator('#mobile-more').evaluate(n=>n.open))await complete.locator('#mobile-more summary').click();await complete.locator(".dock-nav a[href=\"#reportes\"]").click();await complete.locator("#legacy-operations-bridge").waitFor({state:"visible"});await complete.getByRole("link",{name:"Abrir operación anterior"}).click();await complete.locator("#dashboard").waitFor({state:"visible"});assert.match(complete.url(),/legacy=1/);await complete.close();
+ const shortcut=await open(browser,A,true,"/crm/conversaciones/",390);await modern(shortcut,entry.GC,5);assert.match(shortcut.url(),/#conversaciones$/);await shortcut.close();
+ const selector=await open(browser,A,true,"/crm/?elegir=1",390);await selector.getByRole("button",{name:"Continuar con mi sesión actual"}).click();await modern(selector,entry.GC,5);await selector.close();
  const b=await open(browser,B,false);await modern(b,OTHER,1);await b.locator(".rail-nav a[href=\"#reportes\"]").click();await b.locator("#legacy-operations-bridge").waitFor({state:"hidden"});
  assert.ok(await b.evaluate(({gc})=>window.__entryQA.rpc.every(x=>x.args?.p_workspace!==gc),{gc:entry.GC}));await b.close();
  const forged=await open(browser,B,false,"/saas/recruiter/?workspace="+entry.GC+"#inicio");await modern(forged,OTHER,1);await forged.locator(".rail-nav a[href=\"#reportes\"]").click();await forged.locator("#legacy-operations-bridge").waitFor({state:"hidden"});await forged.close();
