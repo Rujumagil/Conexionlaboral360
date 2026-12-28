@@ -11,6 +11,9 @@ on:
       - 'docs/cl360-saas-commercial-*.sql'
       - 'tests/cl360-saas-commercial-owner*'
       - '_headers'
+      - '.assetsignore'
+      - 'tests/cl360-site-security.test.mjs'
+      - 'docs/cl360-trial-private-rls.candidate.sql'
       - '.github/workflows/cl360-commercial-owner.yml'
 permissions:
   contents: read
@@ -26,7 +29,7 @@ jobs:
       - name: Install pinned synthetic QA dependencies
         run: npm install --prefix /tmp/cl360-owner-qa --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.3.14 playwright@1.56.1 @sparticuz/chromium@131.0.1
       - name: Google owner callback and existing entry tests
-        run: node --test tests/cl360-saas-commercial-owner-google.cjs tests/cl360-trial-oauth.test.mjs
+        run: node --test tests/cl360-saas-commercial-owner-google.cjs tests/cl360-trial-oauth.test.mjs tests/cl360-site-security.test.mjs
       - name: Isolated schema and access tests
         env:
           NODE_PATH: /tmp/cl360-owner-qa/node_modules
