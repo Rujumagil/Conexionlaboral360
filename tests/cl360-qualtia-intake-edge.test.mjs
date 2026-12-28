@@ -1,16 +1,18 @@
+import {cl360PublicGuard,readBoundedJson} from "../supabase/functions/_shared/cl360-public-abuse.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {stripTypeScriptTypes} from 'node:module';
 import {webcrypto} from 'node:crypto';
-const source=stripTypeScriptTypes(readFileSync(new URL('../supabase/functions/cl360-qual-intake/index.ts',import.meta.url),'utf8'),{mode:'strip'});
+const source=stripTypeScriptTypes(readFileSync(new URL('../supabase/functions/cl360-qual-intake/index.ts',import.meta.url),'utf8'),{mode:'strip'}).replace(/^import .*?;\r?\n/gm,'');
 const site='https://conexionlaboral360.app';
 function fixture({enabled=true,code=202}={}){
  let handler;
  const calls=[];
  const env={SUPABASE_URL:'https://fixture.example',SUPABASE_SERVICE_ROLE_KEY:enabled?'fixture-server-key':undefined};
- runInNewContext(source,{Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},Request,Response,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,fetch:async(url,opt)=>{
+ runInNewContext(source,{Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},Request,Response,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,cl360PublicGuard,readBoundedJson,fetch:async(url,opt)=>{
+  if(String(url).endsWith("/rpc/cl360_public_abuse_take"))return new Response("true");
   calls.push({url,opt});
   return new Response(JSON.stringify(code===202?true:{code:'54000'}),{status:code});
  }});

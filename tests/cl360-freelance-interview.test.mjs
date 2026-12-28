@@ -1,4 +1,4 @@
-import {handler} from '../supabase/functions/cl360-eterni-web-intake/index.ts';
+import {handler as realHandler} from '../supabase/functions/cl360-eterni-web-intake/index.ts';
 import {PGlite} from '@electric-sql/pglite';
 import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 import {readFileSync} from 'node:fs';
@@ -78,3 +78,5 @@ try {
  await check('expired unsubmitted session answers pruned',async()=>assert.equal(await rpc('select count(*)::int r from cl360_saas_private.freelance_interview_sessions where receipt_id is null'),0));
  console.log('TOTAL',count,'PASS');
 }finally{await db.close()}
+
+function handler(req,env,fetcher){return realHandler(req,env,(url,opt)=>String(url).endsWith("/rpc/cl360_public_abuse_take")?Promise.resolve(new Response("true")):fetcher(url,opt))}

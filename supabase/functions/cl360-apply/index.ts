@@ -1,3 +1,4 @@
+import { cl360PublicGuard, readBoundedJson } from "../_shared/cl360-public-abuse.ts";
 // Conexión Laboral 360 — public application intake. No client-supplied tenant, role or stage.
 const ALLOWED_ORIGINS=new Set(["https://rujumagil.github.io","https://conexionlaboral360.app","https://conexionlaboral360.proyectocompas-info.workers.dev"]);
 Deno.serve(async (request: Request) => {
@@ -13,11 +14,11 @@ Deno.serve(async (request: Request) => {
   if (!url || !serviceKey) return response(503, { ok: false, error: "servicio_no_configurado" });
   let body: Record<string, unknown>;
   try {
-    const raw = await request.text();
-    if (raw.length > 18500) return response(413, { ok: false, error: "datos_demasiado_grandes" });
-    body = JSON.parse(raw);
+    body = await readBoundedJson(request,18500) as Record<string,unknown>;
     if (!body || typeof body !== "object" || Array.isArray(body)) throw Error("bad json");
-  } catch { return response(400, { ok: false, error: "datos_invalidos" }); }
+  } catch (err) { return response(err instanceof Error&&err.message==="size"?413:400, { ok: false, error: "datos_invalidos" }); }
+  if(Object.keys(body).some(k=>!["name","phone","job","experience","consent","website","attribution","flyConsent","liveChatConsent","historyConsent","transcript","flySessionId","intakeFlow","screening"].includes(k))||
+    ["name","phone","job","experience"].some(k=>typeof body[k]!=="string")||(body.website!==undefined&&typeof body.website!=="string"))return response(400,{ok:false,error:"datos_invalidos"});
   // Honeypot: bots which fill the hidden field are discarded without writing PII.
   if (typeof body.website === "string" && body.website.trim()) return response(201, { ok:true });
   const name = String(body.name ?? "").trim().replace(/\s+/g, " ");
@@ -40,7 +41,8 @@ Deno.serve(async (request: Request) => {
   const screening = (body.screening && typeof body.screening === "object" && !Array.isArray(body.screening)) ? body.screening as Record<string, unknown> : null;
   const levels = ["si", "no", "prefiero_comentarlo"];
   const availabilityValues = ["si", "no", "consultar"];
-  if (!screening || !levels.includes(String(screening.experience_level || "")) ||
+  if (!screening || Object.keys(screening).some(k=>!["experience_level","availability","preferred_zone"].includes(k)) ||
+      typeof screening.experience_level!=="string" || typeof screening.availability!=="string" || (screening.preferred_zone!==undefined&&typeof screening.preferred_zone!=="string") || !levels.includes(String(screening.experience_level || "")) ||
       !availabilityValues.includes(String(screening.availability || "")) ||
       String(screening.preferred_zone ?? "").length > 120) {
     return response(400, { ok: false, error: "preentrevista_incompleta" });
@@ -54,6 +56,8 @@ Deno.serve(async (request: Request) => {
   if (body.consent !== true || name.length < 3 || name.length > 120 ||
     !/^\+?[0-9]{10,15}$/.test(phone) || !/^[a-z0-9-]{3,80}$/.test(job) ||
     experience.length < 2 || experience.length > 1000) return response(400, { ok:false, error:"verifica_los_campos_y_el_consentimiento" });
+  const abuse=await cl360PublicGuard(request,"gc_apply",url,serviceKey,fetch,phone.replace(/^\+52(?=\d{10}$)/,""));
+  if(abuse!==200)return response(abuse,{ok:false,error:abuse===429?"limite_de_intentos":"servicio_temporalmente_no_disponible"});
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-real-ip") || forwarded || "unknown";
   const fingerprintBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(serviceKey.slice(-24) + "|" + ip));
@@ -63,7 +67,7 @@ Deno.serve(async (request: Request) => {
     upstream = await fetch(url + "/rest/v1/rpc/cl360_submit_screened_application", {
       method: "POST",
       headers: { "apikey": serviceKey, "authorization": "Bearer " + serviceKey, "content-type": "application/json", "prefer": "return=representation" },
-      body: JSON.stringify({ p_name:name, p_phone:phone, p_job_slug:job, p_experience:experience, p_screening:verifiedScreening, p_consent:true, p_fingerprint:fingerprint })
+      body: JSON.stringify({ p_name:name, p_phone:phone, p_job_slug:job, p_experience:experience, p_screening:verifiedScreening, p_consent:true, p_fingerprint:fingerprint }),signal:AbortSignal.timeout(8500)
     });
   } catch { return response(503, {ok:false,error:"servicio_temporalmente_no_disponible"}); }
   if (!upstream.ok) {

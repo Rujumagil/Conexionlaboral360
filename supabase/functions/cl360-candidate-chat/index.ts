@@ -1,3 +1,4 @@
+import { cl360PublicGuard, readBoundedJson } from "../_shared/cl360-public-abuse.ts";
 // Canal directo de mensajes de candidatos, asociado a postulación consentida.
 // El token UUID de sesión nunca se usa como identidad de un candidato distinto.
 const ALLOWED_ORIGINS=new Set(["https://rujumagil.github.io","https://conexionlaboral360.app","https://conexionlaboral360.proyectocompas-info.workers.dev"]);
@@ -16,14 +17,18 @@ Deno.serve(async(request:Request)=>{
  const secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("SUPABASE_SECRET_KEY");
  if(!base||!secret)return output(503,{ok:false,error:"servicio_no_disponible"});
  let body:Record<string,unknown>;
- try{const raw=await request.text();if(raw.length>3000)return output(413,{ok:false,error:"mensaje_demasiado_largo"});
- body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))throw Error("bad");}
- catch{return output(400,{ok:false,error:"solicitud_invalida"});}
+ try{body=await readBoundedJson(request,3000) as Record<string,unknown>;if(!body||typeof body!=="object"||Array.isArray(body))throw Error("bad");}
+ catch(err){return output(err instanceof Error&&err.message==="size"?413:400,{ok:false,error:"solicitud_invalida"});}
+ if(Object.keys(body).some(k=>!["sessionId","action","message"].includes(k)))return output(400,{ok:false,error:"solicitud_invalida"});
  const token=typeof body.sessionId==="string"?body.sessionId.trim():"";
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token))
   return output(400,{ok:false,error:"sesion_invalida"});
  const action=body.action==="poll"?"poll":body.action==="send"?"send":null;
- if(!action)return output(400,{ok:false,error:"accion_invalida"});
+ if(!action||(action==="poll"&&body.message!==undefined))return output(400,{ok:false,error:"accion_invalida"});
+ const msg=typeof body.message==="string"?body.message.trim():"";
+ if(action==="send"&&(msg.length<1||msg.length>1000))return output(400,{ok:false,error:"mensaje_invalido"});
+ const abuse=await cl360PublicGuard(request,action==="poll"?"candidate_poll":"candidate_send",base,secret,fetch,token);
+ if(abuse!==200)return output(abuse,{ok:false,error:abuse===429?"demasiados_mensajes":"servicio_no_disponible"});
  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(secret.slice(-24)+"|"+token));
  const hash=Array.from(new Uint8Array(bytes)).map(n=>n.toString(16).padStart(2,"0")).join("");
  const requestHeaders={apikey:secret,authorization:"Bearer "+secret,"content-type":"application/json"};
@@ -42,8 +47,7 @@ Deno.serve(async(request:Request)=>{
   if(!person?.consent_at||!person.last_submitted_at||Date.now()-new Date(person.last_submitted_at).getTime()>30*86400000)
    return output(403,{ok:false,error:"sesion_caducada"});
   if(action==="send"){
-   const text=typeof body.message==="string"?body.message.trim():"";
-   if(text.length<1||text.length>1000)return output(400,{ok:false,error:"mensaje_invalido"});
+   const text=msg;
    const sent=await fetch(base+"/rest/v1/rpc/cl360_candidate_send_inapp",
     {method:"POST",headers:requestHeaders,body:JSON.stringify({p_session_hash:hash,p_body:text}),signal:AbortSignal.timeout(6500)});
    if(!sent.ok){

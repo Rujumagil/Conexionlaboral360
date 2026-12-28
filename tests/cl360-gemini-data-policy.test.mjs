@@ -1,3 +1,4 @@
+import {cl360PublicGuard,readBoundedJson} from "../supabase/functions/_shared/cl360-public-abuse.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -13,8 +14,8 @@ function fixture(fn,policy,role="admin"){
  const env={SUPABASE_URL:"https://db.invalid",SUPABASE_ANON_KEY:"fixture",SUPABASE_SERVICE_ROLE_KEY:"fixture-secret",GEMINI_API_KEY:"fixture-gemini",CL360_EXECUTIVE_ENABLED:"true",COMPAS_GEMINI_DATA_POLICY:policy};
  const code=stripTypeScriptTypes(read("supabase/functions/"+fn+"/index.ts")).replace(/^import .*?;\r?\n/gm,"");
  vm.runInNewContext(code,{
-  Deno:{env:{get:k=>env[k]},serve:h=>handler=h},geminiAllowsRealData,Request,Response,URLSearchParams,AbortSignal,
-  fetch:async url=>{calls.push(String(url));assert.ok(String(url).startsWith(env.SUPABASE_URL),"no external provider or external data");
+  Deno:{env:{get:k=>env[k]},serve:h=>handler=h},geminiAllowsRealData,cl360PublicGuard,readBoundedJson,Request,Response,URLSearchParams,AbortSignal,
+  fetch:async url=>{if(String(url).endsWith("/rpc/cl360_public_abuse_take"))return new Response("true");calls.push(String(url));assert.ok(String(url).startsWith(env.SUPABASE_URL),"no external provider or external data");
    const u=String(url);if(u.includes("/auth/v1/user"))return Response.json({id:actor,is_anonymous:false});
    if(u.includes("/workspace_members?"))return Response.json([{role,status:"active"}]);
    if(u.includes("/ai_agent_profiles?"))return Response.json([{enabled:true,operating_mode:"supervised",provider:"gemini",monthly_ai_conversation_limit:100,monthly_budget_mxn:100,model:"gemini-test"}]);

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { handler } from '../supabase/functions/cl360-eterni-web-intake/index.ts';
+import { handler as realHandler } from '../supabase/functions/cl360-eterni-web-intake/index.ts';
 const db=new PGlite({extensions:{pgcrypto}});
 const release=path.resolve(import.meta.dirname,'..');
 const read=f=>fs.readFileSync(f.startsWith('../')||path.isAbsolute(f)?f:path.resolve(release,f),'utf8');
@@ -147,3 +147,5 @@ try{
  assert.equal(closed.pilotGateActive,false);assert.equal(closed.autoRegistrationScopeActive,false);assert.equal(closed.preinterviewComplete,true);assert.equal(closed.dossierComplete,true);assert.equal(closed.latestInterview,'no_show');pass('closed pilot gates do not imply active automation or erase actual historical evidence');
  console.log('TOTAL',n,'PASS',issues,'BLOCKERS',fetches,'local edge RPC calls; no external fetch');if(issues)process.exitCode=2;
 }finally{await db.close()}
+
+function handler(req,env,fetcher){return realHandler(req,env,(url,opt)=>String(url).endsWith("/rpc/cl360_public_abuse_take")?Promise.resolve(new Response("true")):fetcher(url,opt))}

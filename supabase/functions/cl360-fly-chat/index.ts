@@ -1,3 +1,4 @@
+import { cl360PublicGuard, readBoundedJson } from "../_shared/cl360-public-abuse.ts";
 import { geminiAllowsRealData } from "../_shared/gemini-data-policy.ts";
 // Fly Recruiter · Conexión Laboral 360
 // La identidad, el catálogo y los límites de uso se validan únicamente en el servidor.
@@ -33,6 +34,8 @@ Deno.serve(async(req:Request)=>{
   if(!r.ok)throw new Error("database_unavailable");
   return await r.json();
  }
+ const abuse=await cl360PublicGuard(req,req.method==="GET"?"fly_health":"fly_turn",project,secret,fetch);
+ if(abuse!==200)return response(abuse,{ok:false,error:abuse===429?"limite_de_conversacion":"servicio_no_disponible"});
  let profile:Record<string,unknown>|undefined;
  try{
   const profiles=await rest("ai_agent_profiles?select=enabled,operating_mode,provider,model,max_output_tokens,temperature,monthly_ai_conversation_limit,monthly_budget_mxn&workspace_id=eq."+WS+"&limit=1");
@@ -46,12 +49,11 @@ Deno.serve(async(req:Request)=>{
  if(!req.headers.get("content-type")?.startsWith("application/json"))return response(415,{ok:false,error:"formato_invalido"});
  let data:Record<string,unknown>;
  try{
-  const raw=await req.text();
-  if(raw.length>7200)return response(413,{ok:false,error:"datos_demasiado_grandes"});
-  data=JSON.parse(raw);
+  data=await readBoundedJson(req,7200) as Record<string,unknown>;
   if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("invalid");
- }catch{return response(400,{ok:false,error:"datos_invalidos"});}
+ }catch(err){return response(err instanceof Error&&err.message==="size"?413:400,{ok:false,error:"datos_invalidos"});}
  if(data.consent!==true)return response(400,{ok:false,error:"consentimiento_requerido"});
+ if(Object.keys(data).some(k=>!["consent","sessionId","jobSlug","message","history"].includes(k))||typeof data.sessionId!=="string"||typeof data.message!=="string"||data.message.trim().length>650||(data.jobSlug!==undefined&&typeof data.jobSlug!=="string"))return response(400,{ok:false,error:"datos_invalidos"});
  const session=clean(data.sessionId,80),jobSlug=clean(data.jobSlug,80),question=clean(data.message,650);
  if(!/^[a-f0-9-]{36}$/i.test(session)||!question||question.length<2||(jobSlug&&!jobSlug.match(/^[a-z0-9-]{3,80}$/)))return response(400,{ok:false,error:"datos_invalidos"});
  const historyRaw=Array.isArray(data.history)?data.history:[];

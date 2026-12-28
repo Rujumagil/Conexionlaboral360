@@ -4,7 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { handler } from '../supabase/functions/cl360-eterni-web-intake/index.ts';
+import { handler as realHandler } from '../supabase/functions/cl360-eterni-web-intake/index.ts';
 const db=new PGlite({extensions:{pgcrypto}});
 const read=f=>fs.readFileSync(f,'utf8');
 const flatten=p=>read(p).replace(/^\\set.*$/gm,'').replace(/^\\ir\s+(.+)$/gm,(_,r)=>flatten(path.resolve(path.dirname(p),r.trim())));
@@ -109,3 +109,5 @@ try{
  await root();await sql('update cl360_saas_private.freelance_interview_gate set enabled=false;update cl360_saas_private.f3_registration_scope set enabled=false');
  console.log('TOTAL',n,'PASS',issues,'BLOCKERS',fetches,'local edge RPC calls; no external fetch');if(issues)process.exitCode=2;
 }finally{await db.close()}
+
+function handler(req,env,fetcher){return realHandler(req,env,(url,opt)=>String(url).endsWith("/rpc/cl360_public_abuse_take")?Promise.resolve(new Response("true")):fetcher(url,opt))}
