@@ -17,7 +17,7 @@ function collect(n){return [n,...n.children.flatMap(collect)]}
 const flush=()=>new Promise(r=>setImmediate(r));
 function fixture(exact=false,recruitment=false){
  const body=new Node('body'),els={};
- for(const id of ['dashboard-period','counts','dashboard-priority-list','dashboard-period-label','dashboard-period-metrics','dashboard-attendance','dashboard-trend','dashboard-trend-legend','dashboard-legacy-hero','dashboard-legacy-goal','dashboard-legacy-distribution']){const n=new Node('div');els[id]=n;body.append(n)}
+ for(const id of ['dashboard-summary-headline','dashboard-summary-detail','dashboard-summary-pill','dashboard-period','counts','dashboard-priority-list','dashboard-period-label','dashboard-period-metrics','dashboard-attendance','dashboard-trend','dashboard-trend-legend','dashboard-legacy-hero','dashboard-legacy-goal','dashboard-legacy-distribution']){const n=new Node('div');els[id]=n;body.append(n)}
  for(const p of ['week','day','month']){let b=new Node('button');b.dataset.period=p;els['dashboard-period'].append(b)}
  const doc={getElementById:id=>els[id],createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t),querySelector:()=>null};
  const window={},sandbox={window,document:doc,Intl,Date,Math,Object,Number,console};vm.runInNewContext(script,sandbox);
@@ -41,7 +41,7 @@ function fixture(exact=false,recruitment=false){
   if(name==='cl360_saas_andy_operational_attention')return response('canonical_saas_operational_attention',{scope:'own_current_assignment',read_only:true,total:1,returned:1,items:[{reason:'OVERDUE_FOLLOWUP',deadline:new Date().toISOString(),...(exact?{application_id:app,evidence_id:evidence,evidence_version:1}:{})}]});
   return {error:{message:'fixture unavailable'}};
  },()=>({vacancies:recruitment?1:0,items:recruitment?[{id:vacancy}]:[]}),exact?{lookup:(id,c)=>id===app&&c.workspace==='qa'&&available?{full_name:'Candidato QA',vacancy_label:'Vacante QA'}:null,list:c=>recruitment&&c.workspace==='qa'?[{id:app,stage:'new'}]:[],openQueue:(area,kind,c)=>{if(!available)return false;opened.push({area,kind,workspace:c.workspace});return true;},open:(id,area,c,vacancyId)=>{if(!available)return false;opened.push({id,area,workspace:c.workspace,...(vacancyId?{vacancyId}:{})});return true;}}:null);
- return {body,board,els,calls,opened,app,vacancy,dossierRelease:()=>dossierRelease(),setAvailable:x=>available=x,setContext:x=>context=x,setMode:x=>mode=x,release:()=>release()};
+ return {body,board,els,calls,opened,app,vacancy,summary:window.cl360Dashboard.dailySummary,dossierRelease:()=>dossierRelease(),setAvailable:x=>available=x,setContext:x=>context=x,setMode:x=>mode=x,release:()=>release()};
 }
 test('dashboard mounts actual UI, 22 collapsible pipeline cards, explicit denominator and null financial evidence',async()=>{
  const f=fixture();f.board.open();await flush();const text=f.body.textContent;
@@ -93,4 +93,20 @@ test('stale async dossier result and old buttons cannot leak after company switc
  const f=fixture(true,true);f.setMode('dossierHold');f.board.open();await flush();const button=collect(f.body).find(x=>x.tagName==='button'&&x.textContent.includes('Entrevistas THAY por revisar'));assert(button);
  f.setContext({workspace:'other',user:'r2',role:'supervisor',active:true});f.board.reset();f.dossierRelease();await flush();button.click();assert.equal(f.opened.length,0);assert.doesNotMatch(f.body.textContent,/2 de 3 requisitos/);
  f.calls.length=0;f.setMode('ok');f.board.open();await flush();assert(!f.calls.includes('cl360_thay_review_queue'));assert(!f.calls.includes('cl360_dossier_snapshot'));
+});
+
+test('coherent daily summary ranks what is actually pending, distinguishes unknown from zero',()=>{
+ const f=fixture(),s=f.summary;
+ assert.equal(s(2,{open_interviews_in_period:0,overdue_followups:0},{last_inbound_threads:0}).headline,'2 postulaciones por contactar.');
+ assert.match(s(2,{open_interviews_in_period:1,overdue_followups:3},{last_inbound_threads:4}).headline,/3 seguimientos vencidos/);
+ assert.match(s(2,{},null).detail,/consulta/);
+ assert.equal(s(0,{open_interviews_in_period:0,overdue_followups:0},{last_inbound_threads:0}).tone,'clear');
+ assert.equal(s(0,null,null).tone,'waiting');
+ assert.doesNotMatch(s(0,null,null).headline,/Sin pendientes/);
+});
+test('summary follows canonical personal snapshot and resets on tenant switch',()=>{
+ const f=fixture();f.board.setInventory({total:2,counts:{new:2}});assert.match(f.els['dashboard-summary-headline'].textContent,/2 postulaciones por contactar/);
+ f.board.setToday({total:2,counts:{new:2}},{overdue_followups:3,open_interviews_in_period:0});assert.match(f.els['dashboard-summary-headline'].textContent,/3 seguimientos vencidos/);
+ f.board.reset();assert.doesNotMatch(f.els['dashboard-summary-headline'].textContent,/3 seguimientos/);
+ f.board.setInventory({total:0,counts:{}});assert.match(f.els['dashboard-summary-headline'].textContent,/por verificar/);
 });

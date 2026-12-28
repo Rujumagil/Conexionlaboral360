@@ -93,16 +93,16 @@ function stats(data){
  const metrics=[
   ['Vacantes asignadas',vacancies.length,'vacantes'],
   ['Por contactar',c.new||0,'candidatos'],
-  ['Entrevistas de hoy',null,'agenda'],
+  ['Citas abiertas hoy',null,'agenda'],
   ['Seguimientos vencidos',null,'seguimientos'],
-  ['Meta de plazas · catálogo',null,'vacantes','positions'],
-  ['Última entrada sin respuesta registrada',null,'conversaciones','messages']
+  ['Plazas objetivo',null,'vacantes','positions'],
+  ['Chats sin respuesta',null,'conversaciones','messages']
  ];
  const before=executivePrevious?.ws===workspace&&executivePrevious?.uid===user?executivePrevious.values:null;
  executivePrevious={ws:workspace,uid:user,values:metrics.map(x=>x[1])};
  for(const [i,[label,value,area,metric]] of metrics.entries()){
   const card=document.createElement('button'),title=document.createElement('span'),number=document.createElement('strong');
-  card.type='button';card.className='executive-card';card.dataset.metric=metric||area;title.textContent=label;if(metric==='messages')card.dataset.messengerNav='';
+  card.type='button';card.className='executive-card';card.dataset.metric=metric||area;title.textContent=label;if(metric==='messages'){card.dataset.messengerNav='';card.title='Conversaciones cuya última entrada no tiene respuesta registrada';}if(metric==='positions')card.title='Meta de plazas del catálogo asignado, no plazas disponibles verificadas';
   card.append(window.cl360Dashboard?.icon(metric||area)||document.createElement('span'));
   number.textContent=value===null?'Sin datos':String(value);card.append(title,number);
   card.onclick=()=>area==='candidatos'?focusStage('new'):showWorkbench(area,true,true);

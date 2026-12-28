@@ -9,6 +9,20 @@ const legacyExpected=c=>c?.workspace===GC&&c?.user===ASTRID&&c?.role==='recruite
 function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=k=>parts.find(x=>x.type===k)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
 function civil(v,delta=0,monday=false){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(+d))throw Error('date');if(monday)d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10)}
 const dayLabel=v=>new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(v+'T12:00:00Z'));
+
+// Natural operational summary: only verified counts; no inferred outcome or scoring.
+function dailySummary(inventory,daily,capacity){
+ const parts=[],n=inventory,i=daily?.open_interviews_in_period,f=daily?.overdue_followups,m=capacity?.last_inbound_threads;
+ const count=(v,one,many)=>v===1?'1 '+one:v+' '+many;
+ if(int(f)&&f>0)parts.push(count(f,'seguimiento vencido','seguimientos vencidos'));
+ if(int(i)&&i>0)parts.push(count(i,'cita abierta hoy','citas abiertas hoy'));
+ if(int(n)&&n>0)parts.push(count(n,'postulación por contactar','postulaciones por contactar'));
+ if(int(m)&&m>0)parts.push(count(m,'chat sin respuesta registrada','chats sin respuesta registrada'));
+ const missing=[n,i,f,m].some(v=>!int(v));
+ if(parts.length)return {headline:parts[0].charAt(0).toUpperCase()+parts[0].slice(1)+'.',detail:parts.length>1?parts.slice(1).join(' · ')+(missing?' · Hay datos pendientes de verificar.':'.'):missing?'Algunos indicadores siguen en consulta.':'No hay otros pendientes en los indicadores consultados.',tone:'attention'};
+ if(missing)return {headline:'Indicadores por verificar',detail:'Los datos no disponibles se mantienen sin confirmar.',tone:'waiting'};
+ return {headline:'Sin pendientes en estos indicadores',detail:'No hay postulaciones nuevas, citas abiertas hoy, seguimientos vencidos ni chats pendientes en la consulta.',tone:'clear'};
+}
 function mount(context,rpc,catalog,attentionActions=null){
  if(!by('dashboard-period'))return null;
  let gen=0,period='week',inventory=null,daily=null,capacity=null,current=null;const staffingHost=el('section');staffingHost.hidden=true;staffingHost.className='staffing-coverage';by('counts').before(staffingHost);
@@ -22,24 +36,24 @@ function mount(context,rpc,catalog,attentionActions=null){
  const names={day:'Hoy',week:'Semana',month:'Mes'};
  const same=(n,c)=>n===gen&&context()?.active&&context()?.workspace===c.workspace&&context()?.user===c.user&&context()?.role===c.role;
  function clearLegacy(){legacy=null;canonicalTrend=null;for(const id of ['dashboard-legacy-hero','dashboard-legacy-goal','dashboard-legacy-distribution','dashboard-trend-legend']){const n=by(id);if(n){n.replaceChildren();n.hidden=true;}}document.querySelector('.dashboard-grid')?.classList.remove('legacy-integrated-ready');for(const n of by('counts')?.querySelectorAll('[data-legacy-note]')||[])n.remove();}
- function clearMetrics(){for(const host of [verifiedHost,qualityHost,portfolioHost,attentionHost,recruitmentHost]){host.replaceChildren();host.hidden=true;}staffingHost.hidden=true;staffingHost.replaceChildren();clearLegacy();by('dashboard-period-label').textContent='Consultando periodo…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();by('dashboard-trend').replaceChildren(el('p','Consultando tendencia…'));}
+ function clearMetrics(){const summary=by('dashboard-summary-headline'),desc=by('dashboard-summary-detail');if(summary)summary.textContent='Consultando tu operación';if(desc)desc.textContent='Esperamos los datos de tu espacio.';for(const host of [verifiedHost,qualityHost,portfolioHost,attentionHost,recruitmentHost]){host.replaceChildren();host.hidden=true;}staffingHost.hidden=true;staffingHost.replaceChildren();clearLegacy();by('dashboard-period-label').textContent='Consultando periodo…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();by('dashboard-trend').replaceChildren(el('p','Consultando tendencia…'));}
  function reset(){gen++;periodVersion++;period='week';inventory=daily=capacity=current=null;clearMetrics();by('dashboard-priority-list').replaceChildren(el('p','Consultando asignaciones y agenda…'));for(const b of by('dashboard-period').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.period===period));}
  function leave(){gen++;periodVersion++;current=null;clearMetrics();}
- function setInventory(data){inventory=int(data?.counts?.new)?data.counts.new:null;priority();}
- function setToday(data,k){inventory=int(data?.counts?.new)?data.counts.new:null;daily=k;priority();}
+ function setInventory(data){const v=data?.counts?.new;inventory=data?.counts&&int(data.total)?(v===undefined?0:int(v)?v:null):null;priority();}
+ function setToday(data,k){daily=k;setInventory(data);}
  function card(metric,v){const n=by('counts').querySelector('[data-metric="'+metric+'"] strong');if(n)n.textContent=int(v)?String(v):'Sin datos';}
  function testNote(n){const c=by('counts').querySelector('[data-metric="messages"]');if(!c)return;c.querySelector('[data-excluded-tests]')?.remove();if(int(n)&&n>0){const small=el('small','Excluye '+n+(n===1?' prueba verificada':' pruebas verificadas'));small.dataset.excludedTests='';c.append(small);}}
- function priority(){const root=by('dashboard-priority-list');root.replaceChildren();const values=[
+ function priority(){const root=by('dashboard-priority-list');root.replaceChildren();const summary=dailySummary(inventory,daily,capacity),heading=by('dashboard-summary-headline'),detail=by('dashboard-summary-detail'),pill=by('dashboard-summary-pill');if(heading){heading.textContent=summary.headline;heading.dataset.tone=summary.tone;}if(detail)detail.textContent=summary.detail;if(pill){pill.textContent=summary.tone==='attention'?'Por atender':summary.tone==='clear'?'Sin alertas':'En consulta';pill.dataset.tone=summary.tone;}const values=[
    ['seguimientos',daily?.overdue_followups,'Seguimientos vencidos'],
    ['agenda',daily?.open_interviews_in_period,'Entrevistas abiertas hoy'],
    ['candidatos',inventory,'Postulaciones nuevas por contactar'],
-   ['conversaciones',capacity?.last_inbound_threads,'Conversaciones cuya última entrada sigue sin respuesta registrada'],
+   ['conversaciones',capacity?.last_inbound_threads,'Chats con última entrada sin respuesta registrada'],
    ['agenda',legacy?.all_time?.overdue_appointments_no_result,'Citas previas sin resultado registrado'],
    ['agenda',legacy?.all_time?.today_pending_appointments,'Citas hoy · operación anterior']
   ];
-  const mobileLabels=['Vencidos','Entrevistas hoy','Por contactar','Chats sin respuesta','Citas sin resultado','Citas anteriores hoy'];for(const [index,[area,n,label]] of values.entries()){if(!int(n)||n===0)continue;const a=el('a');a.href='#'+area;a.className='dashboard-priority';a.setAttribute('aria-label',label+': '+n);const full=el('span',label);full.className='priority-full-label';const short=el('span',mobileLabels[index]);short.className='priority-short-label';short.setAttribute('aria-hidden','true');a.append(icon(area==='conversaciones'?'messages':area),full,short,el('strong',String(n)));root.append(a);}
-  const verified=int(values[0][1])&&int(values[1][1])&&int(values[2][1])&&(!legacyExpected(context())||!!legacy);if(!root.children.length)root.append(el('p',verified?'Sin pendientes verificados de agenda, contacto o seguimiento.':'Algunos datos de prioridades todavía no se han verificado.'));
-  if(!int(capacity?.last_inbound_threads)&&context()?.role==='recruiter')root.append(el('p','Consulta la bandeja: indicador de respuestas pendientes sin verificar.'));
+  const mobileLabels=['Seguimientos vencidos','Citas abiertas hoy','Contactar candidatos','Chats sin respuesta','Citas sin resultado','Citas anteriores hoy'];for(const [index,[area,n,label]] of values.entries()){if(!int(n)||n===0)continue;const a=el('a');a.href='#'+area;a.className='dashboard-priority';a.setAttribute('aria-label',label+': '+n);const full=el('span',label);full.className='priority-full-label';const short=el('span',mobileLabels[index]);short.className='priority-short-label';short.setAttribute('aria-hidden','true');a.append(icon(area==='conversaciones'?'messages':area),full,short,el('strong',String(n)));root.append(a);}
+  const verified=int(values[0][1])&&int(values[1][1])&&int(values[2][1])&&(!legacyExpected(context())||!!legacy);if(!root.children.length&&summary.tone==='waiting'&&!verified)root.append(el('p','Algunos datos de prioridades todavía no se han verificado.'));
+  if(!int(capacity?.last_inbound_threads)&&context()?.role==='recruiter')root.append(el('p','Chats: indicador sin verificar.'));
  }
  function sourceLine(label,v){const row=el('span');row.className='dashboard-source-line';row.append(el('span',label),el('b',int(v)?String(v):'Sin datos'));return row;}
  function metric(label,val,legacyLabel,legacyValue,compare){let n=el('article');n.className='dashboard-period-metric';n.append(el('span',label),el('strong',int(val)?String(val):'Sin datos'));if(compare){n.append(el('small','Nuevo centro'));n.append(sourceLine(legacyLabel,legacyValue));}return n;}
@@ -217,7 +231,7 @@ function mount(context,rpc,catalog,attentionActions=null){
  async function readPeriod(n,c,p){const v=++periodVersion,anchor=today();void readVerified(n,c,p,v,anchor);by('dashboard-period-label').textContent='Consultando '+names[p].toLowerCase()+'…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();const [d,prev]=await Promise.all([get(c,anchor,p),getLegacy(c,anchor,p)]);if(same(n,c)&&v===periodVersion){legacy=prev;drawLegacy(c,legacy);drawPeriod(d,p,legacy,c);priority();drawTrend(c);}}
  function drawTrend(c){if(!canonicalTrend)return;const {weekStarts,data}=canonicalTrend,compare=legacyExpected(c),holder=by('dashboard-trend'),legend=by('dashboard-trend-legend');holder.replaceChildren();legend.replaceChildren();legend.hidden=!compare;
   if(compare){legend.append(el('span','■ Operación anterior'),el('span','■ Nuevo centro'));}
-  const earlier=compare?weekStarts.map((d,i)=>legacy?.trend?.[i]?.week_start===d?legacy.trend[i].confirmed_hires:null):[];const recent=data.map(k=>k?.applications?.hires??null);const max=Math.max(1,...recent.filter(int),...earlier.filter(int));
+  const earlier=compare?weekStarts.map((d,i)=>legacy?.trend?.[i]?.week_start===d?legacy.trend[i].confirmed_hires:null):[];const recent=data.map(k=>k?.applications?.hires??null);const all=[...recent,...earlier];if(all.every(v=>v===0)||all.every(v=>v===null)){const card=el('div');card.className='dashboard-trend-empty';const tag=el('span',all.every(v=>v===0)?'0':'—');tag.className='dashboard-trend-empty-number';const copy=el('div');copy.append(el('strong',all.every(v=>v===0)?'Sin contrataciones registradas':'Tendencia sin verificar'),el('p',dayLabel(weekStarts[0])+'–'+dayLabel(today())+' · cuatro semanas'+(compare?' · fuentes separadas':'')));card.append(tag,copy);holder.append(card);return;}const max=Math.max(1,...recent.filter(int),...earlier.filter(int));
   const list=el('div');list.className='dashboard-bars';data.forEach((k,i)=>{const item=el('div');item.className='dashboard-bar-item';const chart=el('div');chart.className='dashboard-bar-track';const nums=el('div');nums.className='dashboard-bar-values';
    for(const [count,source] of (compare?[[earlier[i],'prior'],[recent[i],'new']]:[[recent[i],'new']])){const v=el('strong',int(count)?String(count):'—');v.className='dashboard-bar-'+source+'-value';nums.append(v);const bar=el('div');bar.className='dashboard-bar dashboard-bar-'+source+(int(count)?'':' unavailable');bar.style.height=int(count)?Math.max(count/max*100,count===0?3:0)+'%':'100%';bar.setAttribute('aria-hidden','true');chart.append(bar);}
    item.append(nums,chart,el('span',dayLabel(weekStarts[i])+(i===3?' · actual':'')));list.append(item);
@@ -230,7 +244,7 @@ function mount(context,rpc,catalog,attentionActions=null){
  for(const b of by('dashboard-period').querySelectorAll('button'))b.addEventListener('click',()=>{if(!current||!same(current.n,current.c)||!Object.hasOwn(names,b.dataset.period))return;period=b.dataset.period;for(const x of by('dashboard-period').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));void readPeriod(current.n,current.c,period)});
  return {reset,leave,open,setInventory,setToday};
 }
-window.cl360Dashboard={mount,icon};
+window.cl360Dashboard={mount,icon,dailySummary};
 })();
 
 

@@ -1,0 +1,101 @@
+/* CL360 executive dashboard · operational hierarchy, not a new data source.
+   Loaded after the existing Liquid Glass and mobile layouts. */
+.cl360-recruiter .dashboard-grid{--summary-ink:#17344d;--summary-muted:#536e80;--summary-line:#dbe5ec;--summary-accent:#216283;gap:14px;}
+.cl360-recruiter .dashboard-grid .dashboard-attention{order:0;grid-column:span 7;align-self:start}
+.cl360-recruiter .dashboard-grid .dashboard-today{order:1;grid-column:span 5;align-self:start}
+.cl360-recruiter .dashboard-grid .dashboard-goal{order:2;grid-column:span 4;align-self:start}
+.cl360-recruiter .dashboard-grid .dashboard-history{order:4}
+.cl360-recruiter .dashboard-grid .dashboard-pipeline{order:3;grid-column:span 8;align-self:start}
+.cl360-recruiter .dashboard-grid .dashboard-performance{order:5}
+.cl360-recruiter .dashboard-grid .dashboard-trend{order:6}
+.cl360-recruiter .dashboard-grid .dashboard-attribution{order:7}
+.cl360-recruiter .dashboard-grid .dashboard-attention{background:#fff;border-color:#c7d9e5;box-shadow:0 7px 21px #17354d12}
+.cl360-recruiter .dashboard-grid .dashboard-summary{margin:11px 0 10px;padding:13px 14px;background:#edf4f8;border:1px solid #d7e7ef;border-left:3px solid #2d6f90;border-radius:10px}
+.cl360-recruiter .dashboard-summary #dashboard-summary-headline{color:var(--summary-ink);font:780 clamp(1.05rem,1.6vw,1.3rem)/1.22 CL Manrope,CL Inter,system-ui,sans-serif;margin:0 0 5px;letter-spacing:-.022em;overflow-wrap:anywhere}
+.cl360-recruiter .dashboard-summary #dashboard-summary-detail{font-size:.78rem;line-height:1.4;color:var(--summary-muted);margin:0;overflow-wrap:anywhere}
+.cl360-recruiter #dashboard-summary-pill{font-size:.7rem;white-space:nowrap;padding:5px 9px}
+.cl360-recruiter #dashboard-summary-pill[data-tone="clear"]{background:#edf6ef;color:#246143;border-color:#c9e2cf}
+.cl360-recruiter #dashboard-summary-pill[data-tone="waiting"]{background:#edf2f6;color:#486478;border-color:#d5e1ea}
+.cl360-recruiter #dashboard-priority-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cl360-recruiter #dashboard-priority-list>p{grid-column:1/-1}
+.cl360-recruiter .dashboard-grid #dashboard-priority-list .dashboard-priority{margin:0;min-height:44px;padding:8px 10px;display:flex;flex-direction:row;align-items:center;gap:8px;border-radius:10px}
+.cl360-recruiter #dashboard-priority-list .dashboard-priority strong{margin-left:auto;min-width:26px;padding:2px 6px}
+.cl360-recruiter #dashboard-priority-list .dashboard-priority svg{width:17px;height:17px;flex:0 0 17px}
+.cl360-recruiter #dashboard-priority-list .dashboard-priority span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.76rem;font-weight:680}
+.cl360-recruiter .dashboard-grid .dashboard-andy-details{margin-top:11px;padding-top:3px;border-top:1px solid var(--summary-line)}
+.cl360-recruiter .dashboard-grid .dashboard-andy-details>summary{padding:8px 0;min-height:42px;display:flex;align-items:center;font-size:.83rem}
+.cl360-recruiter .dashboard-grid .dashboard-andy-detail{box-shadow:none;background:#f5f8fa;border-radius:10px}
+.cl360-recruiter .dashboard-grid .dashboard-andy-action-detail strong{background:none;color:var(--summary-ink);border:0;padding:0;min-width:0;text-align:left;margin:0;font-size:.86rem}
+.cl360-recruiter .dashboard-grid .dashboard-today .heading{align-items:center;flex-wrap:nowrap}
+.cl360-recruiter .dashboard-grid .dashboard-today .heading #executive-jump-kpi{min-height:40px;padding:7px 10px;font-size:.75rem;border-radius:9px;white-space:nowrap}
+.cl360-recruiter .dashboard-grid .dashboard-source-hint{margin:.15rem 0 .5rem;color:var(--summary-muted);font-size:.74rem}
+.cl360-recruiter .dashboard-grid #counts{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cl360-recruiter .dashboard-grid #counts .executive-card{min-height:82px;display:grid;grid-template-columns:20px minmax(0,1fr);grid-template-rows:28px auto;align-items:center;gap:4px 8px;padding:10px 11px;border-radius:11px;position:relative;text-align:left}
+.cl360-recruiter .dashboard-grid #counts .executive-card svg{width:18px;height:18px;grid-column:1;grid-row:1;align-self:center}
+.cl360-recruiter .dashboard-grid #counts .executive-card strong{grid-column:2;grid-row:1;margin:0;justify-self:end;font-size:1.41rem;line-height:1.08;color:var(--summary-ink)}
+.cl360-recruiter .dashboard-grid #counts .executive-card span{grid-column:1/-1;grid-row:2;font-size:.77rem;line-height:1.25;font-weight:680;color:#3e5a70;overflow-wrap:anywhere}
+.cl360-recruiter .dashboard-grid #counts .executive-card small{grid-column:1/-1;grid-row:auto;margin:0}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal{height:auto;min-height:0;padding:15px 17px;border-radius:17px}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal[data-goal-state="unconfigured"],.cl360-recruiter .dashboard-grid .weekly-hire-goal[data-goal-state="unverified"],.cl360-recruiter .dashboard-grid .weekly-hire-goal[data-goal-state="loading"]{background:#fff;color:var(--summary-ink);border:1px solid var(--summary-line);box-shadow:0 6px 16px #17354d0b}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal:not([data-goal-state="configured"]) :is(h3,strong,p,.hint){color:var(--summary-ink)}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal:not([data-goal-state="configured"]) [data-goal-label]{font-size:1.15rem;font-weight:770;letter-spacing:-.02em}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal:not([data-goal-state="configured"]) [data-goal-detail]{color:var(--summary-muted)}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal:not([data-goal-state="configured"]) #dashboard-legacy-goal{border-top-color:var(--summary-line)}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal:not([data-goal-state="configured"]) #dashboard-legacy-goal a{color:#1b587a}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal h3{font-size:.86rem;margin:0 0 6px}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal [data-goal-summary]{font-size:.79rem;margin:5px 0}
+.cl360-recruiter .dashboard-grid .weekly-hire-goal [data-goal-detail]{font-size:.7rem;line-height:1.3;margin:6px 0 0}
+.cl360-recruiter .dashboard-grid .executive-stage-row{border-radius:8px;min-height:37px;padding:7px 5px;column-gap:8px;font-size:.8rem}
+.cl360-recruiter .dashboard-grid .executive-stage-row[data-has-candidates="false"] .executive-rail{opacity:.6}
+.cl360-recruiter .dashboard-grid .dashboard-metric-grid{gap:7px}
+.cl360-recruiter .dashboard-grid .dashboard-metric-grid>.dashboard-period-metric{min-height:62px;gap:3px;padding:8px 10px;border-radius:10px}
+.cl360-recruiter .dashboard-grid .dashboard-metric-grid>.dashboard-period-metric strong{font-size:1.19rem;line-height:1.1}
+.cl360-recruiter .dashboard-grid .dashboard-metric-grid>.dashboard-period-metric>span{font-size:.73rem;line-height:1.26}
+.cl360-recruiter .dashboard-grid .dashboard-trend-empty{display:flex;align-items:center;gap:12px;border-radius:11px;padding:12px 13px;background:#f0f5f8;border:1px solid var(--summary-line);margin-top:9px}
+.cl360-recruiter .dashboard-trend-empty .dashboard-trend-empty-number{min-width:44px;height:44px;border-radius:11px;background:#fff;color:#214c69;display:grid;place-items:center;font-size:1.4rem;font-weight:780;border:1px solid var(--summary-line)}
+.cl360-recruiter .dashboard-trend-empty strong{font-size:.85rem;color:var(--summary-ink)}
+.cl360-recruiter .dashboard-trend-empty p{font-size:.72rem;line-height:1.35;color:var(--summary-muted);margin:3px 0 0}
+.cl360-recruiter .dashboard-grid .dashboard-attribution-links{gap:6px}
+.cl360-recruiter .dashboard-grid .dashboard-attribution-links a{min-height:44px;font-size:.74rem;padding:8px 10px}
+@media(max-width:940px){
+ .cl360-recruiter .workbench-home.dashboard-grid{gap:10px}
+ .cl360-recruiter .dashboard-grid .mobile-home-title{order:-4;margin:0 3px;align-items:center}
+ .cl360-recruiter .dashboard-grid .mobile-home-title h2{font-size:1.25rem;margin:1px 0}
+ .cl360-recruiter .dashboard-grid .dashboard-attention{order:-3}
+ .cl360-recruiter .dashboard-grid .dashboard-today{order:-2}
+ .cl360-recruiter .dashboard-grid .dashboard-goal{order:-1}
+ .cl360-recruiter .dashboard-grid .dashboard-pipeline{order:0}
+ .cl360-recruiter .dashboard-grid .dashboard-history{order:1}
+ .cl360-recruiter .dashboard-grid .dashboard-performance{order:2}
+ .cl360-recruiter .dashboard-grid .dashboard-trend{order:3}
+ .cl360-recruiter .dashboard-grid .dashboard-attribution{order:4}
+ .cl360-recruiter .dashboard-grid>.panel,.cl360-recruiter .dashboard-grid .weekly-hire-goal{padding:12px;border-radius:15px}
+ .cl360-recruiter .dashboard-grid .dashboard-summary{margin:7px 0 7px;padding:10px 11px}
+ .cl360-recruiter .dashboard-grid #counts{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+ .cl360-recruiter .dashboard-grid #counts .executive-card{min-height:74px;padding:8px;gap:3px;grid-template-columns:15px minmax(0,1fr);grid-template-rows:22px auto}
+ .cl360-recruiter .dashboard-grid #counts .executive-card svg{width:15px;height:15px}
+ .cl360-recruiter .dashboard-grid #counts .executive-card strong{font-size:1.18rem}
+ .cl360-recruiter .dashboard-grid #counts .executive-card span{font-size:.68rem;line-height:1.27}
+ .cl360-recruiter .dashboard-grid #dashboard-priority-list{grid-template-columns:1fr}
+ .cl360-recruiter .dashboard-grid #dashboard-priority-list:has(>a:nth-of-type(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cl360-recruiter .dashboard-grid #dashboard-priority-list:has(>a:nth-of-type(2)) .dashboard-priority{padding:7px 8px;gap:5px}
+ .cl360-recruiter .dashboard-grid #dashboard-priority-list:has(>a:nth-of-type(2)) .dashboard-priority span{font-size:.67rem}
+ .cl360-recruiter .dashboard-grid #dashboard-priority-list .dashboard-priority{min-height:44px}
+ .cl360-recruiter .dashboard-grid .dashboard-performance .heading{flex-wrap:wrap;gap:6px}
+ .cl360-recruiter .dashboard-grid .dashboard-performance .dashboard-segment button{min-height:40px}
+ .cl360-recruiter .dashboard-grid .dashboard-trend .dashboard-bar-track{height:65px}
+ .cl360-recruiter:has(#area-inicio:not([hidden])) #cl360-andy-launch{right:12px;padding:5px;min-height:44px;min-width:44px;justify-content:center}
+ .cl360-recruiter:has(#area-inicio:not([hidden])) #cl360-andy-launch .andy-circle{width:34px;height:34px;flex:0 0 34px}
+ .cl360-recruiter:has(#area-inicio:not([hidden])) #cl360-andy-launch>span:not(.andy-circle){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .cl360-recruiter #area-inicio:not([hidden]){padding-bottom:46px}
+}
+@media(max-width:350px){
+ .cl360-recruiter .dashboard-grid #dashboard-priority-list:has(>a:nth-of-type(2)){grid-template-columns:1fr}
+ .cl360-recruiter .dashboard-grid #counts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cl360-recruiter .dashboard-grid #counts .executive-card{min-height:66px}
+ .cl360-recruiter .dashboard-grid #counts .executive-card span{font-size:.73rem}
+}
+@media(prefers-reduced-motion:reduce){.cl360-recruiter .dashboard-grid *{transition:none!important;animation:none!important}}
+
+/* At wide widths the action panel is intentionally allowed to expand, not its neighbor. */
+@media(min-width:941px){.cl360-recruiter .dashboard-grid .dashboard-andy-details>summary{list-style:none;cursor:pointer;position:relative;padding-right:20px;font-weight:740}.cl360-recruiter .dashboard-grid .dashboard-andy-details>summary::after{content:'＋';position:absolute;right:0}.cl360-recruiter .dashboard-grid .dashboard-andy-details[open]>summary::after{content:'−'}}
