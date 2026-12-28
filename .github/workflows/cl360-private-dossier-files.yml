@@ -1,0 +1,25 @@
+name: CL360 private dossier candidate
+on:
+  pull_request:
+    paths:
+      - 'docs/cl360-private-dossier*'
+      - 'supabase/functions/cl360-private-dossier-files/**'
+      - 'saas/recruiter/dossier/**'
+      - 'tests/cl360-private-dossier*'
+      - 'tests/lab/cl360-private-dossier*'
+      - '.github/workflows/cl360-private-dossier-files.yml'
+permissions:
+  contents: read
+jobs:
+  offline-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Pinned isolated SQL test dependency
+        run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.3.14
+      - run: node tests/cl360-private-dossier-files.test.mjs
+      - run: node tests/cl360-private-dossier-edge.test.mjs
