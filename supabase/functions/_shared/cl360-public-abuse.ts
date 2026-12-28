@@ -1,6 +1,6 @@
 // Shared anonymous CL360 entry-point guard. CORS and proxy headers are not authentication.
 type GuardResult = 200 | 429 | 503;
-export async function readBoundedJson(req: Request, maxBytes: number): Promise<unknown> {
+export async function readBoundedJson(req: Request, maxBytes: number, maxCharacters=maxBytes): Promise<unknown> {
  const length = req.headers.get("content-length");
  if (length && /^\d+$/.test(length) && Number(length) > maxBytes) throw Error("size");
  const reader = req.body?.getReader();
@@ -14,8 +14,11 @@ export async function readBoundedJson(req: Request, maxBytes: number): Promise<u
    size+=next.value.byteLength;
    if(size>maxBytes) throw Error("size");
    raw+=decoder.decode(next.value,{stream:true});
+   if(raw.length>maxCharacters)throw Error("size");
   }
-  return JSON.parse(raw+decoder.decode());
+  raw+=decoder.decode();
+  if(raw.length>maxCharacters)throw Error("size");
+  return JSON.parse(raw);
  };
  try {
   return await Promise.race([read(),new Promise<never>((_,reject)=>{

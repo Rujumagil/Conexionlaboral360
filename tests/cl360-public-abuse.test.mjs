@@ -58,6 +58,8 @@ test('Bounded streams count bytes rather than characters; reject invalid UTF8 an
  const large=new Request(base,{method:'POST',body:new ReadableStream({start(c){chunks.forEach(x=>c.enqueue(x));c.close()}}),duplex:'half'});
  await assert.rejects(readBoundedJson(large,2048),/size/);
  await assert.rejects(readBoundedJson(req({a:'é'.repeat(1024)}),2048),/size/);
+ assert.deepEqual(await readBoundedJson(req({a:'é'.repeat(1100)}),6600,2200),{a:'é'.repeat(1100)});
+ await assert.rejects(readBoundedJson(req({a:'a'.repeat(2200)}),6600,2200),/size/);
  await assert.rejects(readBoundedJson(new Request(base,{method:'POST',body:new Uint8Array([0xc0,0x80])}),64));
  await assert.rejects(readBoundedJson(req({ok:true},site,{'content-length':'99999'}),64),/size/);
 });
@@ -124,17 +126,22 @@ test('Actual private SQL: ACL, OFF, observe, enforce, unknown sources, spoof cap
   assert.equal((await row('select count(*)::int n from cl360_saas_private.public_abuse_buckets')).n,0);
   assert.equal(await call('unexpected'),false);
   assert.equal(await call('gc_apply','raw-ip'),false);
-  await db.exec("update cl360_saas_private.public_abuse_routes set mode='observe',global_limit=3,source_limit=2,subject_limit=1 where route='gc_apply'");
+  await db.exec("update cl360_saas_private.public_abuse_routes set mode='observe',global_limit=3,global_hour_limit=6,source_limit=2,subject_limit=1 where route='gc_apply'");
   for(let i=0;i<10;i++)assert.equal(await call('gc_apply','a'.repeat(64),i.toString(16).padStart(64,'b')),true);
   assert.equal((await row("select hits from cl360_saas_private.public_abuse_buckets where route='gc_apply' and kind='global'")).hits,4);
   assert.ok((await row("select count(*)::int n from cl360_saas_private.public_abuse_buckets where route='gc_apply'")).n<8);
   await db.exec("update cl360_saas_private.public_abuse_routes set mode='enforce' where route='gc_apply'");
   assert.equal(await call('gc_apply',null,null),false);assert.equal(await call('qual_apply',null,null),true);
-  await db.exec("update cl360_saas_private.public_abuse_routes set mode='enforce',global_limit=7,source_limit=2,subject_limit=1 where route='qual_apply'");
+  await db.exec("update cl360_saas_private.public_abuse_routes set mode='enforce',global_limit=7,global_hour_limit=7,source_limit=2,subject_limit=1 where route='qual_apply'");
   assert.equal(await call('qual_apply','c'.repeat(64),'d'.repeat(64)),true);
   assert.equal(await call('qual_apply','e'.repeat(64),'d'.repeat(64)),false);
   assert.equal(await call('qual_apply','c'.repeat(64),'e'.repeat(64)),true);
   assert.equal(await call('qual_apply','c'.repeat(64),'f'.repeat(64)),false);
+  // Hour cap survives a fresh minute and source rotation. Seed a past minute only in this isolated fixture.
+  await db.exec("update cl360_saas_private.public_abuse_routes set mode='enforce',global_limit=2,global_hour_limit=2,source_limit=2,subject_limit=1 where route='eterni_apply'; insert into cl360_saas_private.public_abuse_buckets(route,kind,key_hash,window_start,hits) values('eterni_apply','global_hour','global',date_trunc('hour',clock_timestamp()),2)");
+  assert.equal(await call('eterni_apply','9'.repeat(64),'8'.repeat(64)),false);
+  assert.equal((await row("select hits from cl360_saas_private.public_abuse_buckets where route='eterni_apply' and kind='global_hour'")).hits,3);
+  assert.equal((await row("select count(*)::int n from cl360_saas_private.public_abuse_buckets where route='eterni_apply' and kind in ('source','subject')")).n,0);
   await db.exec("insert into cl360_saas_private.public_abuse_buckets(route,kind,key_hash,window_start,hits) values('gc_apply','global','global',now()-interval '49 hours',1); update cl360_saas_private.public_abuse_routes set mode='observe' where route='lvp_apply'");
   assert.equal(await call('lvp_apply'),true);
   assert.equal((await row("select count(*)::int n from cl360_saas_private.public_abuse_buckets where window_start<now()-interval '48 hours'")).n,0);

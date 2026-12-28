@@ -14,7 +14,7 @@ Deno.serve(async (request: Request) => {
   if (!url || !serviceKey) return response(503, { ok: false, error: "servicio_no_configurado" });
   let body: Record<string, unknown>;
   try {
-    body = await readBoundedJson(request,18500) as Record<string,unknown>;
+    body = await readBoundedJson(request,55500,18500) as Record<string,unknown>;
     if (!body || typeof body !== "object" || Array.isArray(body)) throw Error("bad json");
   } catch (err) { return response(err instanceof Error&&err.message==="size"?413:400, { ok: false, error: "datos_invalidos" }); }
   if(Object.keys(body).some(k=>!["name","phone","job","experience","consent","website","attribution","flyConsent","liveChatConsent","historyConsent","transcript","flySessionId","intakeFlow","screening"].includes(k))||

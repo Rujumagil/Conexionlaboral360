@@ -17,7 +17,7 @@ Deno.serve(async(request:Request)=>{
  const secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("SUPABASE_SECRET_KEY");
  if(!base||!secret)return output(503,{ok:false,error:"servicio_no_disponible"});
  let body:Record<string,unknown>;
- try{body=await readBoundedJson(request,3000) as Record<string,unknown>;if(!body||typeof body!=="object"||Array.isArray(body))throw Error("bad");}
+ try{body=await readBoundedJson(request,9000,3000) as Record<string,unknown>;if(!body||typeof body!=="object"||Array.isArray(body))throw Error("bad");}
  catch(err){return output(err instanceof Error&&err.message==="size"?413:400,{ok:false,error:"solicitud_invalida"});}
  if(Object.keys(body).some(k=>!["sessionId","action","message"].includes(k)))return output(400,{ok:false,error:"solicitud_invalida"});
  const token=typeof body.sessionId==="string"?body.sessionId.trim():"";

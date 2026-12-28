@@ -49,7 +49,7 @@ Deno.serve(async(req:Request)=>{
  if(!req.headers.get("content-type")?.startsWith("application/json"))return response(415,{ok:false,error:"formato_invalido"});
  let data:Record<string,unknown>;
  try{
-  data=await readBoundedJson(req,7200) as Record<string,unknown>;
+  data=await readBoundedJson(req,21600,7200) as Record<string,unknown>;
   if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("invalid");
  }catch(err){return response(err instanceof Error&&err.message==="size"?413:400,{ok:false,error:"datos_invalidos"});}
  if(data.consent!==true)return response(400,{ok:false,error:"consentimiento_requerido"});
