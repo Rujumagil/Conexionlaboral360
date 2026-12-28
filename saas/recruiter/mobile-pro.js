@@ -41,7 +41,7 @@
     if(media.matches){heading.insertBefore(filters,states);filters.prepend(search);portfolio.append(colors);}
     else{heading.insertBefore(colors,states);heading.append(filters);filters.append(search);}
   };
-  const sync=()=>{detail.open=!media.matches;if(andy)andy.open=!media.matches;syncCandidate();syncProfile();profileTitle();close()};
+  const sync=()=>{detail.open=!media.matches;if(andy)andy.open=false;syncCandidate();syncProfile();profileTitle();close()};
   sync();media.addEventListener?.('change',sync);
   function active(){
     const summary=more.querySelector('summary');

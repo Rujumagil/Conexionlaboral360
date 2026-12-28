@@ -38,19 +38,25 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.getByText('Información autorizada actualizada.').waitFor();
  await p.getByText('0 / 5 contrataciones',{exact:true}).waitFor();
  await p.waitForFunction(()=>document.querySelector('#counts [data-metric=messages] strong').textContent==='1');
+ await p.locator('#dashboard-summary-headline').filter({hasText:/1 seguimiento vencido/}).waitFor();
+ await p.locator('.dashboard-trend-empty').filter({hasText:'Sin contrataciones registradas'}).waitFor();
+ assert.equal(await p.locator('.dashboard-bar-track').count(),0);
+ await p.locator('#dashboard-summary-detail').filter({hasText:/1 cita abierta hoy/}).waitFor();
  assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),false);
  assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
  assert.equal(await p.locator('.dock-nav>a:visible,.mobile-more>summary:visible').count(),5);
  for(const w of [320,390,412]){
    await p.setViewportSize({width:w,height:844});
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.equal(await p.locator('.product-top #workspace').count(),1);assert.equal(await p.locator('#inicio .executive-scope').count(),0);assert.equal(await p.locator('#workspace option').count(),2);assert.equal(await p.locator('#workspace').inputValue(),WS);assert.equal(await p.locator('#workspace-profile-company').innerText(),'CL360 Martínez');assert.equal(await p.locator('#workspace-profile-avatar').innerText(),'CM');assert(await p.evaluate(()=>{const el=document.getElementById('workspace'),b=el.getBoundingClientRect();return b.width>=42&&b.height>=42&&document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===el}));
-   assert(await p.evaluate(()=>document.querySelector('.dashboard-attention').getBoundingClientRect().top<document.querySelector('.dashboard-goal').getBoundingClientRect().top));
+   assert(await p.evaluate(()=>document.querySelector('.dashboard-attention').getBoundingClientRect().top<document.querySelector('.dashboard-today').getBoundingClientRect().top&&document.querySelector('.dashboard-today').getBoundingClientRect().top<document.querySelector('.dashboard-goal').getBoundingClientRect().top));
+   assert(await p.evaluate(()=>document.querySelector('#counts .executive-card').getBoundingClientRect().height<105));
    await p.evaluate(()=>{document.getElementById('status').textContent='Vista de demostración · datos ficticios';window.scrollTo(0,0)});
    await p.screenshot({path:'test-results/mobile-pro/inicio-'+w+'.png',fullPage:false});
  }
  // Check the new layer against the same synthetic, fully working home surface, at desktop and mobile.
  await p.setViewportSize({width:1440,height:1000});await p.locator('.rail-nav').waitFor({state:'visible'});
  await p.waitForFunction(()=>document.querySelector('#inicio .executive-scope #workspace'));
+ assert.equal(await p.locator('#dashboard-andy-details').evaluate(n=>n.open),false);
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.evaluate(()=>{scrollTo(0,0);document.getElementById('status').textContent='Vista de demostración · datos ficticios'});
  await p.screenshot({path:'test-results/mobile-pro/glass-desktop.png',fullPage:false});
@@ -102,7 +108,7 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.keyboard.press('Escape');assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
  await p.locator('#workspace').selectOption(OTHER);await p.getByText('Información autorizada actualizada.').waitFor();await p.getByText('Meta no configurada',{exact:true}).waitFor();
  assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),false);
- assert.equal(await p.locator('.dashboard-andy-action').count(),0);
+ assert.equal(await p.locator('.dashboard-andy-action').count(),0);await p.locator('#dashboard-summary-headline').filter({hasText:'Sin pendientes en estos indicadores'}).waitFor();
  assert.equal(await p.locator('.dashboard-portfolio-row:visible').count(),0);
  await p.setViewportSize({width:1440,height:900});await p.locator('.rail-nav').waitFor({state:'visible'});await p.waitForFunction(()=>document.querySelector('#dashboard-report-details').open&&document.querySelector('#inicio .executive-scope #workspace'));assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),true);
  assert.equal(await p.locator('#refresh').isVisible(),true);assert.equal(await p.locator('#inicio .executive-scope #workspace').count(),1);assert.equal(await p.locator('.product-top #workspace').count(),0);assert.equal(await p.locator('#workspace').inputValue(),OTHER);
