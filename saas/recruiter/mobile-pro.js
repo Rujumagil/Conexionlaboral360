@@ -37,7 +37,7 @@
     if(!colors)return;
     const heading=document.querySelector('.candidate-list-heading'),portfolio=document.querySelector('.candidate-cartridge'),states=document.getElementById('candidate-states'),filters=document.getElementById('candidate-filter-details');
     if(!heading||!portfolio||!states||!filters)return;
-    colors.open=false;
+    colors.open=!media.matches;filters.open=!media.matches;
     if(media.matches){portfolio.append(colors);}
     else{heading.append(colors);}
     // Preserve active filters when resizing; only presentation changes.

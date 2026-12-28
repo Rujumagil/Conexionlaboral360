@@ -31,6 +31,24 @@ await routeArea(page,'agenda');
 await page.getByRole('button',{name:'Cerrar agenda'}).waitFor();await page.getByRole('button',{name:/Ver entrevista: Persona QA/}).waitFor();
 assert.equal(await page.locator('.calendar-day').count(),7);assert.equal(await page.locator('#calendar-grid img').count(),0);await page.locator('#agenda-summary .agenda-overview-grid').waitFor();await page.locator('#calendar-selected-day').waitFor();
 const first=await page.evaluate(()=>window.calendarCalls.at(-1));assert.equal(Date.parse(first.p_until)-Date.parse(first.p_from),7*86400000);
+fs.mkdirSync('test-results/agenda-executive',{recursive:true});
+for(const width of [320,390,412]){
+ await page.setViewportSize({width,height:844});await page.evaluate(()=>scrollTo(0,0));
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.equal(await page.locator('.calendar-day-select:visible').count(),7);
+ assert.equal(await page.locator('.calendar-day-compact:visible').count(),7);
+ assert.equal(await page.locator('.calendar-entry:visible').count(),0);
+ assert.equal(await page.locator('.calendar-day[data-empty=false] .calendar-day-compact small').innerText(),'1');
+ await page.screenshot({path:'test-results/agenda-executive/week-'+width+'.png'});
+}
+await page.locator('.calendar-day[data-empty=false] .calendar-day-select').click();
+await page.getByRole('button',{name:/Ver entrevista: Persona QA/}).waitFor();
+assert.equal(await page.locator('.calendar-day').count(),1);
+await page.getByRole('button',{name:'Mes',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.calendar-day').length===42);
+assert.equal(await page.locator('.calendar-day-select:visible').count(),42);
+await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'test-results/agenda-executive/month-412.png'});
+await page.setViewportSize({width:1280,height:850});await page.getByRole('button',{name:'Semana',exact:true}).click();await page.getByRole('button',{name:/Ver entrevista: Persona QA/}).waitFor();
+
 await page.getByRole('button',{name:'Día',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.calendar-day').length===1);
 await page.getByRole('button',{name:'Periodo siguiente'}).click();await page.getByText('Sin entrevistas en el periodo seleccionado.',{exact:true}).waitFor();
 await page.getByRole('button',{name:'Hoy',exact:true}).click();await page.getByRole('button',{name:/Ver entrevista: Persona QA/}).waitFor();
@@ -54,5 +72,6 @@ await page.waitForFunction(()=>document.querySelectorAll('.calendar-day').length
 if(await page.locator('#mobile-more summary').isVisible()&&!await page.locator('#mobile-more').evaluate(n=>n.open))await page.locator('#mobile-more summary').click();await page.getByRole('button',{name:'Cerrar sesión'}).click();await page.getByRole('button',{name:'Iniciar sesión'}).waitFor();assert.equal(await page.locator('#calendar-body').isVisible(),false);assert.equal(await page.locator('.calendar-day').count(),0);
 console.log('PASS: day/week/month, half-open calendar navigation, direct authorized interview history, paging, DST 23/25-hour days, safe text, wrong scope/stale response, mobile, logout (mock RPC)');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+
 
 

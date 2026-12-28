@@ -87,7 +87,7 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.locator('#applications tr[data-application]').first().getByText('Ver expediente',{exact:true}).click();
  assert.equal(await p.locator('#applications tr[data-application]').first().locator('details').evaluate(n=>n.open),true);
  await p.locator('#applications tr[data-application]').first().getByText('Ver expediente',{exact:true}).click();
- await p.locator('#applications tr[data-application]').first().getByRole('button',{name:'Seguimiento',exact:true}).click();
+ await p.locator('#applications tr[data-application]').first().getByRole('button',{name:'Actividad y seguimiento',exact:true}).click();
  await p.locator('#follow-context').filter({hasText:'Persona de demostración 1'}).waitFor();
  await p.locator('.dock-nav>a[href="#candidatos"]').click();
  await p.setViewportSize({width:1440,height:1000});await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:'test-results/mobile-pro/candidatos-desktop.png'});assert(await p.evaluate(()=>document.querySelector('.candidate-cartridge').getBoundingClientRect().top<document.querySelector('#thay-common-review').getBoundingClientRect().top));
