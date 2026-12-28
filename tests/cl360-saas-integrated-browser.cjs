@@ -114,7 +114,7 @@ await routeArea(page,'inicio');await page.locator('#area-inicio a[href="#thay"]'
 await page.locator('#thay-queue').getByText('Persona A QA integrada',{exact:true}).waitFor();
 await routeArea(page,'candidatos');
 await page.locator('#executive-vacancy').selectOption({index:1});
-assert.match(await page.locator('#list-info').textContent(),/1 coincidencias entre 1/);
+assert.match(await page.locator('#list-info').textContent(),/1 resultado · 1 de 1 postulaciones asignadas/);
 await page.locator('#executive-stage').selectOption('closed');
 await page.getByText('No hay postulaciones que coincidan.').waitFor();
 await routeArea(page,'inicio');await page.locator('#executive-pipeline').getByRole('button',{name:'Nuevo 1',exact:true}).click();
