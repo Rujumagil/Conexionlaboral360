@@ -1,0 +1,20 @@
+# Borradores prospectivos: documentación solo en entrevista presencial
+
+**No hacer merge, publicar ni activar esta rama como aviso vigente.** Las cuatro copias están marcadas como borradores no indexables; todos los avisos históricos, los enlaces públicos activos, los identificadores de versión y los hashes vigentes permanecen intactos en esta rama. No representan aprobación jurídica.
+
+La nueva política de reclutamiento es: CL360 y THAY no reciben, solicitan ni conservan documentos/CV, archivos, copias, fotografías ni números identificativos para reclutamiento. La preentrevista solo registra una declaración de preparación o tipos de documentación faltantes, no verificación. La persona reclutadora solicita y verifica los originales en entrevista presencial. El procedimiento de derechos de privacidad es independiente y no implica adjuntar documentos al chat.
+
+| Activo histórico | Borrador | Identificador propuesto | SHA-256 del BORRADOR (no utilizar como digest de producción) |
+|---|---|---|---|
+| `avisos/messenger/gc.html` (gc-messenger-v1-20261226) | `avisos/messenger/gc-v2-draft.html` | gc-messenger-v2-20261228 | `2297f83b0bec1c9a426d62e997df56c9cdd675982ba62753d4d09f98dc58c889` |
+| `avisos/messenger/cl360-martinez.html` (cl360-messenger-v1-20261226) | `avisos/messenger/cl360-martinez-v2-draft.html` | cl360-messenger-v2-20261228 | `0a9182ed11de4d8ea031a83f3d23fe8a231344123366f323423cd0fc30e4a2df` |
+| `vacantes/eterni/aviso.html` (eterni-freelance-web-v1) | `vacantes/eterni/aviso-v2-draft.html` | eterni-freelance-web-v2 | `c4ce304ccf6c4de065a16adebabca16e1409e697586465c37b7528a692ba155a` |
+| `vacantes/eterni/aviso-preentrevista.html` (eterni-freelance-interview-v2) | `vacantes/eterni/aviso-preentrevista-v3-draft.html` | eterni-freelance-interview-v3 | `91cb620b9485ef8ab0a3ea04278420967b05137cdfb4199362bdcb556aff6649` |
+
+## Antes de activar
+
+1. Validar texto definitivo con el responsable de cada empresa y revisión legal; publicar nuevos archivos versionados con el texto definitivo y URLs nuevas (no reemplazar ni redirigir retroactivamente el aviso histórico). Calcular las huellas definitivas después de quitar el marcado BORRADOR y fijar fecha.
+2. Messenger conserva actualmente `gc-messenger-v1-20261226` y `cl360-messenger-v1-20261226`. La revisión/versión ofrecida está fijada en los checkpoints existentes. La inspección del 28 dic encontró un checkpoint CL360 en entrevista y uno G&C en consentimiento con versiones ya ofrecidas. No cambiar la política mientras estén activos sin compatibilidad explícita; una oferta anterior no debe cambiar de texto, identificador ni hash. Validar dos empresas, diálogo iniciado antes/después, aceptación anterior, retiro y control humano. Revisar la invariancia en `thay_adapter_claim_guard`, `thay_checkpoint_handoff`, `thay_review_allowed`, `cl360_thay_worker_api.preflight`, preparación de respuestas, aprobación/publicación ANDY y `cl360_thay_portal_details`.
+3. Web habitual `eterni-freelance-web-v1`: sincronizar el formulario, Edge `cl360-eterni-web-intake` y gate SQL antes de admitir `v2`; conservar registros de la versión anterior. Guided `eterni-freelance-interview-v2` tiene SHA-256 exacta `eef63848ef6b85ec4c2f9d875c783fb2b922bd423d02b95d9817785eed1d20a3`, fija tanto en `vacantes/eterni/guided-interview.mjs` como en Edge. No modificar los bytes de ese archivo histórico; coordinar nuevo digest definitivo y versión en cliente, Edge y RPC/session gate. Las sesiones ya abiertas conservan V2 hasta su vencimiento; validar sesión existente y nueva.
+4. Probar el intake sin archivos; validar minimización de adjuntos entrantes en Meta antes de afirmar que el sistema no conserva contenido adjunto. El texto que el candidato escribe sigue sujeto a políticas de privacidad y su uso/retención; no afirmar eliminación histórica ni control sobre tratamiento propio de Meta. Nunca descargar documentos desde URL externa.
+5. No activar hasta superar QA y tener un procedimiento de reversión que no borre pruebas de consentimientos ya otorgados. No hay cambios de código ni de base de datos incluidos aquí.
