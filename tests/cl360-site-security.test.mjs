@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 
 const expectedRoots = new Set(['assets','academia-andy','asistente','avisos','crm','demo-tableros','demo-thay','mensajes','postular','publicar-vacante','recuperar-contrasena','saas','vacantes','voice-pilot']);
-const rootFiles = new Set(['index.html','aviso-candidatos.html','_headers']);
+const rootFiles = new Set(['index.html','aviso-candidatos.html']);
 const files = execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
 const ignored = paths => {
  const r=spawnSync('git',['-c','core.excludesFile=.assetsignore','check-ignore','--no-index','-z','--stdin'],{input:paths.join('\0')+'\0',encoding:'utf8'});
