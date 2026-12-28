@@ -3,6 +3,10 @@
 begin;
 set local lock_timeout='5s';
 set local statement_timeout='30s';
+DO $rollout_guard$ DECLARE on_now boolean; BEGIN
+ SELECT enforcement_enabled INTO on_now FROM cl360_saas_private.mfa_rollout WHERE singleton FOR UPDATE;
+ IF NOT FOUND OR on_now IS DISTINCT FROM true THEN RAISE EXCEPTION 'CL360 MFA rollback requires current phase B'; END IF;
+END $rollout_guard$;
 DO $patch$
 DECLARE obj jsonb; edit jsonb; d text; target regprocedure; p integer; content text;
 BEGIN
@@ -38,4 +42,5 @@ DROP POLICY cl360_mfa_workspace_guard ON public.contacts;
 DROP POLICY cl360_mfa_workspace_guard ON public.conversation_messages;
 DROP POLICY cl360_mfa_workspace_guard ON public.conversations;
 DROP POLICY cl360_mfa_workspace_guard ON public.messenger_channel_configs;
+update cl360_saas_private.mfa_rollout set enforcement_enabled=false where singleton and enforcement_enabled;
 commit;

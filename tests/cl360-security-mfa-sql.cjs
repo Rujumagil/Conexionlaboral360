@@ -32,6 +32,9 @@ INSERT INTO auth.mfa_factors VALUES (${f(4)},${u(4)},'verified','totp');
 INSERT INTO public.contacts VALUES (${w(1)},${id(401) ? lit(id(401)) : ''}),(${w(3)},${lit(id(403))});
 `);
 await run(base);
+assert.equal(await scalar("SELECT count(*)::int FROM pg_policies WHERE policyname='cl360_mfa_workspace_guard'"),0,'phase A additive');
+await actor(1,'aal1');assert.equal(await allowed(),'recruiter');assert.equal(await scalar('SELECT public.cl360_saas_mfa_rollout_state()'),'enrollment');
+await owner();
 for(const item of patches){
  const original=await db.query('SELECT pg_get_functiondef(to_regprocedure($1)) AS d',[item.signature]);let d=original.rows[0].d;
  assert.equal(await scalar('SELECT md5($1)',[d]),item.fingerprint,'real guard fingerprint');
@@ -62,7 +65,7 @@ console.log('CL360 MFA synthetic: existing pilot, new trial, spoofed AAL2, forei
 await db.close();
 }
 const migration=fs.readFileSync('docs/cl360-security-mfa-staged.candidate.sql','utf8');
-const base=migration.split('-- Exact schema snapshot fingerprints')[0]+'\ncommit;';
+const base=fs.readFileSync('docs/cl360-security-mfa-enrollment.candidate.sql','utf8');
 const literal=migration.match(/FROM jsonb_array_elements\(('.*?')::jsonb\) LOOP/s)?.[1];
 assert.ok(literal,'migration manifest');
 const records=JSON.parse(literal.slice(1,-1).replace(/''/g,"'"));
