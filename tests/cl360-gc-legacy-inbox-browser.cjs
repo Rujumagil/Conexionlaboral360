@@ -58,7 +58,8 @@ async function open(browser,uid,staff=null,suffix="",viewport={width:390,height:
   if(u.hostname.endsWith(".supabase.co"))return route.fulfill({status:200,contentType:"application/json",body:"{}"});
   return route.abort();
  });
- await page.goto(site+"/crm/conversaciones/"+suffix,{waitUntil:"domcontentloaded"});
+ // Legacy composer is now an intentionally selected historical route, never the default SaaS shortcut.
+ await page.goto(site+"/crm/conversaciones/"+(suffix?suffix+"&legacy=1":"?legacy=1"),{waitUntil:"domcontentloaded"});
  await page.locator("#dashboard").waitFor({state:"visible",timeout:15000});
  return page;
 }
