@@ -1,0 +1,18 @@
+CREATE ROLE anon NOLOGIN;CREATE ROLE authenticated NOLOGIN;CREATE ROLE service_role NOLOGIN BYPASSRLS;
+CREATE SCHEMA cl360_saas_private; CREATE SCHEMA auth; CREATE SCHEMA storage;
+GRANT USAGE ON SCHEMA public,auth,storage TO anon,authenticated,service_role; GRANT USAGE ON SCHEMA cl360_saas_private TO authenticated;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
+CREATE TABLE auth.sessions(id uuid primary key,user_id uuid,factor_id uuid,oauth_client_id uuid,aal text,not_after timestamptz);
+CREATE TABLE auth.mfa_factors(id uuid primary key,user_id uuid,status text,factor_type text);
+CREATE TABLE public.cl360_saas_applications(workspace_id uuid,id uuid,assigned_user_id uuid,vacancy_id uuid,stage text,PRIMARY KEY(workspace_id,id));
+CREATE TABLE public.cl360_saas_memberships(workspace_id uuid,user_id uuid,role text,status text,PRIMARY KEY(workspace_id,user_id));
+CREATE TABLE public.cl360_saas_vacancies(workspace_id uuid,id uuid,status text,PRIMARY KEY(workspace_id,id));
+CREATE TABLE public.cl360_saas_vacancy_recruiters(workspace_id uuid,vacancy_id uuid,user_id uuid,active bool,PRIMARY KEY(workspace_id,vacancy_id,user_id));
+CREATE TABLE storage.buckets(id text primary key,name text,public bool,file_size_limit bigint,allowed_mime_types text[],versioning_status text DEFAULT 'DISABLED');
+CREATE TABLE storage.objects(bucket_id text,name text,metadata jsonb,PRIMARY KEY(bucket_id,name)); ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated,anon;
+CREATE POLICY deliberately_overbroad_legacy ON storage.objects FOR ALL TO authenticated,anon USING(true) WITH CHECK(true);
+CREATE FUNCTION cl360_saas_private.caller_recruitment_role(w uuid) RETURNS text LANGUAGE sql AS $$SELECT role FROM public.cl360_saas_memberships WHERE workspace_id=w AND user_id=auth.uid() AND status='active'$$;
+CREATE FUNCTION cl360_saas_private.lock_recruiter(w uuid) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF cl360_saas_private.caller_recruitment_role(w)<>'recruiter' THEN RAISE EXCEPTION 'denied'; END IF; END $$;
+CREATE FUNCTION cl360_saas_private.dossier_verified_origin(w uuid,a uuid) RETURNS jsonb LANGUAGE sql AS $$SELECT jsonb_build_object('source','web_qualtia','received_at',now()-interval '1 hour','notice_version','fixture')$$;
