@@ -4,3 +4,32 @@
 html[data-andy-embedded=true] .top,html[data-andy-embedded=true] .hero,html[data-andy-embedded=true] .sidebar{display:none}html[data-andy-embedded=true] .shell{max-width:none;padding:9px 12px 22px}html[data-andy-embedded=true] .layout{display:block}html[data-andy-embedded=true] .workspace-row{margin:6px 0 11px;gap:6px}html[data-andy-embedded=true] .workspace-row label{font-size:.72rem}html[data-andy-embedded=true] .workspace-row select{font-size:.76rem;background:#edf3fa;padding:6px;flex:1;width:auto;max-width:100%;opacity:1;color:var(--ink)}html[data-andy-embedded=true] .workspace-row .pill{font-size:.68rem}html[data-andy-embedded=true] .panel{margin-bottom:11px;border-radius:13px}html[data-andy-embedded=true] .chat-panel .messages{min-height:134px;max-height:min(35dvh,250px);padding:10px}html[data-andy-embedded=true] .chat-head{padding:10px 12px}html[data-andy-embedded=true] .reply-form{padding:9px 12px;gap:6px}html[data-andy-embedded=true] .actions{padding:8px 12px;gap:6px}html[data-andy-embedded=true] .actions button{font-size:.75rem}html[data-andy-embedded=true] .chat-panel>.status{padding:0 12px 8px}html[data-andy-embedded=true] #auth-status{font-size:.72rem;margin:3px 0}html[data-andy-embedded=true] .panel:not(.chat-panel){padding:13px}html[data-andy-embedded=true] .section-head{gap:8px}html[data-andy-embedded=true] .section-head h2{font-size:1rem}
 
 #studio-edit{margin-top:18px;scroll-margin-top:10px}#edit-select{display:block;width:100%;margin:8px 0 18px}#edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#edit-fields label{min-width:0}#edit-fields textarea{width:100%;min-height:86px;resize:vertical}#edit-form small{display:block;line-height:1.5}#edit-info{font-size:.82rem} @media(max-width:540px){#edit-fields{grid-template-columns:1fr}}
+
+/* Embedded guided interview: only one current question, with replies as chat bubbles. */
+html[data-andy-embedded=true] .shell{padding:5px 8px 14px}
+html[data-andy-embedded=true] .workspace-row{gap:5px;margin:5px 0 8px}
+html[data-andy-embedded=true] #auth-status{font-size:.68rem;line-height:1.3;margin:2px 0}
+html[data-andy-embedded=true] .chat-panel{border-radius:13px;padding:0;background:#fff}
+html[data-andy-embedded=true] .chat-head{min-height:48px;padding:7px 10px;gap:7px}
+html[data-andy-embedded=true] .chat-head .agent-avatar{width:30px;height:30px;font-size:.84rem}
+html[data-andy-embedded=true] .chat-head h2{font-size:.88rem}
+html[data-andy-embedded=true] .chat-head p{font-size:.67rem}
+html[data-andy-embedded=true] .chat-head .pill{font-size:.66rem}
+html[data-andy-embedded=true] .chat-panel .messages{min-height:180px;max-height:min(48dvh,360px);padding:10px;background:#edf3f7;gap:8px;overscroll-behavior:contain}
+html[data-andy-embedded=true] .messages li{max-width:90%;padding:9px 11px;border-radius:4px 14px 14px 14px;font-size:.85rem;line-height:1.4}
+html[data-andy-embedded=true] .messages li.user{border-radius:14px 4px 14px 14px}
+html[data-andy-embedded=true] .messages li small{font-size:.68rem;margin-bottom:3px;color:#a32735}
+html[data-andy-embedded=true] .messages li.user small{color:#d0e1ef}
+html[data-andy-embedded=true] .reply-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px;padding:8px 10px;background:white}
+html[data-andy-embedded=true] .reply-form label{grid-column:1/-1;font-size:.71rem;color:#47677f;margin:0}
+html[data-andy-embedded=true] .reply-form input,html[data-andy-embedded=true] .reply-form select,html[data-andy-embedded=true] .reply-form textarea{min-height:44px;padding:8px 10px;background:#f6f9fb;border-radius:11px;font-size:.82rem}
+html[data-andy-embedded=true] .reply-form button{min-height:44px;border-radius:11px;padding:8px 11px;font-size:.75rem}
+html[data-andy-embedded=true] .actions{padding:6px 10px;gap:5px}
+html[data-andy-embedded=true] .actions button{font-size:.7rem;min-height:36px;padding:5px 8px}
+html[data-andy-embedded=true] .chat-panel>.status{padding:0 10px 6px;font-size:.72rem}
+@media(max-width:340px){html[data-andy-embedded=true] .reply-form{grid-template-columns:minmax(0,1fr)}html[data-andy-embedded=true] .reply-form button{justify-self:end}}
+/* During a guided conversation, secondary management remains available after
+   closing/saving the wizard or via the parent's Borradores shortcut. */
+html[data-andy-embedded=true][data-andy-wizard=active] #studio-work,
+html[data-andy-embedded=true][data-andy-wizard=active] #company-panel{display:none}
+html[data-andy-embedded=true][data-andy-wizard=active] .chat-panel .messages{min-height:min(36dvh,245px);max-height:min(53dvh,390px)}
