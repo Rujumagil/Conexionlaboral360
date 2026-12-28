@@ -53,7 +53,7 @@ test('intake stores only its private request and never activates a role or uses 
  assert.match(html,/Enviar solicitud de prueba/);
  assert.match(sql,/enable row level security/);
  assert.match(sql,/user_id=\(select auth.uid\(\)\)/);
- assert.deepEqual([...js.matchAll(/\.rpc\('([^']+)'/g)].map(m=>m[1]),['cl360_saas_my_trial','cl360_saas_start_my_trial']);
+ assert.deepEqual([...js.matchAll(/\.rpc\('([^']+)'/g)].map(m=>m[1]),['cl360_saas_my_trial','cl360_saas_my_workspaces','cl360_saas_start_my_trial']);
  assert.doesNotMatch(js,/checkout|stripe|workspace_members|activate_trial|prepare_trial/);
 });
 
@@ -93,3 +93,4 @@ test('public access asks to choose an account without discarding an existing ses
  assert.match(chooser,/location\.replace/);
  assert.doesNotMatch(chooser,/signOut|updateUser|workspace_members/);
 });
+
