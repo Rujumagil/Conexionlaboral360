@@ -184,7 +184,7 @@ const jobs = [
    assert(await page.locator('#thay-chat').evaluate(el=>el.getBoundingClientRect().top<innerHeight*0.58));
    assert(await page.locator('#options button').first().evaluate(el=>el.getBoundingClientRect().height>=44));
    if(width<900)await details.locator('summary').click();
-   assert.match(await page.locator('#job-description').innerText(),/CV.*expediente/);
+   const readiness=await page.locator('#job-description').innerText();assert.match(readiness,/CV.*entrevista presencial/);assert.match(readiness,/no recibe ni almacena archivos/);assert.equal(await page.locator('input[type=file]').count(),0);
    if(width<900)await details.locator('summary').click();
    assert.equal(await page.locator('#progress-bar').getAttribute('max'),'7');
    assert.equal(await page.locator('#progress-bar').evaluate(el=>el.value),1);

@@ -36,7 +36,7 @@
   if(new Set(raw.interviews.map(i=>i.id)).size!==raw.interviews.length)return null;
   return {full: raw.total===raw.interviews.length,rows:raw.interviews.slice().sort((x,y)=>Date.parse(y.starts_at)-Date.parse(x.starts_at)||x.id.localeCompare(y.id))};
  }
- const requirementLabels=Object.freeze({education_certificate:'Certificado escolar exigido por la vacante',relevant_experience:'Experiencia pertinente',shift_availability:'Disponibilidad de turno',commute_feasibility:'Posibilidad de traslado declarada',start_availability:'Disponibilidad de incorporación',license_valid:'Licencia pertinente y vigente',documents_ready:'Documentación laboral requerida disponible',cv_ready:'CV disponible para revisión privada'});
+ const requirementLabels=Object.freeze({education_certificate:'Certificado escolar exigido por la vacante',relevant_experience:'Experiencia pertinente',shift_availability:'Disponibilidad de turno',commute_feasibility:'Posibilidad de traslado declarada',start_availability:'Disponibilidad de incorporación',license_valid:'Licencia pertinente y vigente',documents_ready:'Documentación laboral lista para entrevista presencial',cv_ready:'CV preparado para mostrar en entrevista presencial'});
  const dossierLabels=Object.freeze({unrecorded:'Pendiente',declared_yes:'Declarado: sí',declared_no:'Declarado: no',declared_unclear:'Declaración sin aclarar',review_required:'Requiere revisión de RH',human_confirmed:'Confirmado por RH'});
  const offlineOnly=new Set(['education_certificate','license_valid','documents_ready','cv_ready']);
  function dossierState(raw,a,workspace){
@@ -211,7 +211,7 @@
   if(!d||!uuid.test(d.vacancyId||'')||typeof d.canConfigure!=='boolean'||typeof d.canReview!=='boolean')return;
   const doc=host.ownerDocument, section=el(doc,'section','cl360-dossier-editor');
   const title=el(doc,'h4','tracker-name','Expediente de requisitos');
-  section.append(title,el(doc,'p','tracker-note','Verifica únicamente criterios publicados para esta vacante. No ingreses documentos, teléfono ni datos personales aquí. Confirmar requisitos no implica contratar.'));
+  section.append(title,el(doc,'p','tracker-note','Pregunta únicamente si los requisitos y la documentación están listos. Marca sí, no o pendiente; el reclutador revisa los originales en la entrevista presencial. CL360 no recibe ni almacena CV, identificaciones, fotos, copias ni números de documentos. Confirmar requisitos no implica contratar.'));
   const msg=el(doc,'p','tracker-note');msg.setAttribute('role','status');section.append(msg);host.append(section);
   const editorControls=[];let pending=false;
   function button(parent,name,fn){const b=el(doc,'button','',name);b.type='button';b.addEventListener('click',fn);editorControls.push(b);parent.append(b);return b;}
@@ -243,7 +243,7 @@
    if(!d.canReview)continue;
    const detail=el(doc,'details','');detail.append(el(doc,'summary','','Registrar revisión'));li.append(detail);
    const status=select(detail,'Estado',[['declared_yes','La persona declara que sí'],['declared_no','La persona declara que no'],['declared_unclear','Declaración sin aclarar'],['review_required','Requiere revisión'],['human_confirmed','Confirmado personalmente por RH']]);
-   const method=select(detail,'Método de revisión',[['self_report','Declaración de la persona'],['human_interview','Entrevista humana'],['offline_document_seen','Documento revisado fuera del chat']]);
+   const method=select(detail,'Método de revisión',[['self_report','Declaración de la persona'],['human_interview','Entrevista humana'],['offline_document_seen','Documento revisado presencialmente']]);
    const ack=el(doc,'input');ack.type='checkbox';field(detail,'Confirmo que registré esta declaración o revisión; no es decisión de contratación',ack);
    button(detail,'Guardar revisión',()=>{
     if(!ack.checked||!Object.hasOwn(dossierLabels,status.value)||status.value==='unrecorded'||(status.value.startsWith('declared_'))!==(method.value==='self_report')||(status.value==='human_confirmed'&&offlineOnly.has(item.key)&&method.value!=='offline_document_seen')){msg.textContent='Confirma la revisión y selecciona un método compatible.';return;}
