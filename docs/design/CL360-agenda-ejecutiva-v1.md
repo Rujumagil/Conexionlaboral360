@@ -1,0 +1,5 @@
+# Agenda ejecutiva CL360
+
+Mantiene el calendario autorizado, las lecturas del día y de los próximos siete días, los resultados del periodo elegido y los recordatorios internos. La cabecera, los seis indicadores y controles de fecha se compactan; la explicación es desplegable. Los recordatorios pasan debajo del calendario. En móvil, semana y mes representan los días con botones compactos, el total de citas visibles por fecha y la selección de hoy. Pulsar una fecha conserva la transición existente a la vista Día para ver y abrir todas las citas autorizadas. En escritorio se mantiene la agenda con citas visibles directamente.
+
+No se altera el rango, zona horaria del dispositivo, paginación, acceso, historial de entrevistas ni acciones de confirmación/reprogramación. Un recuento parcial se identifica como tal; ningún resultado de entrevista se crea. Pruebas Chromium: 320, 390, 412 y 1280 px; día, semana, mes, datos parciales, cambio de empresa, fallos de alcance, cambios DST y acceso a la cita.

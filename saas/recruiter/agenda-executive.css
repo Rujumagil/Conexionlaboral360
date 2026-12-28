@@ -1,0 +1,77 @@
+/* Agenda CL360. Preserve calendar reads and interview actions; compact visual hierarchy. */
+.cl360-recruiter #agenda{--agenda-ink:#183b56;--agenda-muted:#526e82;--agenda-line:#dbe5ed;padding:15px 17px}
+.cl360-recruiter #agenda>.heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:8px;margin:0}
+.cl360-recruiter #agenda #calendar-title{font-size:1.4rem;line-height:1.2;letter-spacing:-.03em;margin:0}
+.cl360-recruiter #agenda>.heading p{font-size:.76rem;color:var(--agenda-muted);margin:3px 0}
+.cl360-recruiter #agenda #calendar-open{background:#edf4f8;border:1px solid #cfdde6;color:#265674;font-size:.76rem;min-height:44px;white-space:nowrap;padding:7px 12px;border-radius:10px;margin:0}
+.cl360-recruiter #agenda #agenda-summary{margin:10px 0 4px}
+.cl360-recruiter #agenda .agenda-today-summary{font-size:.83rem;font-weight:720;color:#315e78;margin:0 0 8px;line-height:1.35}
+.cl360-recruiter #agenda .agenda-overview-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.cl360-recruiter #agenda .agenda-overview-grid article{display:flex;flex-direction:column-reverse;justify-content:space-between;gap:4px;border-radius:10px;min-height:73px;padding:9px 10px;background:#f5f8fa;border:1px solid var(--agenda-line)}
+.cl360-recruiter #agenda .agenda-overview-grid article strong{font-size:1.24rem;line-height:1.15;color:var(--agenda-ink)}
+.cl360-recruiter #agenda .agenda-overview-grid article span{font-size:.72rem;line-height:1.22;color:#48677d;font-weight:670;overflow-wrap:anywhere}
+.cl360-recruiter #agenda .agenda-overview-grid article small{font-size:.65rem;order:-1}
+.cl360-recruiter #agenda .agenda-overview-grid article[data-known=false] strong{font-size:.81rem;color:#5c7281}
+.cl360-recruiter #agenda .agenda-overview-grid article[data-metric=confirm][data-has-value=true]{background:#fff7e7;border-color:#ead5a4}
+.cl360-recruiter #agenda .agenda-overview-grid article[data-metric=confirm][data-has-value=true] strong{color:#91551d}
+.cl360-recruiter #agenda .agenda-overview-grid article[data-metric=attended][data-has-value=true] strong{color:#21704e}
+.cl360-recruiter #agenda .agenda-metric-help{font-size:.72rem;color:var(--agenda-muted);margin:5px 0}
+.cl360-recruiter #agenda .agenda-metric-help summary{min-height:36px;padding:9px 0;cursor:pointer}
+.cl360-recruiter #agenda .agenda-metric-help p{margin:0 0 7px;line-height:1.4}
+.cl360-recruiter #agenda>#agenda-summary+.agenda-offer-panel{padding:10px 12px;margin:6px 0 10px;border-radius:10px;box-shadow:none;background:#f7fafb}
+.cl360-recruiter #agenda>#agenda-summary+.agenda-offer-panel h3{font-size:.83rem;margin:0 0 4px}
+.cl360-recruiter #agenda>#agenda-summary+.agenda-offer-panel p{font-size:.75rem;line-height:1.35;margin:0}
+.cl360-recruiter #agenda .calendar-controls{margin:8px 0 5px;gap:7px}
+.cl360-recruiter #agenda .calendar-tabs{padding:3px;background:#edf3f7;border-radius:10px;gap:4px}
+.cl360-recruiter #agenda .calendar-tabs button{min-height:40px;padding:6px 12px;font-size:.8rem}
+.cl360-recruiter #agenda .calendar-nav{gap:5px}
+.cl360-recruiter #agenda .calendar-nav button{min-height:44px;min-width:40px;margin:0;padding:7px 10px;border-radius:8px}
+.cl360-recruiter #agenda .calendar-nav label{font-size:.74rem;gap:5px}
+.cl360-recruiter #agenda .calendar-nav input{font-size:.78rem;min-height:44px;padding:7px 8px;border-radius:8px;min-width:0}
+.cl360-recruiter #agenda .calendar-heading{margin:10px 0 3px;gap:4px}
+.cl360-recruiter #agenda .calendar-heading h3{font-size:.95rem;line-height:1.25;margin:0}
+.cl360-recruiter #agenda #calendar-zone{font-size:.7rem;color:var(--agenda-muted)}
+.cl360-recruiter #agenda #calendar-status{font-size:.77rem;color:var(--agenda-muted);margin:5px 0 9px;line-height:1.3}
+.cl360-recruiter #agenda #calendar-status.calendar-status-error{color:#9e2424}
+.cl360-recruiter #agenda .calendar-day{border-radius:10px;min-height:80px}
+.cl360-recruiter #agenda .calendar-day-compact{display:none}
+.cl360-recruiter #agenda .agenda-day-panel>section{border-radius:10px;background:#f4f8fb}
+.cl360-recruiter #agenda .agenda-day-panel h3{font-size:.9rem}
+.cl360-recruiter #agenda .agenda-day-panel p{font-size:.75rem}
+@media(max-width:1000px){.cl360-recruiter #agenda .agenda-overview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+ .cl360-recruiter #agenda{padding:12px}
+ .cl360-recruiter #agenda #calendar-title{font-size:1.24rem}
+ .cl360-recruiter #agenda .agenda-overview-grid article{min-height:66px;padding:7px 8px}
+ .cl360-recruiter #agenda .agenda-overview-grid article span{font-size:.66rem}
+ .cl360-recruiter #agenda .calendar-controls{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
+ .cl360-recruiter #agenda .calendar-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;box-sizing:border-box}
+ .cl360-recruiter #agenda .calendar-nav{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);align-items:center;gap:4px}
+ .cl360-recruiter #agenda .calendar-nav button{min-width:34px;font-size:.78rem;padding:6px 8px}
+ .cl360-recruiter #agenda .calendar-nav label{width:100%;min-width:0;display:grid;gap:0;font-size:0}
+ .cl360-recruiter #agenda .calendar-nav input{width:100%;min-width:0;font-size:.73rem}
+ .cl360-recruiter #agenda .calendar-heading{display:grid;gap:3px}
+ .cl360-recruiter #agenda .agenda-calendar-split{grid-template-columns:minmax(0,1fr);gap:8px}
+ .cl360-recruiter #agenda .agenda-day-panel{grid-template-columns:minmax(0,1fr)}
+ .cl360-recruiter #agenda #calendar-grid:is([data-view=week],[data-view=month]){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;overflow:visible}
+ .cl360-recruiter #agenda #calendar-grid:is([data-view=week],[data-view=month]) .calendar-day{display:block;min-height:0;border-radius:7px;padding:0;text-align:center;background:#fff;min-width:0}
+ .cl360-recruiter #agenda #calendar-grid:is([data-view=week],[data-view=month]) .calendar-day h4{margin:0}
+ .cl360-recruiter #agenda #calendar-grid:is([data-view=week],[data-view=month]) .calendar-day-select{min-height:58px;padding:4px 1px;font-size:.65rem;min-width:0;box-sizing:border-box;text-align:center;margin:0}
+ .cl360-recruiter #agenda #calendar-grid:is([data-view=week],[data-view=month]) .calendar-day-full{display:none}
+ .cl360-recruiter #agenda #calendar-grid:is([data-view=week],[data-view=month]) .calendar-day-compact{display:grid;justify-items:center;gap:2px;line-height:1.05}
+ .cl360-recruiter #agenda .calendar-day-compact strong{font-size:.95rem;color:var(--agenda-ink)}
+ .cl360-recruiter #agenda .calendar-day-compact small{font-size:.61rem;color:var(--agenda-muted)}
+ .cl360-recruiter #agenda .calendar-day[data-empty=false] .calendar-day-compact small{border-radius:9px;padding:2px 5px;background:#e5f0f6;color:#235b79;font-weight:750}
+ .cl360-recruiter #agenda .calendar-day[data-outside=true] .calendar-day-compact strong{color:#778997}
+ .cl360-recruiter #agenda #calendar-grid:is([data-view=week],[data-view=month]) .calendar-entry,.cl360-recruiter #agenda #calendar-grid:is([data-view=week],[data-view=month]) .calendar-empty{display:none}
+ .cl360-recruiter #agenda #calendar-grid[data-view=day] .calendar-day{min-height:0}
+}
+@media(max-width:350px){.cl360-recruiter #agenda .calendar-nav label{grid-column:1/-1;font-size:.68rem}.cl360-recruiter #agenda .calendar-nav{grid-template-columns:repeat(3,minmax(0,1fr))}.cl360-recruiter #agenda .agenda-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* The working calendar comes before explanatory material and internal reminders. */
+.cl360-recruiter #agenda:not([hidden]){display:flex;flex-direction:column}
+.cl360-recruiter #agenda>.heading{order:-4}
+.cl360-recruiter #agenda>#agenda-summary{order:-3}
+.cl360-recruiter #agenda>#calendar-body{order:-2}
+.cl360-recruiter #agenda>#agenda-summary+.agenda-offer-panel{order:-1}
+.cl360-recruiter #agenda>#agenda-interview-host{order:0}
+.cl360-recruiter #agenda>[data-legacy-work=agenda]{order:1}

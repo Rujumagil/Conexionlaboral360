@@ -35,11 +35,13 @@
   const close=()=>{more.open=false};
   const syncCandidate=()=>{
     if(!colors)return;
-    const heading=document.querySelector('.candidate-list-heading'),portfolio=document.querySelector('.candidate-cartridge'),filters=heading?.querySelector('.executive-filters'),states=document.getElementById('candidate-states'),focus=document.getElementById('vacancy-focus'),search=filters?.querySelector('.candidate-filter-search');
-    if(!heading||!portfolio||!filters||!states||!focus||!search)return;
-    colors.open=!media.matches;
-    if(media.matches){heading.insertBefore(filters,states);filters.prepend(search);portfolio.append(colors);}
-    else{heading.insertBefore(colors,states);heading.append(filters);filters.append(search);}
+    const heading=document.querySelector('.candidate-list-heading'),portfolio=document.querySelector('.candidate-cartridge'),states=document.getElementById('candidate-states'),filters=document.getElementById('candidate-filter-details');
+    if(!heading||!portfolio||!states||!filters)return;
+    colors.open=!media.matches;filters.open=!media.matches;
+    if(media.matches){portfolio.append(colors);}
+    else{heading.append(colors);}
+    // Preserve active filters when resizing; only presentation changes.
+  
   };
   const sync=()=>{detail.open=!media.matches;if(andy)andy.open=false;syncCandidate();syncProfile();profileTitle();close()};
   sync();media.addEventListener?.('change',sync);

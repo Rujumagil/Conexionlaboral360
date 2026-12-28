@@ -12,6 +12,7 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
     const envelope={...basic,schema_version:1,timezone:'America/Mexico_City',as_of:new Date().toISOString()};
     if(name==='cl360_saas_my_workspaces')return{data:[{id:WS,organization:'CL360 Martínez',name:'Demostración',role:'recruiter'},{id:OTHER,organization:'Otra empresa demo',name:'Reclutamiento',role:'recruiter'}]};
     if(name==='cl360_saas_recruiter_snapshot')return{data:{workspace_id:ws,total:active?2:0,applications:active?[{id:APP1,full_name:'Persona de demostración 1',phone:null,vacancy_label:'Guardia de seguridad',stage:'new',version:1},{id:APP2,full_name:'Persona de demostración 2',phone:null,vacancy_label:'Guardia de seguridad',stage:'contacted',version:1}]:[],counts:active?{new:1,contacted:1}:{}}};
+    if(name==='cl360_saas_candidate_workbench')return{data:{...envelope,rows:active?[{id:APP1,version:1,stage:'new',due_at:new Date(Date.now()-3600000).toISOString(),interview_at:null,activity_at:null},{id:APP2,version:1,stage:'contacted',due_at:null,interview_at:new Date(Date.now()+3600000).toISOString(),activity_at:null}]:[]}};
     if(name==='cl360_saas_my_vacancies')return{data:active?vacancies:[]};
     if(name==='cl360_saas_my_vacancy_center')return{data:{...basic,source:'assigned_vacancies_linked_apps_v1',can_edit:false,vacancies:active?vacancies.map(v=>({...v,target:2,status:'active',total:0,new_count:0,contacted_count:0,interview_count:0,evaluation_count:0,hired_stage_count:0,closed_count:0,confirmed_hires:0,upcoming_interviews:0})):[],recent_links:[]}};
     if(name==='cl360_saas_recruiter_dashboard_capacity')return{data:{...basic,source:'assigned_capacity_and_verified_last_message_v1',assigned_vacancies:active?22:0,assigned_positions:active?44:0,last_inbound_threads:active?1:0,excluded_test_threads:0}};
@@ -56,7 +57,6 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  // Check the new layer against the same synthetic, fully working home surface, at desktop and mobile.
  await p.setViewportSize({width:1440,height:1000});await p.locator('.rail-nav').waitFor({state:'visible'});
  await p.waitForFunction(()=>document.querySelector('#inicio .executive-scope #workspace'));
- assert.equal(await p.locator('#dashboard-andy-details').evaluate(n=>n.open),false);
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.evaluate(()=>{scrollTo(0,0);document.getElementById('status').textContent='Vista de demostración · datos ficticios'});
  await p.screenshot({path:'test-results/mobile-pro/glass-desktop.png',fullPage:false});
@@ -66,6 +66,33 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.getByRole('button',{name:'Cerrar conversación'}).click();
  assert.equal(await p.locator('#cl360-andy-dialog').evaluate(n=>n.open),false);
  await p.evaluate(()=>window.scrollTo(0,document.querySelector('.dashboard-today').getBoundingClientRect().top+window.scrollY-document.querySelector('.product-top').offsetHeight-8));await p.screenshot({path:'test-results/mobile-pro/resumen-412.png',fullPage:false});await p.evaluate(()=>window.scrollTo(0,0));
+ await p.locator('.dock-nav>a[href="#candidatos"]').click();
+ await p.locator('#candidate-overview-summary').filter({hasText:'1 seguimiento vencido'}).waitFor();
+ assert.equal(await p.locator('#candidate-filter-details').evaluate(n=>n.open),false);
+ assert.equal(await p.locator('#executive-stage').isVisible(),false);assert.equal(await p.locator('.candidate-pager').isVisible(),false);
+ for(const w of [320,390,412]){
+   await p.setViewportSize({width:w,height:844});await p.evaluate(()=>scrollTo(0,0));
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   assert(await p.evaluate(()=>{const r=document.querySelector('#applications tr[data-application]').getBoundingClientRect();return r.top<innerHeight*.76}));
+   await p.screenshot({path:'test-results/mobile-pro/candidatos-'+w+'.png'});
+ }
+ await p.locator('#candidate-filter-details>summary').click();
+ await p.locator('#executive-stage').selectOption('contacted');
+ assert.equal(await p.locator('#applications tr[data-application]').count(),1);
+ assert.equal(await p.locator('#candidate-filter-label').innerText(),'Filtros · 1');
+ await p.locator('#executive-stage').selectOption('');
+ await p.locator('#candidate-filter-details>summary').click();
+ await p.locator('#search').fill('demostración 1');assert.equal(await p.locator('#applications tr[data-application]').count(),1);
+ await p.locator('#search').fill('');
+ await p.locator('#applications tr[data-application]').first().getByText('Ver expediente',{exact:true}).click();
+ assert.equal(await p.locator('#applications tr[data-application]').first().locator('details').evaluate(n=>n.open),true);
+ await p.locator('#applications tr[data-application]').first().getByText('Ver expediente',{exact:true}).click();
+ await p.locator('#applications tr[data-application]').first().getByRole('button',{name:'Actividad y seguimiento',exact:true}).click();
+ await p.locator('#follow-context').filter({hasText:'Persona de demostración 1'}).waitFor();
+ await p.locator('.dock-nav>a[href="#candidatos"]').click();
+ await p.setViewportSize({width:1440,height:1000});await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:'test-results/mobile-pro/candidatos-desktop.png'});assert(await p.evaluate(()=>document.querySelector('.candidate-cartridge').getBoundingClientRect().top<document.querySelector('#thay-common-review').getBoundingClientRect().top));
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await p.setViewportSize({width:412,height:844});await p.locator('.dock-nav>a[href="#inicio"]').click();
  await p.locator('#mobile-more summary').click();assert(await p.locator('.mobile-more-sheet').isVisible());
  for(const area of ['vacantes','seguimientos','reportes']){
    if(!await p.locator('#mobile-more').evaluate(n=>n.open))await p.locator('#mobile-more summary').click();

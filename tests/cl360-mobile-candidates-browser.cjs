@@ -30,7 +30,7 @@ for(const width of [320,390,412,1440]){
  await p.waitForFunction(()=>document.querySelector('#applications tr[data-application] .progress-verified .cl360-progress-label')?.textContent==='Recepción web');
  const legend=p.locator('#candidate-color-legend');assert.equal(await legend.evaluate(e=>e.open),width>940);
  if(width<=940){await legend.locator('summary').click();assert.equal(await legend.evaluate(e=>e.open),true);await legend.locator('summary').click();
- assert.equal(await p.evaluate(()=>document.querySelector('#search').getBoundingClientRect().top<document.querySelector('#executive-stage').getBoundingClientRect().top),true);
+ const filters=p.locator('#candidate-filter-details');assert.equal(await filters.evaluate(e=>e.open),false);assert.equal(await p.locator('#executive-stage').isVisible(),false);await filters.locator('summary').click();assert.equal(await p.locator('#executive-stage').isVisible(),true);assert.equal(await p.evaluate(()=>document.querySelector('#search').getBoundingClientRect().top<document.querySelector('#executive-stage').getBoundingClientRect().top),true);await filters.locator('summary').click();
  await p.evaluate(()=>scrollTo(0,0));assert.equal(await p.evaluate(()=>document.querySelector('#applications').getBoundingClientRect().top<740),true); 
  }
  await p.evaluate(()=>document.getElementById('status').textContent='Demostración · datos ficticios');
@@ -50,3 +50,4 @@ for(const width of [320,390,412,1440]){
 }
 console.log('CL360 mobile candidates: 320/390/412/1440, real evidence dots, search, filters, pagination, dossier, isolation, no mutations PASS');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
+
