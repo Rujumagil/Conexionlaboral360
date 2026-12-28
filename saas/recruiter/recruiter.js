@@ -24,7 +24,22 @@ const vacancyContext=()=>({user,workspace,role:workspaceRoles.get(workspace),cat
 const vacancyEditor=window.cl360VacancyEditor?.create(vacancyContext,(name,args)=>client.rpc(name,args),()=>snapshot());
 const vacancyCenter=window.cl360VacancyCenter?.mount(vacancyContext,(name,args)=>client.rpc(name,args),{register:id=>{showWorkbench('candidatos',true,true);$('vacancy').value=id;candidateWorkbench.registration(true);},focus:focusVacancy,agenda:()=>showWorkbench('agenda',true,true),edit:v=>vacancyEditor?.open(v),refresh:()=>snapshot()});
 const gcCatalogAdmin=window.cl360GcCatalogAdmin?.mount($("gc-catalog-admin"),vacancyContext,(name,args)=>client.rpc(name,args),()=>snapshot(),v=>vacancyEditor?.open(v));
-const dashboard=window.cl360Dashboard?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='inicio'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>({vacancies:vacancies.length,items:vacancies}));
+function personalAttentionCandidate(id,c){
+ if(user!==c.user||workspace!==c.workspace||workspaceRoles.get(workspace)!==c.role||activeWorkbench!=='inicio'||$('content').hidden||$('recruiter-nav').hidden)return null;
+ const matches=rows.filter(x=>x.id===id&&!['hired','closed'].includes(x.stage));
+ return matches.length===1?matches[0]:null;
+}
+const dashboard=window.cl360Dashboard?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),active:activeWorkbench==='inicio'&&!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),()=>({vacancies:vacancies.length,items:vacancies}),{
+ lookup:personalAttentionCandidate,
+ open:(id,area,c)=>{
+  if(!['agenda','seguimientos'].includes(area))return false;
+  const app=personalAttentionCandidate(id,c);if(!app)return false;
+  showWorkbench(area,false,true);
+  if(area==='agenda'){void openInterviews(app);$('interview-panel').scrollIntoView({block:'nearest'});}
+  else void openFollowups(app);
+  return true;
+ }
+});
 const thayIntake=window.cl360ThayIntakeWorkbench?.mount(()=>({user,workspace,role:workspaceRoles.get(workspace),area:activeWorkbench,catalog:vacancies,active:!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),{
  candidates:()=>{showWorkbench('candidatos',false,true);$('thay-intake-candidates')?.scrollIntoView({block:'start'});},
  chat:async(id,c)=>{if(user!==c.user||workspace!==c.workspace)return;if(sharedMessenger&&sharedChoice==='official'){if(!messenger?.canSwitch())return;messenger.reset();sharedChoice='local';showInboxSource();toolbar.refreshMessage();}showWorkbench('conversaciones',false,true);const ok=await messenger?.openById(id);if(!ok&&user===c.user&&workspace===c.workspace&&activeWorkbench==='conversaciones')$('messenger-status').textContent='La conversación no se encuentra en tu bandeja autorizada. Actualiza antes de continuar.';}

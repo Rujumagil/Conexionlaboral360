@@ -47,3 +47,8 @@
 @media(max-width:730px){.dashboard-legacy-hero-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-legacy-hero-grid a{padding:9px}.dashboard-legacy-goal strong{font-size:1.15rem!important}.dashboard-legacy-viability-row{grid-template-columns:110px minmax(0,1fr) 2ch}.dashboard-grid .recruiter-stats .executive-card{min-height:120px}.dashboard-source-line{align-items:start}}
 
 .dashboard-legacy-hero .dashboard-legacy-lastweek{margin-top:9px;padding:7px 9px;border-radius:8px;background:#f4e5b9;color:#563f08;font-size:.82rem;font-weight:700}
+
+/* Exact-candidate priorities, using native buttons without embedding candidate IDs in URLs. */
+.dashboard-grid .dashboard-andy-action{width:100%;text-align:left;justify-content:space-between;align-items:center;cursor:pointer;min-height:60px;white-space:normal}
+.dashboard-andy-action-detail{display:grid;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere}
+.dashboard-priority .dashboard-andy-action-detail strong{margin:0;font-size:.9rem}.dashboard-andy-action-detail small{font-size:.76rem;color:#52677b}.dashboard-andy-action>span:last-child{flex-shrink:0;font-weight:700;font-size:.76rem}.dashboard-andy-action:disabled{opacity:.6;cursor:default}.dashboard-andy-action:focus-visible{outline:2px solid #175e90;outline-offset:2px}

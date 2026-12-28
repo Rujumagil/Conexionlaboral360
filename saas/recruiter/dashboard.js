@@ -9,7 +9,7 @@ const legacyExpected=c=>c?.workspace===GC&&c?.user===ASTRID&&c?.role==='recruite
 function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=k=>parts.find(x=>x.type===k)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
 function civil(v,delta=0,monday=false){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(+d))throw Error('date');if(monday)d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10)}
 const dayLabel=v=>new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(v+'T12:00:00Z'));
-function mount(context,rpc,catalog){
+function mount(context,rpc,catalog,attentionActions=null){
  if(!by('dashboard-period'))return null;
  let gen=0,period='week',inventory=null,daily=null,capacity=null,current=null;const staffingHost=el('section');staffingHost.hidden=true;staffingHost.className='staffing-coverage';by('counts').before(staffingHost);
  let periodVersion=0,legacy=null,canonicalTrend=null;
@@ -142,7 +142,23 @@ function mount(context,rpc,catalog){
   const reasons={OVERDUE_FOLLOWUP:'Seguimiento vencido',UPCOMING_FOLLOWUP:'Seguimiento próximas 24 horas',INTERVIEW_OUTCOME_NEEDED:'Entrevista sin resultado',UPCOMING_INTERVIEW:'Entrevista próximas 24 horas'};
   if(!verifiedEnvelope(d,c,'canonical_saas_operational_attention')||d.read_only!==true||d.scope!=='own_current_assignment'||!int(d.total)||!int(d.returned)||d.returned>d.total||d.returned>100||!Array.isArray(d.items)||d.items.length!==d.returned||!d.items.every(x=>Object.hasOwn(reasons,x?.reason)&&Number.isFinite(Date.parse(x.deadline)))){root.append(el('p','Prioridades sin verificar. Consulta Agenda y Seguimientos.'));return;}
   root.append(el('p',d.total+' pendientes verificados en mis asignaciones. '+(d.returned<d.total?'Se muestran los primeros '+d.returned+'.':'')));
-  for(const x of d.items){const a=el('a',reasons[x.reason]+' · '+new Date(x.deadline).toLocaleString('es-MX',{timeZone:zone}));a.href=x.reason.includes('FOLLOWUP')?'#seguimientos':'#agenda';a.className='dashboard-priority';root.append(a);}
+  const exactId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  for(const x of d.items){
+   const area=x.reason.includes('FOLLOWUP')?'seguimientos':'agenda',label=reasons[x.reason]+' · '+new Date(x.deadline).toLocaleString('es-MX',{timeZone:zone});
+   // Only identify a candidate if present in the already-authorized, current personal snapshot.
+   const match=exactId(x.application_id)&&exactId(x.evidence_id)&&Number.isSafeInteger(x.evidence_version)&&x.evidence_version>0?attentionActions?.lookup(x.application_id,c):null;
+   if(!match||typeof match.full_name!=='string'||typeof match.vacancy_label!=='string'){
+    const a=el('a',label);a.href='#'+area;a.className='dashboard-priority';root.append(a);continue;
+   }
+   const action=el('button');action.type='button';action.className='dashboard-priority dashboard-andy-action';
+   const detail=el('span');detail.className='dashboard-andy-action-detail';detail.append(el('strong',match.full_name),el('span',match.vacancy_label),el('small',label));
+   action.append(detail,el('span',area==='agenda'?'Ver cita ›':'Ver tarea ›'));
+   action.addEventListener('click',()=>{if(!same(n,c))return;
+    if(!attentionActions.open(x.application_id,area,c)&&same(n,c)){
+     action.disabled=true;root.append(el('p','La asignación cambió. Actualiza tu espacio antes de continuar.'));
+    }
+   });root.append(action);
+  }
   root.append(el('small','ANDY sólo orienta. Una persona registra los resultados y decide.'));
  }
  async function readPeriod(n,c,p){const v=++periodVersion,anchor=today();void readVerified(n,c,p,v,anchor);by('dashboard-period-label').textContent='Consultando '+names[p].toLowerCase()+'…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();const [d,prev]=await Promise.all([get(c,anchor,p),getLegacy(c,anchor,p)]);if(same(n,c)&&v===periodVersion){legacy=prev;drawLegacy(c,legacy);drawPeriod(d,p,legacy,c);priority();drawTrend(c);}}
