@@ -1,22 +1,47 @@
-<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' https://cdn.jsdelivr.net;connect-src https://qwxydjotwhniahaovrff.supabase.co;img-src 'self' blob:;style-src 'self';object-src 'none';base-uri 'none';form-action 'none'"><title>Acceso · Conexión Laboral 360</title><link rel="stylesheet" href="../team/team.css"><link rel="stylesheet" href="alta.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js" defer></script><script src="../../assets/cl360-google-auth.js?v=eterni1" defer></script><script src="alta.js?v=eterni1" defer></script></head>
-<body><header><a href="../../">Conexión Laboral 360</a><button id="logout" type="button" hidden>Cerrar sesión</button></header><main>
-<h1 id="access-title">Acceso a Conexión Laboral 360</h1><p id="access-intro">Si ya tienes una cuenta, continúa con el mismo correo. El formulario solo aparece si aún no has registrado tu empresa.</p>
-<div id="login-action" hidden></div><p id="status" role="status" aria-live="polite">Verificando sesión…</p>
-<form id="setup" hidden>
- <fieldset><legend>1. Tu empresa</legend>
- <label>Nombre de la empresa<input name="company" autocomplete="organization" minlength="2" maxlength="120" required></label>
- <label>Giro (opcional)<input name="industry" maxlength="80"></label>
- <label>Logo (opcional, PNG o JPG de hasta 128 KB)<input id="logo" type="file" accept="image/png,image/jpeg"></label>
- <img id="preview" width="100" height="100" alt="Vista previa del logo" hidden>
- </fieldset>
- <fieldset><legend>2. Tu primera vacante</legend>
- <label>Nombre del puesto<input name="job" minlength="2" maxlength="120" required></label>
- <div class="columns"><label>Municipio o zona<input name="city" maxlength="100" required></label><label>Estado<input name="region" maxlength="80" required></label></div>
- <label>Horario o turno (opcional)<input name="shift" maxlength="100"></label>
- <label>Descripción breve<input name="description" maxlength="500"></label>
- <p>No incluyas domicilios exactos ni datos de candidatos. La vacante no se publica al enviar.</p>
- </fieldset>
- <label class="privacy"><input type="checkbox" id="consent" required> Acepto el <a href="https://proyectocompas.app/privacidad" target="_blank" rel="noopener">aviso de privacidad</a> para gestionar esta solicitud.</label>
- <button type="submit" class="primary">Enviar solicitud de prueba</button>
- <p>Tu prueba de 30 días empieza cuando el equipo activa el acceso.</p>
-</form></main></body></html>
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f7fa">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' https://cdn.jsdelivr.net;connect-src https://qwxydjotwhniahaovrff.supabase.co;img-src 'self' blob:;style-src 'self';object-src 'none';base-uri 'none';form-action 'none'">
+<title>Publica tu primera vacante · Conexión Laboral 360</title>
+<link rel="icon" href="../../assets/logo-oficial.svg"><link rel="stylesheet" href="alta.css?v=onboarding1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js" defer></script><script src="../../assets/cl360-google-auth.js?v=eterni1" defer></script><script src="alta.js?v=onboarding1" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../" class="brand"><img src="../../assets/logo-oficial.svg" width="38" height="38" alt=""><span>Conexión Laboral <strong>360</strong></span></a><div class="top-actions"><a href="../../crm/?elegir=1">Ya tengo cuenta</a><button id="logout" type="button" hidden>Usar otra cuenta</button></div></header>
+<main class="shell">
+<aside class="intro-panel"><p class="eyebrow">PARA EMPRESAS Y RECLUTADORES</p><h2>Tu próxima contratación empieza aquí.</h2><p>Prepara tu primera ficha y recibe el acompañamiento de nuestro equipo para configurarla y publicarla.</p>
+<ol class="journey"><li><span>1</span><div><strong>Registra tu empresa</strong><small>Con tu cuenta verificada de Google.</small></div></li><li><span>2</span><div><strong>Prepara la vacante</strong><small>Describe el puesto y la zona de trabajo.</small></div></li><li><span>3</span><div><strong>Revisión y activación</strong><small>Revisamos la solicitud antes de publicar.</small></div></li></ol>
+<div class="trial-info"><strong>30 días de prueba asistida</strong><span>Una empresa · Un reclutador · Una vacante</span><small>Sin tarjeta ni cargos automáticos. Comienza al activar tu acceso; la difusión pagada no está incluida.</small></div></aside>
+<section class="card" aria-labelledby="access-title">
+<p class="eyebrow" id="access-kicker">EMPIEZA A RECLUTAR</p><h1 id="access-title">Acceso a Conexión Laboral 360</h1><p id="access-intro">Continúa con Google para preparar tu solicitud de empresa. Si ya tienes acceso, te dirigiremos a tu espacio.</p>
+<p id="status" role="status" aria-live="polite">Verificando sesión…</p>
+<div id="login-action" class="google" hidden></div>
+<div id="existing-access" class="result" hidden><h2>Tu espacio ya está disponible</h2><p>No necesitas crear otra empresa. Desde tu panel puedes consultar vacantes y abrir ANDY.</p><a class="primary link" href="../recruiter/#inicio">Ir a mi panel</a></div>
+<div id="request-state" class="result" hidden><h2 id="request-state-title">Solicitud recibida</h2><p id="request-state-copy">Tu empresa y tu primera vacante aún son privadas.</p><ol class="next-steps"><li>Revisamos tu solicitud.</li><li>Activamos tu espacio y verificamos la configuración de publicación.</li><li>Te guiamos para publicar y recibir postulaciones.</li></ol><button id="check-status" type="button" class="secondary">Consultar estado</button></div>
+<form id="setup" hidden novalidate>
+<nav class="progress-steps" aria-label="Progreso del registro"><ol><li data-step-indicator="1" aria-current="step"><span>1</span> Empresa</li><li data-step-indicator="2"><span>2</span> Vacante</li><li data-step-indicator="3"><span>3</span> Revisar</li></ol></nav>
+<fieldset id="step-company" data-step="1"><legend tabindex="-1">Datos de tu empresa</legend><p>Solo necesitamos lo esencial para empezar.</p>
+<label>Nombre de la empresa *<input name="company" autocomplete="organization" placeholder="Ej. Mi empresa" minlength="2" maxlength="120" required></label>
+<label>Giro (opcional)<input name="industry" maxlength="80" placeholder="Ej. Logística"></label>
+<label class="file-label">Logo (opcional)<input id="logo" type="file" accept="image/png,image/jpeg" aria-describedby="logo-help"></label><small id="logo-help">PNG o JPG de hasta 128 KB. Puedes agregarlo más adelante.</small>
+<img id="preview" width="100" height="100" alt="Vista previa del logo" hidden>
+</fieldset>
+<fieldset id="step-vacancy" data-step="2" hidden><legend tabindex="-1">Tu primera vacante</legend><p>Usa los datos que podrán conocer los candidatos.</p>
+<label>Nombre del puesto *<input name="job" placeholder="Ej. Auxiliar de almacén" minlength="2" maxlength="120" required></label>
+<div class="columns"><label>Municipio o zona *<input name="city" placeholder="Ej. Zapopan" minlength="2" maxlength="100" required></label><label>Estado *<input name="region" placeholder="Ej. Jalisco" minlength="2" maxlength="80" required></label></div>
+<label>Horario o turno (opcional)<input name="shift" maxlength="100" placeholder="Ej. Lunes a viernes, turno matutino"></label>
+<label>Descripción breve (opcional)<textarea name="description" maxlength="500" rows="4" placeholder="Describe las actividades y requisitos del puesto."></textarea></label>
+<p class="hint">No incluyas domicilios exactos, datos de candidatos ni información confidencial. La vacante no se publica al enviar.</p>
+</fieldset>
+<fieldset id="step-review" data-step="3" hidden><legend tabindex="-1">Revisa tu solicitud</legend><p>Así recibiremos los datos para preparar tu espacio.</p>
+<div class="recap"><p class="eyebrow">EMPRESA</p><h2 id="review-company"></h2><p id="review-industry"></p><hr><p class="eyebrow">VACANTE</p><h2 id="review-job"></h2><p id="review-location"></p><p id="review-shift"></p><p id="review-description"></p></div>
+<p class="hint">La solicitud no genera ningún cobro ni publicación automática. Verificaremos el acceso y las condiciones antes de activar la prueba.</p>
+<label class="privacy"><input type="checkbox" id="consent" required><span>Acepto el <a href="https://proyectocompas.app/privacidad" target="_blank" rel="noopener">aviso de privacidad</a> para gestionar esta solicitud.</span></label>
+</fieldset>
+<div class="footer-actions"><button id="back-step" type="button" class="secondary" hidden>Anterior</button><button id="next-step" type="button" class="primary">Continuar</button><button type="submit" class="primary" hidden>Enviar solicitud de prueba</button></div>
+<p class="fineprint">Sin cobros automáticos. Tu información permanece privada hasta la revisión.</p>
+</form>
+</section>
+</main></body></html>

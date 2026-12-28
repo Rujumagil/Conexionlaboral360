@@ -230,3 +230,10 @@ test("applicants see the job board before the sales hero and reach visible filte
   assert.match(home, /href="#prueba">Solicitar prueba de 30 días/);
   assert.equal((home.match(/id="bolsa"/g) || []).length, 1);
 });
+
+
+test('employers have a direct CTA to onboarding while the job search stays separate',()=>{
+ assert.match(home,/class="button primary" href="saas\/alta\/">Publicar mi vacante/);
+ assert.match(home,/<nav aria-label="Navegación móvil"[\s\S]*?href="saas\/alta\/">Publicar mi vacante/);
+ assert.match(home,/href="#prueba">Solicitar prueba de 30 días/);
+});

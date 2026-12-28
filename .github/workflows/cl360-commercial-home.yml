@@ -7,6 +7,7 @@ on:
       - assets/cl360-google-auth.js
       - 'saas/alta/**'
       - tests/cl360-trial-oauth.test.mjs
+      - tests/cl360-onboarding-browser.cjs
       - assets/cl360-commercial.*
       - assets/cl360-adre-*
       - tests/cl360-adre-public.test.mjs
@@ -34,3 +35,9 @@ jobs:
         with:
           node-version: 24
       - run: node --test tests/cl360-commercial-home.test.mjs tests/cl360-adre-public.test.mjs tests/cl360-thay-demo.test.mjs tests/cl360-public-jobs.test.mjs tests/cl360-trial-oauth.test.mjs tests/cl360-publicar-vacante.test.mjs
+
+      - name: Recorrido de alta con datos ficticios
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+          CHROME_PATH=/usr/bin/google-chrome node tests/cl360-onboarding-browser.cjs
+
