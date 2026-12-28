@@ -1,55 +1,20 @@
 import assert from 'node:assert/strict';
-import {handler,boundedBytes,sniff,digest,encryptFile,decryptFile} from '../supabase/functions/cl360-private-dossier-files/handler.mjs';
+import {readFileSync} from 'node:fs';
+import {handler} from '../supabase/functions/cl360-private-dossier-files/handler.mjs';
 import {reviewDue,removeReviewed} from '../supabase/functions/cl360-private-dossier-files/retention.mjs';
-import {scopeOf,validFile} from '../saas/recruiter/dossier/dossier.mjs';
-const id=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0'),w=id(1),a=id(2),cid=id(3),doc=id(4),u=id(5),evt=id(6);
-const path=w+'/'+a+'/'+doc,mime='application/pdf',b=new TextEncoder().encode('%PDF-synthetic-fixture'),hash=await digest(b),ring={'fixture-key':Buffer.alloc(32,7).toString('base64url')};
-const enc=await encryptFile(b,ring,'fixture-key',path,mime,hash);
-assert.equal(enc.length,b.length+28);assert.notDeepEqual(enc.slice(12,12+b.length),b);assert.deepEqual(await decryptFile(enc,ring,'fixture-key',path,mime,b.length,hash),b);
-assert.notDeepEqual(await encryptFile(b,ring,'fixture-key',path,mime,hash),enc);
-await assert.rejects(decryptFile(enc,ring,'fixture-key',w+'/'+id(9)+'/'+doc,mime,b.length,hash));
-const corrupted=enc.slice();corrupted[corrupted.length-1]^=1;await assert.rejects(decryptFile(corrupted,ring,'fixture-key',path,mime,b.length,hash));
-await assert.rejects(decryptFile(enc,ring,'fixture-key',path,mime,b.length,'f'.repeat(64)));console.log('PASS AES-GCM randomized nonce, actual ciphertext, authenticated context and tamper denial');
-assert.equal(sniff(b,mime),true);assert.equal(sniff(new TextEncoder().encode('<html>'),mime),false);await assert.rejects(boundedBytes(new Blob(['123456']).stream(),5));console.log('PASS content signature and bounded streams');
-const environment={CL360_DOSSIER_FILES_ENABLED:'true',SUPABASE_URL:'https://backend.invalid',SUPABASE_ANON_KEY:'fixture-publishable',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',CL360_DOSSIER_SCANNER_URL:'https://scanner.invalid/scan',CL360_DOSSIER_SCANNER_TOKEN:'fixture-only-012345678901234567890123456789',CL360_DOSSIER_ACTIVE_KEY_ID:'fixture-key',CL360_DOSSIER_KEYRING_JSON:JSON.stringify(ring)};
-let calls=[],denyAuth=false,wrongScan=false,stored,delivery=false;
-const response=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
-const rpc=(p,name)=>p.endsWith('/rpc/cl360_'+name);
-const fetcher=async(url,opt)=>{
- const p=new URL(url).pathname;calls.push(p);
- if(p==='/auth/v1/user')return response({id:u});
- if(rpc(p,'dossier_upload_authorize'))return denyAuth?new Response('',{status:403}):response(true);
- if(rpc(p,'dossier_file_reserve'))return response({id:doc,path});
- if(p==='/scan')return response({clean:true,sha256:wrongScan?'a'.repeat(64):hash,engine:'fixture-only'});
- if(p.startsWith('/storage/v1/object/')&&opt.method==='POST'){assert.equal(opt.headers['Content-Type'],'application/octet-stream');assert.equal(opt.headers['x-upsert'],'false');stored=new Uint8Array(opt.body);return response({});}
- if(rpc(p,'dossier_file_scan')){const args=JSON.parse(opt.body);if(args.p_clean){assert.equal(args.p_hash,hash);assert.equal(args.p_keyid,'fixture-key');}return new Response(null,{status:204});}
- if(rpc(p,'dossier_file_list'))return response({files:[],consents:[]});
- if(rpc(p,'dossier_file_issue'))return response({ticket:'a'.repeat(64),expires_in:60});
- if(rpc(p,'dossier_file_redeem'))return response({path,mime,size:b.length,sha256:hash,event:evt,key_id:'fixture-key'});
- if(p.startsWith('/storage/v1/object/authenticated/'))return new Response(stored);
- if(rpc(p,'dossier_file_delivered')){delivery=true;return new Response(null,{status:204});}
- throw Error('unexpected');
-};
-const serve=handler({env:k=>environment[k],fetcher});
-const auth={'origin':'https://conexionlaboral360.app','authorization':'Bearer aaa.bbb.ccc'};
-const upload=(body=b,origin=auth.origin)=>new Request('https://example.invalid/',{method:'POST',headers:{...auth,origin,'content-type':mime,'x-cl360-action':'upload','x-cl360-workspace':w,'x-cl360-application':a,'x-cl360-consent':cid},body});
-const json=j=>new Request('https://example.invalid/',{method:'POST',headers:{...auth,'content-type':'application/json'},body:JSON.stringify(j)});
-environment.CL360_DOSSIER_FILES_ENABLED='false';assert.equal((await serve(upload())).status,503);assert.equal(calls.length,0);environment.CL360_DOSSIER_FILES_ENABLED='true';
-assert.equal((await serve(upload(b,'https://evil.invalid'))).status,403);assert.equal(calls.length,0);console.log('PASS OFF and unknown origin no I/O');
-denyAuth=true;assert.equal((await serve(upload())).status,403);assert(!calls.some(x=>x==='/scan'||x.includes('/storage/')));denyAuth=false;calls=[];
-assert.equal((await serve(upload(new TextEncoder().encode('fake')))).status,415);assert(!calls.some(x=>x==='/scan'||x.includes('/storage/')));console.log('PASS access preflight and magic bytes before scanner egress');
-wrongScan=true;calls=[];assert.equal((await serve(upload())).status,503);assert(!calls.some(x=>x.includes('/storage/')));wrongScan=false;console.log('PASS scanner mismatch fail closed');
-calls=[];assert.equal((await serve(upload())).status,201);assert.equal(stored.length,b.length+28);assert.notDeepEqual(stored.slice(12,12+b.length),b);console.log('PASS scanner verified then encrypted storage, no overwrite');
-assert.equal((await serve(json({action:'list',w,a}))).status,200);
-assert.equal((await serve(json({action:'ticket',w,a,id:doc}))).status,200);
-const download=await serve(json({action:'download',ticket:'a'.repeat(64)}));assert.equal(download.status,200);assert.equal(download.headers.get('content-disposition'),'attachment; filename="documento.pdf"');assert.match(download.headers.get('cache-control'),/no-store/);assert.deepEqual(new Uint8Array(await download.arrayBuffer()),b);assert(delivery);
-stored[0]^=1;delivery=false;const bad=await serve(json({action:'download',ticket:'a'.repeat(64)}));assert.equal(bad.status,403);assert(!delivery);console.log('PASS download decrypt integrity, attachment/no-store and audit');
-assert.deepEqual(scopeOf('#w='+w+'&a='+a),{w,a});assert.equal(scopeOf('#w='+w+'&w='+w+'&a='+a),null);assert.equal(scopeOf('#w='+w+'&a='+a+'&ticket=abc'),null);assert.equal(validFile(new Blob([b],{type:mime})),true);assert.equal(validFile(new Blob(['bad'],{type:'text/html'})),false);console.log('PASS browser entry scope and MIME checks');
-const item={workspace_id:w,application_id:a,id:doc,path};let removes=0,hold=true,confirmed=0;
-const rpcRetention=async(name)=>name==='dossier_file_purge_due'?[item]:name==='dossier_file_purge_recheck'?(hold?null:path):(confirmed++,null);
-assert.deepEqual(await reviewDue({rpc:rpcRetention}),[item]);
-const remove=async(bucket,key)=>{assert.equal(bucket,'cl360-private-dossiers');assert.equal(key,path);removes++};
-await assert.rejects(removeReviewed({rpc:rpcRetention,removeFromStorage:remove,reviewed:[item]}));
-assert.equal(await removeReviewed({rpc:rpcRetention,removeFromStorage:remove,reviewed:[item],authorized:true}),0);assert.equal(removes,0);
-hold=false;assert.equal(await removeReviewed({rpc:rpcRetention,removeFromStorage:remove,reviewed:[item],authorized:true}),1);assert.equal(confirmed,1);console.log('PASS retention explicit reviewed batch and hold recheck before storage removal');
-console.log('CL360 dossier proxy: 9 grouped checks passed');
+import {DOCUMENT_COLLECTION_DISABLED} from '../saas/recruiter/dossier/dossier.mjs';
+import {steps} from '../vacantes/eterni/dialogo.mjs';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+let accessed=false;
+const response=await handler({env:()=>{accessed=true;throw Error('must not access');},fetcher:()=>{accessed=true;throw Error('must not fetch');}})({get body(){accessed=true;throw Error('must not read');}});
+assert.equal(response.status,410);assert.equal((await response.json()).code,'document_collection_disabled');assert.equal(accessed,false);assert.match(response.headers.get('cache-control'),/no-store/);
+await assert.rejects(reviewDue({rpc:()=>{accessed=true;throw Error();}}));await assert.rejects(removeReviewed({authorized:true,rpc:()=>{accessed=true;throw Error();},removeFromStorage:()=>{accessed=true;throw Error();}}));assert.equal(accessed,false);
+assert.equal(DOCUMENT_COLLECTION_DISABLED,true);
+const page=read('../saas/recruiter/dossier/index.html');assert(!/<(?:script|form|input|button|select)\b/i.test(page));assert.match(page,/no recibe ni almacena documentos/i);assert.match(page,/entrevista presencial/i);assert(!/documentos privados · acceso protegido/i.test(read('../saas/recruiter/recruiter.js')));
+assert.match(read('../saas/recruiter/candidate-tracker.js'),/Pregunta únicamente si los requisitos y la documentación están listos/);
+for(const roleType of ['logistica','supervisor','ventas','contabilidad','instalaciones','general']){
+ const q=steps({roleType,zone:'Zona ficticia',name:'Puesto ficticio'});
+ const cv=q.find(x=>x.key==='cv'),docs=q.find(x=>x.key==='documentacion');assert(cv&&docs);assert.match(cv.question,/listo para mostrarlo en la entrevista presencial/i);assert.match(cv.question,/No envíes CV, documentos, fotos, copias ni números/i);assert.match(docs.question,/entrevista presencial/i);
+}
+for(const p of ['../assets/cl360-national-board.mjs','../vacantes/eterni/index.html','../vacantes/eterni/dialogo.mjs']){const c=read(p);assert(!/CV.{0,35}(anexarlo|entregarlo)|solicitará el CV|te pedirá tu CV/i.test(c),p);assert.match(c,/entrevista presencial/i);}
+console.log('CL360: endpoint permanently gone; no body reads, no inputs/collection, no transfer/deletion, readiness prompts and candidate checklist verified.');

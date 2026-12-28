@@ -1,3 +1,5 @@
+-- HISTORICAL ONLY: installed OFF before decision to permanently retire document storage.
+-- Never provision or enable. See cl360-private-dossier-files.retire.candidate.sql.
 -- CL360 candidate files v1. Additive, OFF, no object bytes or existing data modified.
 BEGIN;
 SET LOCAL lock_timeout='3s';

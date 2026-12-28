@@ -79,7 +79,7 @@ function renderDetail(job,{offerSelection=false}={}){
  const meta=make("div","detail-section");
  meta.append(make("h3","","Sobre la vacante"));
  if(job.infoOnly)meta.append(make("p","",job.source==="eterni-freelance"?"Reclutamiento gestionado por Rubén Martínez.":"Reclutamiento gestionado por Eterni."));
- if(job.source==="eterni-freelance"){meta.append(make("p","","Referencia "+job.reference+" · "+job.openings+(job.openings===1?" plaza disponible":" plazas disponibles")));meta.append(make("p","","Ten a la mano tu documentación laboral y tu CV actualizado. Se solicitará el CV para anexarlo al expediente al avanzar en el proceso."));}
+ if(job.source==="eterni-freelance"){meta.append(make("p","","Referencia "+job.reference+" · "+job.openings+(job.openings===1?" plaza disponible":" plazas disponibles")));meta.append(make("p","","Ten lista tu documentación laboral y tu CV actualizado para mostrarlos al reclutador en la entrevista presencial. CL360 solo registra si están listos o pendientes; no recibe ni almacena copias, archivos, fotos ni números de documentos."));}
  if(job.siteLabel)meta.append(make("p","","Servicio: "+job.siteLabel));
  if(job.zone && publicPlace(job)!==job.zone)meta.append(make("p","","Zona: "+job.zone));
 
