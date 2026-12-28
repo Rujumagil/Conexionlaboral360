@@ -30,7 +30,9 @@ jobs:
       - name: Isolated schema and access tests
         env:
           NODE_PATH: /tmp/cl360-owner-qa/node_modules
-        run: node tests/cl360-saas-commercial-owner-pglite.cjs
+        run: |
+          node tests/cl360-saas-commercial-owner-pglite.cjs
+          node tests/cl360-saas-commercial-owner-trial-pglite.cjs
       - name: Browser routes and simulated MFA
         env:
           NODE_PATH: /tmp/cl360-owner-qa/node_modules
