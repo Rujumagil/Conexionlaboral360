@@ -15,16 +15,22 @@ class Node{
 }
 function collect(n){return [n,...n.children.flatMap(collect)]}
 const flush=()=>new Promise(r=>setImmediate(r));
-function fixture(exact=false){
+function fixture(exact=false,recruitment=false){
  const body=new Node('body'),els={};
  for(const id of ['dashboard-period','counts','dashboard-priority-list','dashboard-period-label','dashboard-period-metrics','dashboard-attendance','dashboard-trend','dashboard-trend-legend','dashboard-legacy-hero','dashboard-legacy-goal','dashboard-legacy-distribution']){const n=new Node('div');els[id]=n;body.append(n)}
  for(const p of ['week','day','month']){let b=new Node('button');b.dataset.period=p;els['dashboard-period'].append(b)}
  const doc={getElementById:id=>els[id],createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t),querySelector:()=>null};
  const window={},sandbox={window,document:doc,Intl,Date,Math,Object,Number,console};vm.runInNewContext(script,sandbox);
- let context={workspace:'qa',user:'r1',role:'recruiter',active:true},mode='ok',calls=[],release,opened=[],available=true;const app='10000000-0000-4000-8000-000000000001',evidence='10000000-0000-4000-8000-000000000002';
+ let context={workspace:'qa',user:'r1',role:'recruiter',active:true},mode='ok',calls=[],release,opened=[],available=true;const app='10000000-0000-4000-8000-000000000001',evidence='10000000-0000-4000-8000-000000000002',vacancy='10000000-0000-4000-8000-000000000003',conversation='10000000-0000-4000-8000-000000000004'; let dossierRelease;
  const board=window.cl360Dashboard.mount(()=>context,async(name,args)=>{
   calls.push(name);const w=context.workspace,u=context.user,r=context.role;
   const response=(source,extra)=>({data:{schema_version:1,source,workspace_id:w,recruiter_id:u,as_of:new Date().toISOString(),timezone:'America/Mexico_City',...extra},error:null});
+  if(recruitment){
+   if(name==='cl360_thay_review_queue')return {data:[{receipt_id:evidence,conversation_id:conversation,vacancy_id:vacancy,state:'complete_review',application_created:false}]};
+   if(name==='cl360_thay_registered_queue')return {data:[]};
+   if(name==='cl360_dossier_vacancy_profiles')return {data:{source:'dossier_vacancy_profiles_v1',workspace_id:mode==='invalid'?'other':w,recruiter_id:u,profiles:[{vacancy_id:vacancy,revision:0,required_keys:[]}]}};
+   if(name==='cl360_dossier_snapshot'){const value={data:{workspace_id:mode==='invalid'?'other':w,application_id:app,vacancyId:vacancy,canReview:true,profileRevision:1,requiredCount:3,humanConfirmedCount:1,outstandingCount:2,documentationComplete:false}};if(mode==='dossierHold')return new Promise(resolve=>dossierRelease=()=>resolve(value));return value;}
+  }
   if(name==='cl360_saas_cohort_report'){
    const d=response('canonical_saas_current_assignment_cohort',{scope:r==='supervisor'?'workspace_aggregate':'own_current_assignment',cohort_from:args.p_from,cohort_until_exclusive:args.p_until,
     counts:{applications:2,people:1,contacted_applications:1,contacted_people:1,scheduled_applications:1,scheduled_people:1,attended_applications:1,attended_people:1,hired_stage_applications:0,hired_stage_people:0},
@@ -34,8 +40,8 @@ function fixture(exact=false){
   if(name==='cl360_saas_freelance_portfolio_report')return response('private_freelance_pipeline_recorded_v1',{from_date:args.p_from,until_exclusive:args.p_until,scope_count:22,distinct_people:1,effective_contracts:null,verified_bank_receipts_mxn:null,pipelines:Array.from({length:22},(_,i)=>({code:'QA'+(i+1),vacancy_id:'synthetic-'+i,applications:i===0?1:0,people:i===0?1:0,hired_stage:i===0?1:0,due3:i===0?1:0,verified3:i===0?1:0,due7:i===0?1:0,verified7:i===0?1:0,due15:i===0?1:0,verified15:0,recorded_markers:i===0?1:0,markers_without_amount:i===0?1:0,ambiguous_markers:0,unverified_markers:0,recorded_amount_mxn:null,recorded_entry_mxn:null,recorded_retention_mxn:null}))});
   if(name==='cl360_saas_andy_operational_attention')return response('canonical_saas_operational_attention',{scope:'own_current_assignment',read_only:true,total:1,returned:1,items:[{reason:'OVERDUE_FOLLOWUP',deadline:new Date().toISOString(),...(exact?{application_id:app,evidence_id:evidence,evidence_version:1}:{})}]});
   return {error:{message:'fixture unavailable'}};
- },()=>({vacancies:0}),exact?{lookup:(id,c)=>id===app&&c.workspace==='qa'&&available?{full_name:'Candidato QA',vacancy_label:'Vacante QA'}:null,open:(id,area,c)=>{if(!available)return false;opened.push({id,area,workspace:c.workspace});return true;}}:null);
- return {body,board,els,calls,opened,app,setAvailable:x=>available=x,setContext:x=>context=x,setMode:x=>mode=x,release:()=>release()};
+ },()=>({vacancies:recruitment?1:0,items:recruitment?[{id:vacancy}]:[]}),exact?{lookup:(id,c)=>id===app&&c.workspace==='qa'&&available?{full_name:'Candidato QA',vacancy_label:'Vacante QA'}:null,list:c=>recruitment&&c.workspace==='qa'?[{id:app,stage:'new'}]:[],openQueue:(area,kind,c)=>{if(!available)return false;opened.push({area,kind,workspace:c.workspace});return true;},open:(id,area,c,vacancyId)=>{if(!available)return false;opened.push({id,area,workspace:c.workspace,...(vacancyId?{vacancyId}:{})});return true;}}:null);
+ return {body,board,els,calls,opened,app,vacancy,dossierRelease:()=>dossierRelease(),setAvailable:x=>available=x,setContext:x=>context=x,setMode:x=>mode=x,release:()=>release()};
 }
 test('dashboard mounts actual UI, 22 collapsible pipeline cards, explicit denominator and null financial evidence',async()=>{
  const f=fixture();f.board.open();await flush();const text=f.body.textContent;
@@ -70,4 +76,21 @@ test('missing current assignment falls back to general agenda/seguimiento, never
 test('revoked candidate action does not navigate and prompts refresh',async()=>{
  const f=fixture(true);f.board.open();await flush();const action=collect(f.body).find(x=>x.className?.includes('dashboard-andy-action'));
  f.setAvailable(false);action.click();assert.equal(f.opened.length,0);assert.equal(action.disabled,true);assert.match(f.body.textContent,/La asignación cambió/);
+});
+
+test('THAY pending review and profiles open dedicated queues; exact authorized dossier action',async()=>{
+ const f=fixture(true,true);f.board.open();await flush();await flush();
+ const nodes=collect(f.body),review=nodes.find(x=>x.tagName==='button'&&x.textContent.includes('Entrevistas THAY por revisar')),profiles=nodes.find(x=>x.tagName==='button'&&x.textContent.includes('Vacantes sin expediente configurado')),dossier=nodes.find(x=>x.className?.includes('dashboard-dossier-action'));
+ assert(review&&profiles&&dossier);assert.match(dossier.textContent,/Candidato QA.*2 de 3 requisitos/);review.click();profiles.click();dossier.click();
+ assert.deepEqual(f.opened,[{area:'candidatos',kind:'thay',workspace:'qa'},{area:'vacantes',kind:'profiles',workspace:'qa'},{id:f.app,area:'candidatos',workspace:'qa',vacancyId:f.vacancy}]);
+ assert.equal(f.calls.filter(x=>x==='cl360_dossier_snapshot').length,1);
+});
+test('dossier and profile foreign workspace fails closed while agenda remains available',async()=>{
+ const f=fixture(true,true);f.setMode('invalid');f.board.open();await flush();await flush();
+ assert.match(f.body.textContent,/Vacantes sin expediente configurado: sin verificar/);assert.doesNotMatch(f.body.textContent,/2 de 3 requisitos/);assert.match(f.body.textContent,/Seguimiento vencido/);
+});
+test('stale async dossier result and old buttons cannot leak after company switch',async()=>{
+ const f=fixture(true,true);f.setMode('dossierHold');f.board.open();await flush();const button=collect(f.body).find(x=>x.tagName==='button'&&x.textContent.includes('Entrevistas THAY por revisar'));assert(button);
+ f.setContext({workspace:'other',user:'r2',role:'supervisor',active:true});f.board.reset();f.dossierRelease();await flush();button.click();assert.equal(f.opened.length,0);assert.doesNotMatch(f.body.textContent,/2 de 3 requisitos/);
+ f.calls.length=0;f.setMode('ok');f.board.open();await flush();assert(!f.calls.includes('cl360_thay_review_queue'));assert(!f.calls.includes('cl360_dossier_snapshot'));
 });

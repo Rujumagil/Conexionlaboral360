@@ -18,10 +18,11 @@ function mount(context,rpc,catalog,attentionActions=null){
  const portfolioHost=el('section');portfolioHost.className='dashboard-period-metric dashboard-portfolio-detail';portfolioHost.hidden=true;portfolioHost.setAttribute('aria-live','polite');qualityHost.after(portfolioHost);
  const attentionHost=el('section');attentionHost.className='dashboard-period-metric dashboard-andy-detail';attentionHost.hidden=true;const andyDetail=by('dashboard-andy-detail-content');if(andyDetail)andyDetail.append(attentionHost);else by('dashboard-priority-list').after(attentionHost);
 
+ const recruitmentHost=el('section');recruitmentHost.className='dashboard-period-metric dashboard-andy-detail';recruitmentHost.hidden=true;attentionHost.after(recruitmentHost);
  const names={day:'Hoy',week:'Semana',month:'Mes'};
  const same=(n,c)=>n===gen&&context()?.active&&context()?.workspace===c.workspace&&context()?.user===c.user&&context()?.role===c.role;
  function clearLegacy(){legacy=null;canonicalTrend=null;for(const id of ['dashboard-legacy-hero','dashboard-legacy-goal','dashboard-legacy-distribution','dashboard-trend-legend']){const n=by(id);if(n){n.replaceChildren();n.hidden=true;}}document.querySelector('.dashboard-grid')?.classList.remove('legacy-integrated-ready');for(const n of by('counts')?.querySelectorAll('[data-legacy-note]')||[])n.remove();}
- function clearMetrics(){for(const host of [verifiedHost,qualityHost,portfolioHost,attentionHost]){host.replaceChildren();host.hidden=true;}staffingHost.hidden=true;staffingHost.replaceChildren();clearLegacy();by('dashboard-period-label').textContent='Consultando periodo…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();by('dashboard-trend').replaceChildren(el('p','Consultando tendencia…'));}
+ function clearMetrics(){for(const host of [verifiedHost,qualityHost,portfolioHost,attentionHost,recruitmentHost]){host.replaceChildren();host.hidden=true;}staffingHost.hidden=true;staffingHost.replaceChildren();clearLegacy();by('dashboard-period-label').textContent='Consultando periodo…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();by('dashboard-trend').replaceChildren(el('p','Consultando tendencia…'));}
  function reset(){gen++;periodVersion++;period='week';inventory=daily=capacity=current=null;clearMetrics();by('dashboard-priority-list').replaceChildren(el('p','Consultando asignaciones y agenda…'));for(const b of by('dashboard-period').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.period===period));}
  function leave(){gen++;periodVersion++;current=null;clearMetrics();}
  function setInventory(data){inventory=int(data?.counts?.new)?data.counts.new:null;priority();}
@@ -161,6 +162,58 @@ function mount(context,rpc,catalog,attentionActions=null){
   }
   root.append(el('small','ANDY sólo orienta. Una persona registra los resultados y decide.'));
  }
+ async function readRecruitmentAttention(n,c){
+  const root=recruitmentHost;root.replaceChildren();root.hidden=c.role!=='recruiter';if(root.hidden)return;
+  root.append(el('p','ANDY · consultando THAY y expedientes…'));
+  const safe=async(name,args={p_workspace:c.workspace})=>{try{const r=await rpc(name,args);return r?.error?null:r?.data??null}catch{return null}};
+  const [review,registered,profiles]=await Promise.all([safe('cl360_thay_review_queue'),safe('cl360_thay_registered_queue'),safe('cl360_dossier_vacancy_profiles')]);
+  if(!same(n,c))return;
+  const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  const unique=(items,key)=>new Set(items.map(x=>x?.[key])).size===items.length;
+  const baseQueue=v=>Array.isArray(v)&&v.length<=200&&unique(v,'receipt_id')&&v.every(x=>uuid(x?.receipt_id)&&uuid(x.conversation_id)&&uuid(x.vacancy_id));
+  const reviewOK=baseQueue(review)&&review.every(x=>x.state==='complete_review'&&x.application_created===false);
+  const registeredOK=baseQueue(registered)&&registered.every(x=>uuid(x.application_id)&&['pending','conflict','confirmed'].includes(x.link_state));
+  const available=Array.isArray(catalog()?.items)?catalog().items:[],ids=new Set(available.map(x=>x.id));
+  const profileOK=profiles?.source==='dossier_vacancy_profiles_v1'&&profiles.workspace_id===c.workspace&&profiles.recruiter_id===c.user&&Array.isArray(profiles.profiles)&&unique(profiles.profiles,'vacancy_id')&&profiles.profiles.length<=1000&&profiles.profiles.every(x=>uuid(x?.vacancy_id)&&int(x.revision)&&ids.has(x.vacancy_id)&&Array.isArray(x.required_keys)&&(x.revision===0?x.required_keys.length===0:x.required_keys.length>0));
+  root.replaceChildren(el('h3','THAY · revisión y expedientes'));
+  const add=(label,count,area,kind,limited=false)=>{
+   if(count===null){root.append(el('p',label+': sin verificar.'));return;}
+   if(!count)return;
+   const b=el('button');b.type='button';b.className='dashboard-priority dashboard-andy-action';b.append(el('span',label),el('strong',String(count)+(limited?'+':'')));
+   b.addEventListener('click',()=>{if(!same(n,c))return;if(!attentionActions?.openQueue?.(area,kind,c)&&same(n,c)){b.disabled=true;root.append(el('p','Actualiza tu espacio antes de continuar.'));}});root.append(b);
+  };
+  const regReceipt=registeredOK?new Set(registered.map(x=>x.receipt_id)):new Set();
+  const reviewCount=reviewOK&&registeredOK?review.filter(x=>ids.has(x.vacancy_id)&&!regReceipt.has(x.receipt_id)).length:null;
+  const linkCount=registeredOK?registered.filter(x=>ids.has(x.vacancy_id)&&x.link_state!=='confirmed').length:null;
+  const profileCount=profileOK?profiles.profiles.filter(x=>x.revision===0).length:null;
+  add('Entrevistas THAY por revisar',reviewCount,'candidatos','thay',reviewOK&&review.length===200);
+  add('Registros por vincular o revisar',linkCount,'candidatos','thay',registeredOK&&registered.length===200);
+  add('Vacantes sin expediente configurado',profileCount,'vacantes','profiles');
+  if(reviewCount===0&&linkCount===0&&profileCount===0)root.append(el('p','Sin pendientes verificados en estas tres categorías.'));
+  // Limit reads to eight currently authorized open applications, independently of the queue or legacy inbox.
+  const listed=attentionActions?.list?.(c),apps=Array.isArray(listed)?listed.filter(x=>uuid(x?.id)&&!['hired','closed'].includes(x.stage)):[],batch=[...new Map(apps.map(x=>[x.id,x])).values()].slice(0,8);
+  if(!batch.length)return;
+  const status=el('p','Consultando expedientes recientes…');root.append(status);
+  let verified=0,unavailable=0,pending=0;
+  for(let start=0;start<batch.length;start+=4){
+   const group=batch.slice(start,start+4);
+   const data=await Promise.all(group.map(x=>safe('cl360_dossier_snapshot',{p_workspace:c.workspace,p_application:x.id})));
+   if(!same(n,c))return;
+   for(let i=0;i<group.length;i++){
+    const x=group[i],z=data[i],match=attentionActions.lookup(x.id,c);
+    if(!match||typeof match.full_name!=='string'||typeof match.vacancy_label!=='string'||z?.workspace_id!==c.workspace||z.application_id!==x.id||!uuid(z.vacancyId)||!ids.has(z.vacancyId)||typeof z.canReview!=='boolean'||!int(z.requiredCount)||!int(z.humanConfirmedCount)||!int(z.outstandingCount)||z.humanConfirmedCount+z.outstandingCount!==z.requiredCount||z.documentationComplete!==(z.requiredCount>0&&z.outstandingCount===0)||(z.profileRevision!==null&&(!int(z.profileRevision)||z.profileRevision===0))){unavailable++;continue;}
+    verified++;
+    if(!z.canReview||!z.profileRevision||!z.outstandingCount)continue;
+    pending++;
+    const action=el('button');action.type='button';action.className='dashboard-priority dashboard-andy-action dashboard-dossier-action';
+    const detail=el('span');detail.className='dashboard-andy-action-detail';detail.append(el('strong',match.full_name),el('span',match.vacancy_label),el('small',z.outstandingCount+' de '+z.requiredCount+' requisitos por verificar'));
+    action.append(detail,el('span','Ver expediente ›'));action.addEventListener('click',()=>{if(!same(n,c))return;if(!attentionActions.open(x.id,'candidatos',c,z.vacancyId)&&same(n,c)){action.disabled=true;root.append(el('p','La asignación cambió. Actualiza tu espacio antes de continuar.'));}});root.append(action);
+   }
+  }
+  if(!same(n,c))return;
+  status.textContent=pending+' expedientes con requisitos pendientes de '+verified+' consultados'+(unavailable?' · '+unavailable+' sin verificar':'')+'. Revisión de hasta 8 postulaciones abiertas recientes; no equivale al total de la cartera.';
+  root.append(el('small','La revisión documental no decide la viabilidad ni la contratación.'));
+ }
  async function readPeriod(n,c,p){const v=++periodVersion,anchor=today();void readVerified(n,c,p,v,anchor);by('dashboard-period-label').textContent='Consultando '+names[p].toLowerCase()+'…';by('dashboard-period-metrics').replaceChildren();by('dashboard-attendance').replaceChildren();const [d,prev]=await Promise.all([get(c,anchor,p),getLegacy(c,anchor,p)]);if(same(n,c)&&v===periodVersion){legacy=prev;drawLegacy(c,legacy);drawPeriod(d,p,legacy,c);priority();drawTrend(c);}}
  function drawTrend(c){if(!canonicalTrend)return;const {weekStarts,data}=canonicalTrend,compare=legacyExpected(c),holder=by('dashboard-trend'),legend=by('dashboard-trend-legend');holder.replaceChildren();legend.replaceChildren();legend.hidden=!compare;
   if(compare){legend.append(el('span','■ Operación anterior'),el('span','■ Nuevo centro'));}
@@ -173,7 +226,7 @@ function mount(context,rpc,catalog,attentionActions=null){
  async function readTrend(n,c){const mon=civil(today(),0,true),weekStarts=[-21,-14,-7,0].map(v=>civil(mon,v));const data=await Promise.all(weekStarts.map(d=>get(c,d,'week')));if(!same(n,c))return;canonicalTrend={weekStarts,data};drawTrend(c);}
  async function readCapacity(n,c){try{const r=await rpc('cl360_saas_recruiter_dashboard_capacity',{p_workspace:c.workspace}),d=r.data;if(!same(n,c))return;if(r.error||!d||d.workspace_id!==c.workspace||d.recruiter_id!==c.user||d.source!=='assigned_capacity_and_verified_last_message_v1'||!int(d.assigned_vacancies)||d.assigned_vacancies!==catalog()?.vacancies||!int(d.assigned_positions)||(d.last_inbound_threads!==null&&!int(d.last_inbound_threads))||(d.excluded_test_threads!==null&&!int(d.excluded_test_threads)))throw Error('capacity');capacity=d;card('positions',d.assigned_positions);card('messages',d.last_inbound_threads);testNote(d.excluded_test_threads);priority()}catch{if(same(n,c)){capacity=null;card('positions',null);card('messages',null);testNote(null);priority()}}}
  async function readStaffing(n,c){staffingHost.hidden=true;staffingHost.replaceChildren();if(c.workspace!==window.cl360Staffing?.gcWorkspace)return;try{const r=await rpc('cl360_saas_my_gc_staffing_snapshot',{p_workspace:c.workspace});if(same(n,c)&&!r.error&&window.cl360Staffing.valid(r.data,c))window.cl360Staffing.render(staffingHost,r.data,'dashboard');}catch{}}
- function open(){const c=context();if(!c?.user||!c.workspace||!c.active)return;const n=++gen;current={n,c};priority();void readAttention(n,c);void readStaffing(n,c);void readCapacity(n,c);void readPeriod(n,c,period);void readTrend(n,c);}
+ function open(){const c=context();if(!c?.user||!c.workspace||!c.active)return;const n=++gen;current={n,c};priority();void readAttention(n,c);void readRecruitmentAttention(n,c);void readStaffing(n,c);void readCapacity(n,c);void readPeriod(n,c,period);void readTrend(n,c);}
  for(const b of by('dashboard-period').querySelectorAll('button'))b.addEventListener('click',()=>{if(!current||!same(current.n,current.c)||!Object.hasOwn(names,b.dataset.period))return;period=b.dataset.period;for(const x of by('dashboard-period').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));void readPeriod(current.n,current.c,period)});
  return {reset,leave,open,setInventory,setToday};
 }
