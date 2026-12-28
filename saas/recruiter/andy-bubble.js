@@ -46,7 +46,21 @@
   dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
   back.addEventListener('click',()=>{if(task&&window.confirm('¿Volver al menú de ANDY? Guarda primero si quieres conservar tus respuestas.')){unload();menu.querySelector('[data-andy-intent]')?.focus({preventScroll:true});}});
   menu.querySelectorAll('[data-andy-intent]').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.andyIntent)));
-  form.addEventListener('submit',e=>{e.preventDefault();const task=intent(input.value);input.value='';if(task)choose(task);else reply.textContent='Puedo ayudarte a crear o modificar una vacante, preparar respuestas para THAY, revisar borradores o ver prioridades. Elige una opción; no compartas datos personales en este campo.';});
+  // The lightweight chat is local to this authorized workspace. It is a guided router,
+  // not a general-purpose model; never invent a response or transmit a free-text request.
+  function appendTurn(who,message){
+   const line=document.createElement('div');line.className='andy-turn '+(who==='Tú'?'andy-turn-user':'andy-turn-agent');
+   const name=document.createElement('strong'),body=document.createElement('p');name.textContent=who;body.textContent=message;line.append(name,body);reply.append(line);
+   while(reply.children.length>12)reply.firstElementChild.remove();
+   const transcript=$('cl360-andy-transcript');if(transcript)transcript.scrollTop=transcript.scrollHeight;
+  }
+  form.addEventListener('submit',e=>{e.preventDefault();if(!same(bound,scope())||!dialog.open)return;const message=input.value.trim(),task=intent(message);input.value='';if(!message)return;
+   if(task){choose(task);return;}
+   if(/[@]|\d{7,}|https?:\/\//i.test(message)){appendTurn('ANDY','Por seguridad, no incluyas datos de candidatos ni enlaces en este chat. Dime solamente qué tarea necesitas realizar.');return;}
+   appendTurn('Tú',message);
+   const normalized=normalize(message);
+   appendTurn('ANDY',/^\s*(hola|buenos dias|buenas tardes|buenas noches|buenas|que tal)[!?.\s]*$/.test(normalized)?'¡Hola! ¿Quieres preparar una vacante, enseñar a THAY o revisar lo que tienes pendiente?':'Puedo ayudarte con las vacantes, las respuestas de THAY y tus prioridades. ¿Cuál de estas tareas quieres revisar?');
+  });
   window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow||!same(bound,scope())||!e.data||e.data.type!=='cl360-andy-vacancy-published'||e.data.workspace!==bound.workspace||e.data.actor!==bound.user)return;updated=true;});
   sync();return {sync,reset,show};
  }
