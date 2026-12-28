@@ -15,13 +15,13 @@ class Node{
 }
 function collect(n){return [n,...n.children.flatMap(collect)]}
 const flush=()=>new Promise(r=>setImmediate(r));
-function fixture(){
+function fixture(exact=false){
  const body=new Node('body'),els={};
  for(const id of ['dashboard-period','counts','dashboard-priority-list','dashboard-period-label','dashboard-period-metrics','dashboard-attendance','dashboard-trend','dashboard-trend-legend','dashboard-legacy-hero','dashboard-legacy-goal','dashboard-legacy-distribution']){const n=new Node('div');els[id]=n;body.append(n)}
  for(const p of ['week','day','month']){let b=new Node('button');b.dataset.period=p;els['dashboard-period'].append(b)}
  const doc={getElementById:id=>els[id],createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t),querySelector:()=>null};
  const window={},sandbox={window,document:doc,Intl,Date,Math,Object,Number,console};vm.runInNewContext(script,sandbox);
- let context={workspace:'qa',user:'r1',role:'recruiter',active:true},mode='ok',calls=[],release;
+ let context={workspace:'qa',user:'r1',role:'recruiter',active:true},mode='ok',calls=[],release,opened=[],available=true;const app='10000000-0000-4000-8000-000000000001',evidence='10000000-0000-4000-8000-000000000002';
  const board=window.cl360Dashboard.mount(()=>context,async(name,args)=>{
   calls.push(name);const w=context.workspace,u=context.user,r=context.role;
   const response=(source,extra)=>({data:{schema_version:1,source,workspace_id:w,recruiter_id:u,as_of:new Date().toISOString(),timezone:'America/Mexico_City',...extra},error:null});
@@ -32,10 +32,10 @@ function fixture(){
    if(mode==='hold')return new Promise(resolve=>release=()=>resolve(d));if(mode==='invalid')d.data.recruiter_id='wrong';return d;
   }
   if(name==='cl360_saas_freelance_portfolio_report')return response('private_freelance_pipeline_recorded_v1',{from_date:args.p_from,until_exclusive:args.p_until,scope_count:22,distinct_people:1,effective_contracts:null,verified_bank_receipts_mxn:null,pipelines:Array.from({length:22},(_,i)=>({code:'QA'+(i+1),vacancy_id:'synthetic-'+i,applications:i===0?1:0,people:i===0?1:0,hired_stage:i===0?1:0,due3:i===0?1:0,verified3:i===0?1:0,due7:i===0?1:0,verified7:i===0?1:0,due15:i===0?1:0,verified15:0,recorded_markers:i===0?1:0,markers_without_amount:i===0?1:0,ambiguous_markers:0,unverified_markers:0,recorded_amount_mxn:null,recorded_entry_mxn:null,recorded_retention_mxn:null}))});
-  if(name==='cl360_saas_andy_operational_attention')return response('canonical_saas_operational_attention',{scope:'own_current_assignment',read_only:true,total:1,returned:1,items:[{reason:'OVERDUE_FOLLOWUP',deadline:new Date().toISOString()}]});
+  if(name==='cl360_saas_andy_operational_attention')return response('canonical_saas_operational_attention',{scope:'own_current_assignment',read_only:true,total:1,returned:1,items:[{reason:'OVERDUE_FOLLOWUP',deadline:new Date().toISOString(),...(exact?{application_id:app,evidence_id:evidence,evidence_version:1}:{})}]});
   return {error:{message:'fixture unavailable'}};
- },()=>({vacancies:0}));
- return {body,board,els,calls,setContext:x=>context=x,setMode:x=>mode=x,release:()=>release()};
+ },()=>({vacancies:0}),exact?{lookup:(id,c)=>id===app&&c.workspace==='qa'&&available?{full_name:'Candidato QA',vacancy_label:'Vacante QA'}:null,open:(id,area,c)=>{if(!available)return false;opened.push({id,area,workspace:c.workspace});return true;}}:null);
+ return {body,board,els,calls,opened,app,setAvailable:x=>available=x,setContext:x=>context=x,setMode:x=>mode=x,release:()=>release()};
 }
 test('dashboard mounts actual UI, 22 collapsible pipeline cards, explicit denominator and null financial evidence',async()=>{
  const f=fixture();f.board.open();await flush();const text=f.body.textContent;
@@ -52,4 +52,22 @@ test('stale tenant response and role change reset; supervisor cannot query priva
  f.setContext({workspace:'other',user:'r2',role:'supervisor',active:true});f.board.reset();f.release();await flush();
  assert.doesNotMatch(f.body.textContent,/Personas únicas registradas/);assert.equal(collect(f.body).filter(x=>x.tagName==='details').length,0);
  f.setMode('ok');f.calls.length=0;f.board.open();await flush();assert.match(f.body.textContent,/Agregado de la empresa/);assert(!f.calls.includes('cl360_saas_freelance_portfolio_report'));
+});
+
+test('ANDY priority opens exact authorized candidate follow-up, rejects stale action after tenant switch',async()=>{
+ const f=fixture(true);f.board.open();await flush();
+ const action=collect(f.body).find(x=>x.tagName==='button'&&x.className?.includes('dashboard-andy-action'));
+ assert(action);assert.match(action.textContent,/Candidato QA/);assert.match(action.textContent,/Vacante QA/);
+ action.click();assert.deepEqual(f.opened,[{id:f.app,area:'seguimientos',workspace:'qa'}]);
+ f.setContext({workspace:'different',user:'r2',role:'recruiter',active:true});f.board.reset();action.click();
+ assert.equal(f.opened.length,1);assert.doesNotMatch(f.body.textContent,/Candidato QA/);
+});
+test('missing current assignment falls back to general agenda/seguimiento, never opens wrong candidate',async()=>{
+ const f=fixture(true);f.setAvailable(false);f.board.open();await flush();
+ assert(!collect(f.body).some(x=>x.className?.includes('dashboard-andy-action')));
+ assert.equal(collect(f.body).find(x=>x.tagName==='a'&&x.textContent.includes('Seguimiento vencido')).href,'#seguimientos');assert.equal(f.opened.length,0);
+});
+test('revoked candidate action does not navigate and prompts refresh',async()=>{
+ const f=fixture(true);f.board.open();await flush();const action=collect(f.body).find(x=>x.className?.includes('dashboard-andy-action'));
+ f.setAvailable(false);action.click();assert.equal(f.opened.length,0);assert.equal(action.disabled,true);assert.match(f.body.textContent,/La asignación cambió/);
 });

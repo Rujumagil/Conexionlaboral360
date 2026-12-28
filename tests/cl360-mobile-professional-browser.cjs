@@ -6,20 +6,23 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.route(/^https?:\/\//,r=>r.abort());
  await p.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
  await p.addInitScript(({WS,ACTOR,OTHER})=>{
-   let session={user:{id:ACTOR}};window.qaReads=[];Object.defineProperty(navigator,'standalone',{value:true});
+   const APP1='10000000-0000-4000-8000-000000000011',APP2='10000000-0000-4000-8000-000000000012',F='20000000-0000-4000-8000-000000000011',I='20000000-0000-4000-8000-000000000012';let session={user:{id:ACTOR}};window.qaReads=[];Object.defineProperty(navigator,'standalone',{value:true});
    const vacancies=Array.from({length:22},(_,i)=>({id:'30000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),code:'DEMO-'+String(i+1).padStart(3,'0'),title:['Guardia de seguridad','Monitorista','Operario de producción'][i%3],location:['Guadalajara','Zapopan','Tlaquepaque'][i%3]}));
    const rpc=async(name,a={})=>{qaReads.push({name,a});const ws=a.p_workspace;const active=ws===WS;const basic={workspace_id:ws,recruiter_id:ACTOR};
     const envelope={...basic,schema_version:1,timezone:'America/Mexico_City',as_of:new Date().toISOString()};
     if(name==='cl360_saas_my_workspaces')return{data:[{id:WS,organization:'CL360 Martínez',name:'Demostración',role:'recruiter'},{id:OTHER,organization:'Otra empresa demo',name:'Reclutamiento',role:'recruiter'}]};
-    if(name==='cl360_saas_recruiter_snapshot')return{data:{workspace_id:ws,total:active?2:0,applications:active?[{id:'a1',full_name:'Persona de demostración 1',phone:null,vacancy_label:'Guardia de seguridad',stage:'new',version:1},{id:'a2',full_name:'Persona de demostración 2',phone:null,vacancy_label:'Guardia de seguridad',stage:'contacted',version:1}]:[],counts:active?{new:1,contacted:1}:{}}};
+    if(name==='cl360_saas_recruiter_snapshot')return{data:{workspace_id:ws,total:active?2:0,applications:active?[{id:APP1,full_name:'Persona de demostración 1',phone:null,vacancy_label:'Guardia de seguridad',stage:'new',version:1},{id:APP2,full_name:'Persona de demostración 2',phone:null,vacancy_label:'Guardia de seguridad',stage:'contacted',version:1}]:[],counts:active?{new:1,contacted:1}:{}}};
     if(name==='cl360_saas_my_vacancies')return{data:active?vacancies:[]};
     if(name==='cl360_saas_my_vacancy_center')return{data:{...basic,source:'assigned_vacancies_linked_apps_v1',can_edit:false,vacancies:active?vacancies.map(v=>({...v,target:2,status:'active',total:0,new_count:0,contacted_count:0,interview_count:0,evaluation_count:0,hired_stage_count:0,closed_count:0,confirmed_hires:0,upcoming_interviews:0})):[],recent_links:[]}};
     if(name==='cl360_saas_recruiter_dashboard_capacity')return{data:{...basic,source:'assigned_capacity_and_verified_last_message_v1',assigned_vacancies:active?22:0,assigned_positions:active?44:0,last_inbound_threads:active?1:0,excluded_test_threads:0}};
     if(name==='cl360_saas_recruiter_kpis'){const d=new Date(a.p_anchor+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);return{data:{...basic,source:'saas_recorded_events_v1',anchor:a.p_anchor,period:a.p_period,zone:a.p_zone,start_date:a.p_anchor,end_date_exclusive:d.toISOString().slice(0,10),applications:{applications_created:active?2:0,hires:0},interviews:{scheduled:active?1:0,attended:0,no_show:0},followups:{completed:0},current:{open_interviews_in_period:active?1:0,overdue_followups:active?1:0}}};}
     if(name==='cl360_saas_my_weekly_hire_goal')return{data:{...basic,zone:'America/Mexico_City',source:'saas_recorded_events_v1',week_start:'2026-12-21',week_end_exclusive:'2026-12-28',as_of:new Date().toISOString(),target:active?5:null,confirmed_hires:0,remaining:active?5:null,percent:active?0:null}};
     if(name==='cl360_saas_freelance_portfolio_report')return{data:{...envelope,source:'private_freelance_pipeline_recorded_v1',from_date:a.p_from,until_exclusive:a.p_until,scope_count:active?vacancies.length:0,distinct_people:0,effective_contracts:null,verified_bank_receipts_mxn:null,pipelines:active?vacancies.map(v=>({code:v.code,vacancy_id:v.id,applications:0,people:0,hired_stage:0,due3:0,verified3:0,due7:0,verified7:0,due15:0,verified15:0,recorded_markers:0,markers_without_amount:0,ambiguous_markers:0,unverified_markers:0,recorded_amount_mxn:null,recorded_entry_mxn:null,recorded_retention_mxn:null})):[]}};
-    if(name==='cl360_saas_andy_operational_attention')return{data:{...envelope,source:'canonical_saas_operational_attention',scope:'own_current_assignment',read_only:true,total:0,returned:0,items:[]}};
+    if(name==='cl360_saas_andy_operational_attention')return{data:{...envelope,source:'canonical_saas_operational_attention',scope:'own_current_assignment',read_only:true,total:active?2:0,returned:active?2:0,items:active?[{application_id:APP1,evidence_id:F,evidence_version:1,reason:'OVERDUE_FOLLOWUP',deadline:new Date(Date.now()-3600000).toISOString()},{application_id:APP2,evidence_id:I,evidence_version:1,reason:'UPCOMING_INTERVIEW',deadline:new Date(Date.now()+3600000).toISOString()}]:[]}};
     if(name==='cl360_saas_cohort_report')return{data:{...envelope,source:'canonical_saas_current_assignment_cohort',scope:'own_current_assignment',cohort_from:a.p_from,cohort_until_exclusive:a.p_until,counts:{applications:active?2:0,people:active?2:0,contacted_applications:active?1:0,contacted_people:active?1:0,scheduled_applications:active?1:0,scheduled_people:active?1:0,attended_applications:0,attended_people:0,hired_stage_applications:0,hired_stage_people:0},attendance:{attended_interviews:0,no_show_interviews:0,cancelled_interviews:0},current_inventory:{pending_tasks:0,overdue_tasks:0,open_interviews:0},excluded_missing_creation_evidence:0,effective_contracts:null,verified_ad_cost:null}};
+    if(name==='cl360_saas_followup_snapshot'){const linked=active&&a.p_application===APP1;return{data:{...envelope,application_id:a.p_application,filter:a.p_filter,page:a.p_page,page_size:200,total:linked?1:0,counts:{pending:linked?1:0,overdue:linked?1:0,completed:0,cancelled:0},followups:linked?[{id:F,application_id:APP1,full_name:'Persona de demostración 1',vacancy_label:'Guardia de seguridad',stage:'new',kind:'call',status:'pending',version:1,due_at:new Date(Date.now()-3600000).toISOString(),overdue:true,note:null}]:[]}};}
+    if(name==='cl360_saas_candidate_timeline')return{data:{...envelope,application_id:a.p_application,page:a.p_page,page_size:200,total:0,events:[]}};
+    if(name==='cl360_saas_interview_history'){const linked=active&&a.p_application===APP2;return{data:{...envelope,application_id:a.p_application,total:linked?1:0,event_total:0,interviews:linked?[{id:I,version:1,status:'scheduled',mode:'in_person',starts_at:new Date(Date.now()+3600000).toISOString(),ends_at:new Date(Date.now()+7200000).toISOString(),location:'Sede QA'}]:[],events:[]}};}
     if(name==='cl360_saas_messenger_my_inbox')return{data:[]};
     if(name==='cl360_saas_my_conversation_labels')return{data:{...basic,channel:'messenger',labels:[]}};
     return{error:{code:'PGRST202'}};
@@ -66,10 +69,25 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.locator('.dashboard-portfolio-paging button').last().click();assert.match(await p.locator('.dashboard-portfolio-paging span').innerText(),/6–10 de 22/);
  assert.equal(await p.locator('.dashboard-portfolio-row:visible').count(),5);
  await p.locator('#dashboard-report-details > summary').click();assert.equal(await p.locator('.dashboard-portfolio-row:visible').count(),0);
+ // Each verified dashboard priority opens the exact candidate with an authorized read, not a mutation.
+ const openPriority=async(name)=>{
+  const details=p.locator('#dashboard-andy-details');if(!await details.evaluate(n=>n.open))await details.locator('summary').click();
+  await p.locator('.dashboard-andy-action').filter({hasText:name}).click();
+ };
+ await openPriority('Persona de demostración 1');await p.locator('#follow-context').filter({hasText:'Persona de demostración 1'}).waitFor();
+ await p.locator('#follow-list .follow-card').filter({hasText:'Persona de demostración 1'}).waitFor();
+ assert(await p.evaluate(id=>qaReads.some(x=>x.name==='cl360_saas_followup_snapshot'&&x.a.p_application===id),'10000000-0000-4000-8000-000000000011'));
+ await p.locator('.dock-nav>a[href="#inicio"]').click();await openPriority('Persona de demostración 2');
+ await p.locator('#agenda-interview-host #interview-panel').waitFor();await p.locator('#interview-name').filter({hasText:'Persona de demostración 2'}).waitFor();
+ await p.locator('#interview-list .interview-card').filter({hasText:'Sede QA'}).waitFor();
+ assert(await p.evaluate(id=>qaReads.some(x=>x.name==='cl360_saas_interview_history'&&x.a.p_application===id),'10000000-0000-4000-8000-000000000012'));
+ await p.locator('.dock-nav>a[href="#inicio"]').click();await p.locator('[data-work-area=inicio]').waitFor();
+
  await p.evaluate(()=>window.scrollTo(0,0));await p.locator('#mobile-more summary').click();await p.screenshot({path:'test-results/mobile-pro/mas-412.png',fullPage:false});
  await p.keyboard.press('Escape');assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
  await p.locator('#workspace').selectOption(OTHER);await p.getByText('Información autorizada actualizada.').waitFor();await p.getByText('Meta no configurada',{exact:true}).waitFor();
  assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),false);
+ assert.equal(await p.locator('.dashboard-andy-action').count(),0);
  assert.equal(await p.locator('.dashboard-portfolio-row:visible').count(),0);
  await p.setViewportSize({width:1440,height:900});await p.locator('.rail-nav').waitFor({state:'visible'});await p.waitForFunction(()=>document.querySelector('#dashboard-report-details').open&&document.querySelector('#inicio .executive-scope #workspace'));assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),true);
  assert.equal(await p.locator('#refresh').isVisible(),true);assert.equal(await p.locator('#inicio .executive-scope #workspace').count(),1);assert.equal(await p.locator('.product-top #workspace').count(),0);assert.equal(await p.locator('#workspace').inputValue(),OTHER);
