@@ -93,7 +93,7 @@ assert.equal(await page.locator('.rail-nav').isVisible(),false);
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile horizontal overflow');
 await page.setViewportSize({width:1280,height:850});
 await page.locator('#person').fill('Persona A QA integrada');await page.locator('#vacancy').selectOption(vac);await page.getByRole('button',{name:'Registrar',exact:true}).click();await page.locator('#applications').getByText('Persona A QA integrada',{exact:true}).waitFor();const app=(await rpc(actor(2),'cl360_saas_recruiter_snapshot',{p_workspace:A})).data.applications[0].id;
-await page.locator('.rail-nav a[href="#pipeline-freelance"]').waitFor();
+await page.locator('[data-ops-context=candidatos] a[href="#pipeline-freelance"]').waitFor();
 await routeArea(page,'pipeline-freelance');await page.locator('#freelance-pipeline').getByText('Persona A QA integrada',{exact:true}).waitFor();
 assert.equal(await page.locator('.fp-card').count(),1);assert.equal(await page.getByLabel('Vacante del proceso').inputValue(),vac);
 await page.getByRole('button',{name:'Confirmar Atracción y contacto',exact:true}).click();
@@ -145,7 +145,7 @@ await routeArea(page,'seguimientos');page.once('dialog',d=>d.accept());await pag
 const workbench=(await rpc(actor(2),'cl360_saas_candidate_workbench',{p_workspace:A})).data;assert.equal(workbench.rows.length,1);assert.equal(workbench.rows[0].id,app);assert.equal(workbench.rows[0].due_at,null);assert.ok(workbench.rows[0].activity_at);assert.equal(Object.hasOwn(workbench.rows[0],'phone'),false);assert.equal((await rpc(actor(5),'cl360_saas_candidate_workbench',{p_workspace:A})).error.code,'42501');assert.equal((await rpc(actor(6),'cl360_saas_candidate_workbench',{p_workspace:A})).data.rows.length,0);
 const after=(await rpc(actor(2),'cl360_saas_candidate_timeline',{p_workspace:A,p_application:app,p_page:1})).data;assert.ok(after.events.some(e=>e.action==='complete'));assert.ok(after.events.some(e=>e.action==='reschedule'));
 await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-const b=await open(actor(5));await routeArea(b,'pipeline-freelance');assert.equal(await b.locator('.rail-nav a[href="#pipeline-freelance"]').isVisible(),false);assert.equal(await b.locator('#freelance-pipeline').isVisible(),false);await routeArea(b,'candidatos');assert.equal(await b.locator('#workspace option').count(),1);await b.getByText('No hay postulaciones que coincidan.').waitFor();assert.equal(await b.getByText('Persona A QA integrada',{exact:true}).count(),0);
+const b=await open(actor(5));await routeArea(b,'pipeline-freelance');assert.equal(await b.locator('[data-ops-context=candidatos] a[href="#pipeline-freelance"]').isVisible(),false);assert.equal(await b.locator('#freelance-pipeline').isVisible(),false);await routeArea(b,'candidatos');assert.equal(await b.locator('#workspace option').count(),1);await b.getByText('No hay postulaciones que coincidan.').waitFor();assert.equal(await b.getByText('Persona A QA integrada',{exact:true}).count(),0);
 await b.locator('#candidate-register-open').click();await b.locator('#person').fill('Persona B QA integrada');await b.locator('#vacancy').selectOption(vacB);await b.getByRole('button',{name:'Registrar',exact:true}).click();await b.locator('#applications').getByText('Persona B QA integrada',{exact:true}).waitFor();assert.equal(await page.locator('#applications').getByText('Persona B QA integrada',{exact:true}).count(),0);
 await b.locator('#applications summary').click();await b.locator('#applications .cl360-tracker').getByText('Expediente de requisitos',{exact:true}).waitFor();
 assert.equal(await b.locator('#applications .tracker-verified').count(),1);
@@ -190,7 +190,7 @@ assert.equal((await rpc(actor(7),'cl360_saas_application_history',{p_workspace:A
 assert.equal((await rpc(actor(7),'cl360_saas_advance_application',{p_workspace:A,p_application:app,p_version:2,p_stage:'closed'})).error.code,'42501');
 assert.equal((await rpc(actor(7),'cl360_saas_interview_history',{p_workspace:A,p_application:app})).error.code,'42501');
 assert.equal((await as(actor(7),"select jsonb_array_length(public.cl360_saas_vacancy_snapshot($1)->'applications') value",[A])),0);
-const sup=await open(actor(7));await routeArea(sup,'candidatos');
+const sup=await open(actor(7));await sup.evaluate(()=>{window.history.pushState(null,'','#conversaciones');window.dispatchEvent(new PopStateEvent('popstate'));});await sup.locator('[data-work-area=inicio]').waitFor();assert.equal(await sup.locator('[data-work-area=conversaciones]').isVisible(),false);await routeArea(sup,'candidatos');
 await sup.locator('#candidate-register-open').click();await sup.locator('#person').fill('Solo del Supervisor QA');
 await sup.locator('#phone').fill('5550100117');await sup.locator('#vacancy').selectOption(vac);
 await sup.getByRole('button',{name:'Registrar',exact:true}).click();await sup.locator('#applications').getByText('Solo del Supervisor QA').waitFor();

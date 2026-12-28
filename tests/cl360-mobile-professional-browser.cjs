@@ -45,7 +45,7 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.locator('#dashboard-summary-detail').filter({hasText:/1 cita abierta hoy/}).waitFor();
  assert.equal(await p.locator('#dashboard-report-details').evaluate(n=>n.open),false);
  assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
- assert.equal(await p.locator('.dock-nav>a:visible,.mobile-more>summary:visible').count(),5);
+ assert.deepEqual(await p.locator('.dock-nav>a:visible').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),['#inicio','#candidatos','#conversaciones','#agenda','#vacantes']);assert.equal(await p.locator('.product-top #mobile-more>summary').isVisible(),true);
  for(const w of [320,390,412]){
    await p.setViewportSize({width:w,height:844});
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.equal(await p.locator('.product-top #workspace').count(),1);assert.equal(await p.locator('#inicio .executive-scope').count(),0);assert.equal(await p.locator('#workspace option').count(),2);assert.equal(await p.locator('#workspace').inputValue(),WS);assert.equal(await p.locator('#workspace-profile-company').innerText(),'CL360 Martínez');assert.equal(await p.locator('#workspace-profile-avatar').innerText(),'CM');assert(await p.evaluate(()=>{const el=document.getElementById('workspace'),b=el.getBoundingClientRect();return b.width>=42&&b.height>=42&&document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===el}));
@@ -55,7 +55,7 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
    await p.screenshot({path:'test-results/mobile-pro/inicio-'+w+'.png',fullPage:false});
  }
  // Check the new layer against the same synthetic, fully working home surface, at desktop and mobile.
- await p.setViewportSize({width:1440,height:1000});await p.locator('.rail-nav').waitFor({state:'visible'});
+ await p.setViewportSize({width:1440,height:1000});await p.locator('.rail-nav').waitFor({state:'visible'});assert.equal(await p.locator('.ops-nav-primary a:visible').count(),5);assert.equal(await p.locator('.ops-nav-secondary a:visible').count(),1);
  await p.waitForFunction(()=>document.querySelector('#inicio .executive-scope #workspace'));
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.evaluate(()=>{scrollTo(0,0);document.getElementById('status').textContent='Vista de demostración · datos ficticios'});
@@ -68,6 +68,7 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.evaluate(()=>window.scrollTo(0,document.querySelector('.dashboard-today').getBoundingClientRect().top+window.scrollY-document.querySelector('.product-top').offsetHeight-8));await p.screenshot({path:'test-results/mobile-pro/resumen-412.png',fullPage:false});await p.evaluate(()=>window.scrollTo(0,0));
  await p.locator('.dock-nav>a[href="#candidatos"]').click();
  await p.locator('#candidate-overview-summary').filter({hasText:'1 seguimiento vencido'}).waitFor();
+ assert.equal(await p.locator('[data-ops-context=candidatos]').isVisible(),true);assert.equal(await p.locator('[data-ops-context=agenda]').isVisible(),false);await p.locator('#ops-andy-header #cl360-andy-launch').click();await p.locator('#cl360-andy-dialog[open]').waitFor();await p.getByRole('button',{name:'Cerrar conversación'}).click();
  assert.equal(await p.locator('#candidate-filter-details').evaluate(n=>n.open),false);
  assert.equal(await p.locator('#executive-stage').isVisible(),false);assert.equal(await p.locator('.candidate-pager').isVisible(),false);
  for(const w of [320,390,412]){
@@ -93,12 +94,10 @@ const root=path.resolve(__dirname,'..'),WS='50000000-0000-4000-8000-000000000001
  await p.setViewportSize({width:1440,height:1000});await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:'test-results/mobile-pro/candidatos-desktop.png'});assert(await p.evaluate(()=>document.querySelector('.candidate-cartridge').getBoundingClientRect().top<document.querySelector('#thay-common-review').getBoundingClientRect().top));
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.setViewportSize({width:412,height:844});await p.locator('.dock-nav>a[href="#inicio"]').click();
- await p.locator('#mobile-more summary').click();assert(await p.locator('.mobile-more-sheet').isVisible());
- for(const area of ['vacantes','seguimientos','reportes']){
-   if(!await p.locator('#mobile-more').evaluate(n=>n.open))await p.locator('#mobile-more summary').click();
-   await p.locator('.mobile-more-sheet a[href="#'+area+'"]').click();await p.locator('[data-work-area="'+area+'"]').waitFor();assert.equal(await p.locator('.product-top #workspace').isVisible(),true);
-   assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
- }
+ await p.locator('.dock-nav>a[href="#vacantes"]').click();await p.locator('[data-work-area=vacantes]').waitFor();assert.equal(await p.locator('.product-top #workspace').isVisible(),true);
+ await p.locator('.dock-nav>a[href="#agenda"]').click();await p.locator('[data-ops-context=agenda] a[href="#seguimientos"]').click();await p.locator('[data-work-area=seguimientos]').waitFor();assert.equal(await p.locator('.dock-nav>a[href="#agenda"][data-ops-parent]').isVisible(),true);
+ await p.locator('.dock-nav>a[href="#candidatos"]').click();await p.locator('[data-ops-context=candidatos] a[href="#thay"]').click();await p.locator('[data-work-area=thay]').waitFor();assert.equal(await p.locator('.dock-nav>a[href="#candidatos"][data-ops-parent]').isVisible(),true);
+ await p.locator('#mobile-more summary').click();assert(await p.locator('.mobile-more-sheet').isVisible());await p.locator('.mobile-more-sheet a[href="#reportes"]').click();await p.locator('[data-work-area=reportes]').waitFor();assert.equal(await p.locator('.product-top #workspace').isVisible(),true);assert.equal(await p.locator('#mobile-more').evaluate(n=>n.open),false);
  await p.locator('.dock-nav>a[href="#inicio"]').click();await p.locator('[data-work-area=inicio]').waitFor();
  await p.locator('#dashboard-report-details > summary').click();
  await p.getByText(/22 procesos activos autorizados/).waitFor();
