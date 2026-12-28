@@ -1,17 +1,8 @@
+import { cl360PublicGuard, readBoundedJson } from "../_shared/cl360-public-abuse.ts";
 // Qualtia/Eterni intake only. No client-provided assignment or publication targets.
 const SITE="https://conexionlaboral360.app";
 const VERSION="liverpool-intake-v1";
 const REQUEST_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-async function readSmall(request:Request){
- const reader=request.body?.getReader(); if(!reader)throw Error("body");
- const decoder=new TextDecoder("utf-8",{fatal:true}); let value="",size=0;
- while(true){
-  const chunk=await reader.read(); if(chunk.done)break;
-  size+=chunk.value.byteLength;if(size>2048){await reader.cancel();throw Error("size");}
-  value+=decoder.decode(chunk.value,{stream:true});
- }
- return JSON.parse(value+decoder.decode());
-}
 
 Deno.serve(async(request:Request)=>{
  const origin=request.headers.get("origin")||"";
@@ -27,10 +18,11 @@ Deno.serve(async(request:Request)=>{
  const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("SUPABASE_SECRET_KEY");
  if (!url||!key)
   return response(503,false,"unavailable");
- let body;
- try { body=await readSmall(request); }catch{return response(400,false,"invalid");}
+ let body:any;
+ try { body=await readBoundedJson(request,2048); }catch{return response(400,false,"invalid");}
  if(!body||typeof body!=="object"||Array.isArray(body)||
   Object.keys(body).some(k=>!["requestId","name","phone","consent","version","website","screening"].includes(k)))return response(400,false,"invalid");
+ if(body.website!==undefined&&typeof body.website!=="string")return response(400,false,"invalid");
  if(typeof body.website==="string"&&body.website.trim())return response(202,true);
  const name=typeof body.name==="string"?body.name.trim().replace(/\s+/g," "):"";
  const givenPhone=typeof body.phone==="string"?body.phone.trim().replace(/[\s().-]/g,""):"";
@@ -42,6 +34,8 @@ Deno.serve(async(request:Request)=>{
  if(!REQUEST_ID.test(typeof body.requestId==="string"?body.requestId:"")||
     name.length<3||name.length>120||!/^[0-9]{10}$/.test(phone)||
     body.consent!==true||body.version!==VERSION)return response(400,false,"invalid");
+ const abuse=await cl360PublicGuard(request,"lvp_apply",url,key,fetch,phone);
+ if(abuse!==200)return response(abuse,false,abuse===429?"try_later":"unavailable");
  try{
   const result=await fetch(url+"/rest/v1/rpc/cl360_liverpool_intake_receive",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},signal:AbortSignal.timeout(8500),
    body:JSON.stringify({p_request:body.requestId,p_name:name,p_phone:phone,p_consent:true,p_version:VERSION,p_screening:{traslado:screening.traslado,experiencia:screening.experiencia,disponibilidad:screening.disponibilidad}})});

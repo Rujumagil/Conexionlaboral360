@@ -1,3 +1,4 @@
+import {cl360PublicGuard,readBoundedJson} from "../supabase/functions/_shared/cl360-public-abuse.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -72,8 +73,9 @@ test('disabled by default, routed only to the assigned Eterni recruiter, consent
  await assert.rejects(receive(11,{screening:{traslado:'invalid'}}),e=>e.code==='22023');
  let handler;
  const env={SUPABASE_URL:'https://fixture.example',SUPABASE_SERVICE_ROLE_KEY:'fixture-service-role'};
- const edgeSource=stripTypeScriptTypes(readFileSync(new URL('../supabase/functions/cl360-lvp-intake/index.ts',import.meta.url),'utf8'),{mode:'strip'});
- runInNewContext(edgeSource,{Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},Request,Response,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,fetch:async(url,opt)=>{
+ const edgeSource=stripTypeScriptTypes(readFileSync(new URL('../supabase/functions/cl360-lvp-intake/index.ts',import.meta.url),'utf8'),{mode:'strip'}).replace(/^import .*?;\r?\n/gm,'');
+ runInNewContext(edgeSource,{Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},Request,Response,TextEncoder,TextDecoder,AbortSignal,crypto:webcrypto,cl360PublicGuard,readBoundedJson,fetch:async(url,opt)=>{
+  if(String(url).endsWith("/rpc/cl360_public_abuse_take"))return new Response("true");
   assert.equal(url,'https://fixture.example/rest/v1/rpc/cl360_liverpool_intake_receive');
   const x=JSON.parse(opt.body);
   try{

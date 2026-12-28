@@ -13,6 +13,14 @@ on:
       - 'saas/recruiter/recruiter.js'
       - 'vacantes/qualtia/**'
       - 'supabase/functions/cl360-qual-intake/**'
+      - 'supabase/functions/cl360-apply/**'
+      - 'supabase/functions/cl360-candidate-chat/**'
+      - 'supabase/functions/cl360-eterni-web-intake/**'
+      - 'supabase/functions/cl360-fly-chat/**'
+      - 'supabase/functions/cl360-funnel-event/**'
+      - 'supabase/functions/_shared/cl360-public-abuse.ts'
+      - 'docs/cl360-public-abuse.*.sql'
+      - 'tests/cl360-public-abuse.test.mjs'
       - 'tests/cl360-qualtia-intake-*.test.mjs'
       - 'tests/cl360-liverpool-intake-*.test.mjs'
       - 'docs/cl360-liverpool-*.sql'
@@ -37,3 +45,4 @@ jobs:
       - run: node --check vacantes/qualtia/postulacion.mjs
       - run: node --check vacantes/qualtia/entrevista.mjs
       - run: node --test tests/cl360-qualtia-intake-*.test.mjs tests/cl360-liverpool-intake-*.test.mjs tests/cl360-intake-route-policy.test.mjs tests/cl360-qualtia-retention.test.mjs
+      - run: node --test tests/cl360-public-abuse.test.mjs tests/cl360-freelance-guided-edge.test.mjs tests/cl360-eterni-freelance-web.test.mjs tests/cl360-gemini-data-policy.test.mjs

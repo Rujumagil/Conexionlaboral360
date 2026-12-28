@@ -1,3 +1,4 @@
+import { cl360PublicGuard, readBoundedJson } from "../_shared/cl360-public-abuse.ts";
 // Public opt-in web intake; no browser-supplied tenant, assignee, or raw conversation.
 const SITE="https://conexionlaboral360.app";
 const PUBLIC_KEY="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3";
@@ -11,6 +12,7 @@ export function parse(body:unknown){
  if(typeof b.ref!=="string"||!/^ET-[0-9]{3}$/.test(b.ref))return null;
  if(b.action==="salary"&&Object.keys(b).length===2)return {action:"salary" as const,ref:b.ref};
  if(b.action!=="submit"||Object.keys(b).some(k=>!["action","ref","requestId","name","phone","consent","version","website","screening"].includes(k)))return null;
+ if(b.website!==undefined&&typeof b.website!=="string")return null;
  if(typeof b.website==="string"&&b.website.trim())return {action:"trap" as const};
  const name=typeof b.name==="string"?b.name.trim().replace(/\s+/g," "):"";
  const given=typeof b.phone==="string"?b.phone.trim().replace(/[\s().-]/g,""):"";
@@ -36,14 +38,8 @@ export function parseGuided(body:unknown){
  const name=typeof b.name==="string"?b.name.trim().replace(/\s+/g," "):"";
  const given=typeof b.phone==="string"?b.phone.trim().replace(/[\s().-]/g,""):"";
  const phone=given.startsWith("+52")?given.slice(3):given;
- if(b.op==="submit"&&(name.length<3||name.length>120||!/^[0-9]{10}$/.test(phone)||typeof b.website==="string"&&b.website.trim()))return null;
+ if(b.op==="submit"&&(name.length<3||name.length>120||!/^[0-9]{10}$/.test(phone)||(b.website!==undefined&&(typeof b.website!=="string"||b.website.trim()))))return null;
  return {rpc:"step" as const,args:{p_token:b.token,p_expected:b.revision??null,p_action:b.op,p_question:b.question??null,p_value:b.value??null,p_name:b.op==="submit"?name:null,p_phone:b.op==="submit"?phone:null,p_notice_digest:b.op==="consent_accept"?b.noticeDigest:null}};
-}
-async function readSmall(req:Request){
- const reader=req.body?.getReader();if(!reader)throw Error("body");
- const decoder=new TextDecoder("utf-8",{fatal:true});let value="",size=0;
- while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>2048){await reader.cancel();throw Error("size");}value+=decoder.decode(part.value,{stream:true});}
- return JSON.parse(value+decoder.decode());
 }
 export async function handler(request:Request,env:(key:string)=>string|undefined,fetcher:typeof fetch=fetch){
  const cors={"Access-Control-Allow-Origin":SITE,"Access-Control-Allow-Headers":"content-type, apikey","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
@@ -52,13 +48,18 @@ export async function handler(request:Request,env:(key:string)=>string|undefined
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(request.method!=="POST"||request.headers.get("apikey")!==PUBLIC_KEY)return json(403,{ok:false});
  if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")return json(415,{ok:false});
- let raw:unknown;try{raw=await readSmall(request);}catch{return json(400,{ok:false});}
+ let raw:unknown;try{raw=await readBoundedJson(request,2048);}catch{return json(400,{ok:false});}
  const g=parseGuided(raw),guidedOn=env("CL360_FREELANCE_INTERVIEW_V2")==="true";
  if(g?.rpc==="status")return json(200,{ok:true,guided:guidedOn});
  if(g){
   if(!guidedOn && !(g.rpc==="step"&&g.args.p_action==="withdraw"))return json(403,{ok:false});
   const url=env("SUPABASE_URL"),key=env("SUPABASE_SERVICE_ROLE_KEY")||env("SUPABASE_SECRET_KEY");
   if(!url||!key)return json(503,{ok:false});
+  if(!(g.rpc==="step"&&g.args.p_action==="withdraw")){
+   const subject=g.rpc==="begin"?g.args.p_invite:g.args.p_token;
+   const abuse=await cl360PublicGuard(request,g.rpc==="begin"?"eterni_begin":"eterni_step",url,key,fetcher,typeof subject==="string"?subject:null);
+   if(abuse!==200)return json(abuse,{ok:false});
+  }
   try{
    const r=await fetcher(url+"/rest/v1/rpc/cl360_freelance_interview_"+g.rpc,{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},signal:AbortSignal.timeout(8500),body:JSON.stringify(g.args)});
    const data=await r.json().catch(()=>null);
@@ -77,6 +78,8 @@ export async function handler(request:Request,env:(key:string)=>string|undefined
  const url=env("SUPABASE_URL"),key=env("SUPABASE_SERVICE_ROLE_KEY")||env("SUPABASE_SECRET_KEY");
  if(!url||!key)return json(503,{ok:false});
  const salary=parsed.action==="salary";
+ const abuse=await cl360PublicGuard(request,salary?"eterni_salary":"eterni_apply",url,key,fetcher,salary?null:parsed.phone);
+ if(abuse!==200)return json(abuse,{ok:false});
  const name=salary?"cl360_eterni_web_salary":"cl360_eterni_web_receive";
  const body=salary?{p_ref:parsed.ref}:{p_ref:parsed.ref,p_request:parsed.requestId,p_name:parsed.name,p_phone:parsed.phone,p_consent:true,p_version:VERSION,p_screening:parsed.screening};
  try{
