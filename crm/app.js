@@ -829,28 +829,22 @@ async function mountTeamPilot(actor,profile){
  }catch{if(valid()&&current===version){rows=[];identityGroups=[];identityLinks=[];groupState="unavailable";viewMode.value="records";viewMode.disabled=true;viewMessage.textContent="Agrupación no disponible.";loadState="error";refreshMonth.setRecords([],"error");nav.hidden=true;list.replaceChildren();status.textContent="No se pudo verificar el acceso a los registros. Actualiza para reintentar.";drawHome();}}finally{if(valid()&&current===version){refresh.disabled=false;homeReload.disabled=false;}}}
  search.oninput=sortMode.onchange=ownerFilter.onchange=weekFilter.onchange=situationFilter.onchange=appointmentFilter.onchange=viewMode.onchange=()=>{page=1;draw();};prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};refresh.onclick=()=>{void loadPilot();};dossierArea.hidden=true;const requested=new URLSearchParams(location.search);if(requested.get("tab")==="agenda")showScopedWeekly("agenda");else if(requested.get("vista")==="resumen")showReports("summary");else if(requested.get("vista")==="conexiones")showConnections();else if(requested.get("vista")==="reportes")showReports(requested.get("tab")==="semanal"?"summary":"performance");else if(requested.get("vista")==="revision")showDossiers(true);else if(requested.get("vista")==="candidatos"||/\/candidatos\/?$/.test(location.pathname))showDossiers();else if(/\/seguimientos\/?$/.test(location.pathname))showHome("follow");else showHome();mountPrivateAndy({root,actorId:actor.id,valid,openWeekly:showWeekly,openDirectory:showDossiers});
 }
-// The historical screen remains fully operational until its source catalogue has
-// been reconciled with the assigned canonical catalogue. No data is copied here.
+// Historical operations are explicit; the common SaaS design is the default for verified recruiters. No data is copied here.
 function showModernRecruiterEntry(choice){
  const home=$("view-inicio");$("cl360-modern-entry")?.remove();if(!home||!choice?.link)return;
  const panel=document.createElement("section"),heading=document.createElement("strong"),body=document.createElement("p"),link=document.createElement("a");
  panel.id="cl360-modern-entry";panel.className="panel";panel.setAttribute("aria-label","Centro de reclutamiento nuevo");
- heading.textContent="Mi centro de reclutamiento";body.textContent=choice.ready?"Abre la experiencia común de Conexión Laboral 360. El historial anterior sigue disponible desde el nuevo centro.":choice.reconciled?"Tus vacantes están conciliadas. La recepción web, la agenda anterior y los reportes siguen aquí durante la transición.":"Estamos conciliando las vacantes. El nuevo centro ya está disponible para tus conversaciones de G&C; la recepción web, agenda anterior y reportes siguen aquí.";
+ heading.textContent="Centro de reclutamiento general";body.textContent="Estás en la operación anterior. Regresa al diseño general para vacantes, conversaciones, agenda, ANDY y notificaciones; conserva aquí tus registros históricos autorizados.";
  link.className="btn ghost";link.href=choice.link;link.textContent="Abrir centro de reclutamiento nuevo";panel.append(heading,body,link);home.prepend(panel);
 }
 async function entryDecision(activeUser,membership){
  if(!recruiterEntry)return null;
  try{
   const {data:authorized,error}=await db.rpc("cl360_saas_my_workspaces");if(error)return null;
-  let source=null,assigned=null;
-  if(recruiterEntry.legacyAllowed(membership)&&recruiterEntry.gcRecruiter(authorized)){
-   const [oldCatalog,newCatalog]=await Promise.all([db.from("cl360_jobs").select("slug,status").eq("workspace_id",WS).eq("status","active"),db.rpc("cl360_saas_my_vacancies",{p_workspace:recruiterEntry.GC})]);
-   if(!oldCatalog.error&&!newCatalog.error){source=oldCatalog.data;assigned=newCatalog.data;}
-  }
   const {data:identity,error:identityError}=await db.auth.getUser();
   if(identityError||identity?.user?.id!==activeUser.id)return {stale:true};
-  // The current cl360-apply web flow still writes to the historical CRM. Never infer canonical readiness from a complete catalogue alone.
-  return recruiterEntry.decision({location,member:membership,authorized,source,assigned,canonicalIntakeReady:false});
+  // Intake completeness remains independent of entry design; historical web data stays available by explicit link.
+  return recruiterEntry.decision({location,member:membership,authorized});
  }catch{return null;}
 }
 async function checkAuth(){
@@ -859,15 +853,13 @@ async function checkAuth(){
   if(!activeUser){authScreen(true);return;}
   const {data:membership,error}=await db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",activeUser.id).eq("status","active").maybeSingle();
   if(error||!membership||!["owner","admin","manager","sales","support"].includes(membership.role)){
+    // A verified SaaS role takes precedence over the previous team pilot or unavailable legacy membership.
+    const modernChoice=await entryDecision(activeUser,membership);
+    if(modernChoice?.stale)return;
+    if(modernChoice?.redirect){location.replace(new window.URL(modernChoice.redirect,location.origin).href);return;}
     if(!error&&!membership){
       const [pending,profile]=await Promise.all([db.from("workspace_members").select("role,status").eq("workspace_id",WS).eq("user_id",activeUser.id).maybeSingle(),db.from("cl360_recruiter_profiles").select("user_id,display_name,status,team_id").eq("workspace_id",WS).eq("user_id",activeUser.id).maybeSingle()]);
       if(!pending.error&&!profile.error&&pending.data?.role==="viewer"&&pending.data?.status==="inactive"&&profile.data?.status==="active"&&profile.data?.team_id){await mountTeamPilot(activeUser,profile.data);return;}
-    }
-    if(!error){
-      // Only a verified SaaS role can redirect, never granting access to CRM.
-      const decision=await entryDecision(activeUser,membership);
-      if(decision?.stale)return;
-      if(decision?.redirect){location.replace(new window.URL(decision.redirect,location.origin).href);return;}
     }
     await db.auth.signOut();authScreen(true);$("login-error").textContent="Tu cuenta todavía no tiene acceso a este CRM.";return;
   }

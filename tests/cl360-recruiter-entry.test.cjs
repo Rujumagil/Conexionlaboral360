@@ -10,18 +10,20 @@ test("SaaS-only user enters common home; legacy-only remains in authorized CRM",
  assert.equal(decide({authorized:[]}).redirect,null);
  assert.equal(decide({member:{role:"viewer",status:"active"},authorized:[]}).redirect,null);
 });
-test("dual G&C has explicit bridge even while catalogue incomplete; never blind redirect",()=>{
+test("verified dual G&C always opens common design by default, regardless of catalogue completeness",()=>{
  for(const data of [{source:null},{source:[]},{assigned:[]},{source:[...source,{slug:"new-unmapped",status:"active"}]},{assigned:[...assigned.slice(1)]},{assigned:[...assigned,assigned[0]]}]){
-  const d=decide(data);assert.equal(d.redirect,null);assert.equal(d.link,entry.canonicalUrl(entry.GC));assert.equal(d.ready,false);
+  const d=decide(data);assert.equal(d.redirect,entry.canonicalUrl(entry.GC));assert.equal(d.link,entry.canonicalUrl(entry.GC));assert.equal(d.ready,false);
  }
- assert.equal(decide({}).reconciled,true);assert.equal(decide({}).ready,false);assert.equal(decide({}).redirect,null);
+ assert.equal(decide({}).reconciled,true);assert.equal(decide({}).ready,false);assert.equal(decide({}).redirect,entry.canonicalUrl(entry.GC));
  assert.equal(decide({canonicalIntakeReady:true}).ready,true);assert.equal(decide({canonicalIntakeReady:true}).redirect,entry.canonicalUrl(entry.GC));
 });
-test("deep links, explicit legacy, agenda and bookmarks stay on historical screen",()=>{
- for(const l of [{...location,search:"?legacy=1"},{...location,search:"?vista=resumen&tab=agenda"},{...location,pathname:"/crm/conversaciones/"},{...location,hash:"#old"}])assert.equal(decide({location:l,canonicalIntakeReady:true}).redirect,null);
+test("standard shortcuts use common design; explicit historical query and bookmarks stay accessible",()=>{
+ for(const l of [{...location,search:"?legacy=1"},{...location,search:"?vista=resumen&tab=agenda"},{...location,hash:"#old"}])assert.equal(decide({location:l,canonicalIntakeReady:true}).redirect,null);
+ for(const [path,area] of [["/crm/conversaciones/","conversaciones"],["/crm/seguimientos/","seguimientos"],["/crm/pipeline/","candidatos"],["/crm/fly/","prioridades"]])assert.equal(decide({location:{...location,pathname:path}}).redirect,entry.canonicalUrl(entry.GC,area));
+ assert.equal(decide({location:{...location,search:"?elegir=1"}}).redirect,entry.canonicalUrl(entry.GC));
 });
 test("no foreign company history, no workspace selector spoof or role bypass",()=>{
- assert.equal(decide({authorized:[B]}).link,null);
+ assert.equal(decide({authorized:[B]}).redirect,entry.canonicalUrl());assert.equal(decide({authorized:[B]}).link,entry.canonicalUrl());
  assert.equal(entry.historyAllowed({workspace:B.id,role:"recruiter",member}),false);
  assert.equal(entry.historyAllowed({workspace:entry.GC,role:"supervisor",member}),false);
  assert.equal(entry.historyAllowed({workspace:entry.GC,role:"recruiter",member:{role:"manager",status:"inactive"}}),false);
