@@ -47,8 +47,12 @@ async function changeAvailability(x,button,v){
    busy=false;await load();if(v===revision&&mode==='authorized')status.textContent='Cambio confirmado y auditado.';
  }catch{if(v===revision)deny();}finally{if(v===revision){busy=false;button.disabled=false;}}
 }
+const intakeKinds={direct_employer:'Empresa',agency:'Agencia',independent_recruiter:'Reclutador independiente'};
+const intakeNotices={available:'Aviso declarado disponible',needs_guidance:'Requiere orientación sobre aviso'};
+const intakeChannels={web:'Bolsa web',messenger:'Messenger',whatsapp:'WhatsApp Business',multiple:'Varios canales'};
+function validDeclaration(d){return d==null||(d&&typeof d==='object'&&!Array.isArray(d)&&Object.keys(d).length===6&&d.version==='cl360-company-intake-v1'&&Object.hasOwn(intakeKinds,d.customer_kind)&&Object.hasOwn(intakeNotices,d.notice_status)&&Object.hasOwn(intakeChannels,d.preferred_channel)&&d.authorized===true&&d.no_candidate_documents===true);}
 function validTrial(data){return Array.isArray(data)&&data.length<=25&&data.every(x=>x&&uuid.test(x.user_id)&&Number.isFinite(Date.parse(x.received_at))&&['received','prepared'].includes(x.state)&&
-  ['company_name','industry','job_title','city','region','shift','job_description'].every(k=>typeof x[k]==='string')&&typeof x.has_logo==='boolean'&&(x.blocked_reason===null||Object.hasOwn(trialBlocked,x.blocked_reason)));}
+  ['company_name','industry','job_title','city','region','shift','job_description'].every(k=>typeof x[k]==='string')&&typeof x.has_logo==='boolean'&&validDeclaration(x.onboarding_declaration)&&(x.blocked_reason===null||Object.hasOwn(trialBlocked,x.blocked_reason)));}
 function renderTrialRequests(v){
  const list=$('trial-requests');list.replaceChildren();
  for(const x of trialRows){
@@ -57,6 +61,10 @@ function renderTrialRequests(v){
   const job=node('div','');job.className='trial-card-job';job.append(node('strong',x.job_title),node('p',x.city+', '+x.region),node('p',x.shift||'Horario por confirmar'));
   if(x.job_description)job.append(node('p',x.job_description));li.append(job);
   const when=node('p','Recibida: '+fmt.format(new Date(x.received_at))+' · '+(x.has_logo?'Logo recibido':'Sin logo'));when.className='hint';li.append(when);
+  const d=x.onboarding_declaration;const compliance=node('div','');compliance.className='trial-card-job';compliance.append(node('strong','Privacidad y canales'));
+  if(d){compliance.append(node('p',intakeKinds[d.customer_kind]+' · '+intakeNotices[d.notice_status]),node('p','Canal de interés: '+intakeChannels[d.preferred_channel]),node('p','Declaraciones recibidas: autorización y sin documentos de candidatos.'));}
+  else{compliance.append(node('p','Solicitud anterior: declaración pendiente.'));}
+  compliance.append(node('p','Contrato, aviso validado y conexión de Meta: pendientes de revisión; la prueba privada no los activa.'));li.append(compliance);
   if(x.blocked_reason){const warning=node('p',trialBlocked[x.blocked_reason]);warning.className='trial-warning';li.append(warning);}
   else{const b=node('button','Aprobar y activar prueba');b.type='button';b.className='commercial-access-button trial-approve';b.onclick=()=>void approveTrial(x,b,v);li.append(b);}
   list.append(li);
@@ -219,3 +227,4 @@ const googleAuth=window.cl360GoogleAuth?.mount({client:auth,serviceUrl:'https://
 void googleAuth?.check();
 void start();
 })();
+
