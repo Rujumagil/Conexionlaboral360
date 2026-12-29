@@ -11,29 +11,30 @@ function review(){
  q('review-company').textContent=value('company');q('review-industry').textContent=value('industry')||'Giro por definir';
  q('review-job').textContent=value('job');q('review-location').textContent=value('city')+', '+value('region');
  q('review-shift').textContent=value('shift')||'Horario por confirmar';q('review-description').textContent=value('description')||'Descripción por completar';
+ for(const [fieldName,target] of [['customer_kind','review-kind'],['notice_status','review-notice'],['preferred_channel','review-channel']]){const el=field(fieldName);q(target).textContent=el.selectedOptions[0]?.textContent||'Pendiente';}
 }
 function showStep(n,focus=false){
  step=n;for(const panel of form.querySelectorAll('[data-step]'))panel.hidden=Number(panel.dataset.step)!==n;
  for(const mark of form.querySelectorAll('[data-step-indicator]')){const k=Number(mark.dataset.stepIndicator);mark.classList.toggle('is-done',k<n);if(k===n)mark.setAttribute('aria-current','step');else mark.removeAttribute('aria-current');}
- back.hidden=n===1;next.hidden=n===3;send.hidden=n!==3;next.textContent=n===2?'Revisar solicitud':'Continuar';
- if(n===3)review();if(focus)form.querySelector('[data-step="'+n+'"] legend')?.focus();
+ back.hidden=n===1;next.hidden=n===4;send.hidden=n!==4;next.textContent=n===3?'Revisar solicitud':'Continuar';
+ if(n===4)review();if(focus)form.querySelector('[data-step="'+n+'"] legend')?.focus();
 }
 function validateStep(n){
  const panel=form.querySelector('[data-step="'+n+'"]');
- for(const el of panel.querySelectorAll('input,textarea')){
+ for(const el of panel.querySelectorAll('input,textarea,select')){
   el.setCustomValidity('');
   if(el.required&&el.type!=='checkbox'&&value(el.name).length<(el.minLength>0?el.minLength:1))el.setCustomValidity('Completa este dato.');
-  if(el.required&&el.type==='checkbox'&&!el.checked)el.setCustomValidity('Acepta el aviso de privacidad para continuar.');
+  if(el.required&&el.type==='checkbox'&&!el.checked)el.setCustomValidity('Confirma esta declaración para continuar.');
   if(!el.reportValidity())return false;
  }
  return true;
 }
 form.addEventListener('input',e=>e.target.setCustomValidity?.(''));
-next.addEventListener('click',()=>{if(!busy&&step<3&&validateStep(step))showStep(step+1,true);});
+next.addEventListener('click',()=>{if(!busy&&step<4&&validateStep(step))showStep(step+1,true);});
 back.addEventListener('click',()=>{if(!busy&&step>1)showStep(step-1,true);});
 q('check-status').addEventListener('click',()=>void load());
 function forgetLogo(){if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;preview.removeAttribute('src');preview.hidden=true;}
-function reset(){seq++;person=null;title.textContent='Acceso a Conexión Laboral 360';intro.textContent='Continúa con Google para preparar tu solicitud de empresa. Si ya tienes acceso, te dirigiremos a tu espacio.';kicker.textContent='EMPIEZA A RECLUTAR';form.reset();for(const el of form.querySelectorAll('input,textarea'))el.setCustomValidity('');showStep(1);form.hidden=true;existing.hidden=true;request.hidden=true;logout.hidden=true;login.hidden=true;forgetLogo();}
+function reset(){seq++;person=null;title.textContent='Acceso a Conexión Laboral 360';intro.textContent='Continúa con Google para preparar tu solicitud de empresa. Si ya tienes acceso, te dirigiremos a tu espacio.';kicker.textContent='EMPIEZA A RECLUTAR';form.reset();for(const el of form.querySelectorAll('input,textarea,select'))el.setCustomValidity('');showStep(1);form.hidden=true;existing.hidden=true;request.hidden=true;logout.hidden=true;login.hidden=true;forgetLogo();}
 function pending(){form.reset();form.hidden=true;forgetLogo();title.textContent='Tu solicitud está registrada';intro.textContent='Ya completaste el registro. Puedes volver aquí para consultar el estado.';kicker.textContent='SOLICITUD RECIBIDA';request.hidden=false;q('request-state-title').textContent='En revisión';q('request-state-copy').textContent='Tu empresa y tu primera vacante siguen privadas. La prueba comienza cuando activemos tu acceso.';message('Solicitud recibida. No necesitas enviarla de nuevo.');}
 logo.addEventListener('change',()=>{forgetLogo();const file=logo.files?.[0];if(!file)return;if(!['image/png','image/jpeg'].includes(file.type)||file.size>131072){logo.value='';message('Elige un PNG o JPG de hasta 128 KB.');return;}objectUrl=URL.createObjectURL(file);preview.src=objectUrl;preview.hidden=false;});
 async function encodeLogo(file){
@@ -86,19 +87,19 @@ async function load(){
   return;
  }
  title.textContent='Configura tu empresa';
- intro.textContent='Tres pasos para preparar tu primera vacante. Revisa antes de enviar.';
+ intro.textContent='Cuatro pasos para preparar tu empresa y tu primera vacante. Revisa antes de enviar.';
  message('Cuenta: '+u.email);form.hidden=false;
 }
 form.addEventListener('submit',async ev=>{
- ev.preventDefault();if(!person||busy||step!==3)return;
- for(const n of [1,2,3]){showStep(n);if(!validateStep(n))return;}
- if(!q('consent').checked)return;
+ ev.preventDefault();if(!person||busy||step!==4)return;
+ for(const n of [1,2,3,4]){showStep(n);if(!validateStep(n))return;}
+ if(!q('consent').checked||!q('authority-confirm').checked||!q('no-documents-confirm').checked)return;
  const n=seq,uid=person,b=form.querySelector('button[type="submit"]');
  busy=true;b.disabled=true;message('Enviando solicitud…');
  try{
   const fields=new FormData(form),val=k=>String(fields.get(k)||'').trim();
   const uploaded=await encodeLogo(logo.files?.[0]);if(n!==seq)return;
-  const {error}=await client.from(table).insert({user_id:uid,company_name:val('company'),industry:val('industry'),job_title:val('job'),city:val('city'),region:val('region'),shift:val('shift'),job_description:val('description'),brand_logo:uploaded,consent_version:'cl360-trial-v1'});
+  const {error}=await client.from(table).insert({user_id:uid,company_name:val('company'),industry:val('industry'),job_title:val('job'),city:val('city'),region:val('region'),shift:val('shift'),job_description:val('description'),brand_logo:uploaded,consent_version:'cl360-trial-v1',onboarding_declaration:{version:'cl360-company-intake-v1',customer_kind:val('customer_kind'),notice_status:val('notice_status'),preferred_channel:val('preferred_channel'),authorized:true,no_candidate_documents:true}});
   if(n!==seq)return;
   if(error?.code==='23505'){await load();return;}
   if(error)throw error;
@@ -109,3 +110,4 @@ form.addEventListener('submit',async ev=>{
 logout.addEventListener('click',async()=>{reset();try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;location.reload();}catch{message('No se pudo confirmar el cierre. Cierra esta pestaña.');}});
 (async()=>{await auth?.finish();await load();if(client)client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')setTimeout(()=>void load(),0);});})().catch(()=>message('No se pudo verificar el acceso.'));
 })();
+
