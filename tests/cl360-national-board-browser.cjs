@@ -162,7 +162,7 @@ const jobs = [
    await page.goto(url+'?vacante=qualtia-operario-produccion#vacantes');
    await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
    assert.equal(await page.locator('#job-grid .job').count(),5);
-   freelance=[{ref:'ET-067',openings:19,contact_ready:true},{ref:'ET-024',openings:1,contact_ready:true},{ref:'ET-066',openings:1,contact_ready:true}];
+   freelance=[{ref:'ET-067',openings:19,contact_ready:true},{ref:'ET-024',openings:1,contact_ready:true},{ref:'ET-999',openings:1,contact_ready:true}];
    await page.goto(url+'?vacante=eterni-vac-067#vacantes');
    const freelanceDetail=page.locator('#job-detail');
    await freelanceDetail.getByRole('heading',{name:'Operador de quinta rueda',exact:true}).waitFor();
@@ -170,7 +170,7 @@ const jobs = [
    assert(!/Sueldo|\$|GRIP|Selene/.test(await freelanceDetail.innerText()));
    assert.equal(await freelanceDetail.getByRole('link',{name:'Consultar por Messenger'}).getAttribute('href'),'https://m.me/1265671229952551');
    assert.equal(await freelanceDetail.getByRole('link',{name:'Postularme',exact:true}).count(),0);
-   assert.equal(await page.locator('[data-slug="eterni-vac-066"]').count(),0);
+   assert.equal(await page.locator('[data-slug="eterni-vac-999"]').count(),0);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
    webReady=['ET-067'];await page.reload();
    const webApply=freelanceDetail.getByRole('link',{name:'Postularme',exact:true});await webApply.waitFor();

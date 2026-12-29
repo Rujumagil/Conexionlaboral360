@@ -1,4 +1,4 @@
-import {fetchEterniFreelanceListings,freelanceMessengerFor,freelanceWebFor} from "./cl360-board-eterni-freelance.mjs?v=web-intake1";
+import {fetchEterniFreelanceListings,freelanceMessengerFor,freelanceWebFor} from "./cl360-board-eterni-freelance.mjs?v=eterni-8-v1";
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
 import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch} from "./cl360-public-jobs.mjs?v=eterni-freelance1";
 import {fetchLegacyJobs,fetchGcThayReady} from "./cl360-board-legacy.mjs?v=thay-routing1";

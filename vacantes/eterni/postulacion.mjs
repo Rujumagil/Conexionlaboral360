@@ -1,6 +1,6 @@
-import {fetchEterniFreelanceListings} from "../../assets/cl360-board-eterni-freelance.mjs?v=web-intake1";
+import {fetchEterniFreelanceListings} from "../../assets/cl360-board-eterni-freelance.mjs?v=eterni-8-v1";
 import {mountGuided} from "./guided-interview.mjs?v=approved-pilot1";
-import {steps,classify} from "./dialogo.mjs?v=1";
+import {steps,classify} from "./dialogo.mjs?v=eterni-8-v1";
 const $=id=>document.getElementById(id);
 const endpoint="https://qwxydjotwhniahaovrff.supabase.co/functions/v1/cl360-eterni-web-intake";
 const key="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3",version="eterni-freelance-web-v1";
