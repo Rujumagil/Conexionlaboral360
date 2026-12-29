@@ -8,6 +8,7 @@ const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function validScopes(v){return Array.isArray(v)&&v.length<=100&&new Set(v.map(x=>x?.workspace_id)).size===v.length&&v.every(x=>x&&uuid(x.workspace_id)&&typeof x.slug==='string'&&/^[a-z0-9-]{1,100}$/.test(x.slug));}
 function validCases(v){return Array.isArray(v)&&v.length<=200&&new Set(v.map(x=>x?.request_id)).size===v.length&&v.every(x=>x&&uuid(x.request_id)&&uuid(x.conversation_id)&&has(kinds,x.kind)&&has(states,x.state)&&date(x.received_at)&&(x.hold_request_id===null||uuid(x.hold_request_id))&&typeof x.internal_attention==='boolean'&&(x.outcome===null||has(outcomes,x.outcome))&&(x.verified_at===null||date(x.verified_at))&&(x.response_at===null||date(x.response_at))&&(x.closed_at===null||date(x.closed_at)));}
 function validRetention(v){return Array.isArray(v)&&v.length<=200&&new Set(v.map(x=>x?.conversation_id)).size===v.length&&v.every(x=>x&&uuid(x.conversation_id)&&date(x.last_activity)&&x.review_required===true&&x.legacy_and_backup_review_required===true&&x.eligible_for_deletion===false);}
+function validAlerts(v){return Array.isArray(v)&&v.length<=100&&new Set(v.map(x=>x?.alert_id)).size===v.length&&v.every(x=>x&&Object.keys(x).sort().join('|')==='acknowledged_at|alert_id|received_at|state'&&uuid(x.alert_id)&&date(x.received_at)&&(x.state==='pending'&&x.acknowledged_at===null||x.state==='acknowledged'&&date(x.acknowledged_at)&&Date.parse(x.acknowledged_at)>=Date.parse(x.received_at)));}
 function text(tag,value=''){const n=document.createElement(tag);n.textContent=value;return n;}
 function button(label,fn){const b=text('button',label);b.type='button';b.onclick=fn;return b;}
 function options(node,labels){for(const [value,label] of Object.entries(labels)){const o=text('option',label);o.value=value;node.append(o);}}
@@ -15,11 +16,11 @@ const fmt=v=>date(v)?new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeSty
 const localTime=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 function mount({trigger,dialog,host,context,rpc,selectedChat,openChat}){
  if(!trigger||!dialog||!host||typeof rpc!=='function')return null;
- let generation=0,scope=null,scopes=[],view=0,authorized=false,busy=false,uncertain=null,cases=[],retention=[],page=0,retPage=0;
+ let generation=0,scope=null,scopes=[],view=0,authorized=false,busy=false,uncertain=null,cases=[],retention=[],alerts=null,page=0,retPage=0,alertPage=0;
  const current=()=>{const c=context();return c?.active===true&&uuid(c.user)&&uuid(c.workspace)?{user:c.user,workspace:c.workspace}:null};
  const same=(g,c)=>{const n=current();return !!n&&g===generation&&n.user===c?.user&&n.workspace===c?.baseWorkspace&&scope?.user===c.user&&scope?.workspace===c.workspace;};
  const visible=(g,c,v)=>same(g,c)&&authorized&&dialog.open&&v===view;
- function clearView(){view++;busy=false;cases=[];retention=[];page=retPage=0;host.replaceChildren();}
+ function clearView(){view++;busy=false;cases=[];retention=[];alerts=null;page=retPage=alertPage=0;host.replaceChildren();}
  function reset(){generation++;authorized=false;scope=null;scopes=[];uncertain=null;trigger.hidden=true;clearView();if(dialog.open)dialog.close();}
  dialog.addEventListener('close',clearView);
  async function probe(){
@@ -52,6 +53,29 @@ function mount({trigger,dialog,host,context,rpc,selectedChat,openChat}){
   chooser.addEventListener('change',()=>{if(!visible(g,c,v)||busy||uncertain||!scopes.some(x=>x.workspace_id===chooser.value))return;const target=chooser.value;clearView();scope={...c,workspace:target};void refreshQueues(g,scope,view);});
   host.append(label('Ámbito exclusivo de privacidad',chooser),intro,refresh,status);
   if(c.workspace!==c.baseWorkspace)host.append(text('p','Acceso delegado solo para privacidad. No permite abrir la bandeja ni cambiar asignaciones de reclutamiento.'));
+  const alertWrap=text('section');alertWrap.className='privacy-case-list';
+  alertWrap.append(text('h3','Alertas de privacidad · Dirección'),text('p','Revisa solicitudes sensibles derivadas por THAY. El acuse interno no verifica la identidad, autoriza entregar datos ni cierra un caso jurídico.'));
+  if(alerts===null)alertWrap.append(text('p','Alertas no disponibles: se requiere autorización de privacidad y una sesión con doble factor. Los demás trámites conservan sus permisos.'));
+  else{
+   const pending=alerts.filter(x=>x.state==='pending').length;
+   alertWrap.append(text('strong',pending+' pendientes en los '+alerts.length+' folios consultados'));
+   if(!alerts.length)alertWrap.append(text('p','No se encontraron alertas en este ámbito.'));
+   for(const row of alerts.slice(alertPage*5,alertPage*5+5)){
+    const card=text('article');card.className='privacy-case-card';card.append(text('strong',row.state==='pending'?'Revisión de Dirección pendiente':'Acuse interno registrado'),text('small','Folio '+row.alert_id+' · '+fmt(row.received_at)));
+    if(row.state==='acknowledged')card.append(text('small','Acuse: '+fmt(row.acknowledged_at)));
+    else card.append(button('Registrar acuse interno',async()=>{
+     if(!visible(g,c,v)||busy||!window.confirm('¿Confirmas que recibiste esta alerta? No implica autorización de divulgación ni cierre jurídico.'))return;
+     if(!visible(g,c,v)||busy)return;busy=true;
+     try{const r=await rpc('cl360_thay_privacy_alert_ack',{p_workspace:c.workspace,p_alert:row.alert_id});if(!visible(g,c,v))return;
+      const d=r?.data;if(r?.error||d?.alert_id!==row.alert_id||d.state!=='acknowledged'||!date(d.acknowledged_at)||d.external_send!==false||d.automatic_deletion!==false||d.legal_review_complete!==false)throw Error();
+      busy=false;await refreshQueues(g,c,v);
+     }catch{if(visible(g,c,v)){busy=false;fail(status,'Acuse no confirmado. Actualiza el folio antes de repetir.');}}
+    }));
+    alertWrap.append(card);
+   }
+   if(alerts.length>5){const nav=text('nav');nav.className='privacy-case-pager';const prev=button('Anterior alerta',()=>{if(!busy&&alertPage>0){alertPage--;render(g,c,v);}}),next=button('Siguiente alerta',()=>{if(!busy&&(alertPage+1)*5<alerts.length){alertPage++;render(g,c,v);}});prev.disabled=alertPage===0;next.disabled=(alertPage+1)*5>=alerts.length;nav.append(prev,text('span',(alertPage+1)+' / '+Math.ceil(alerts.length/5)),next);alertWrap.append(nav);}
+  }
+  host.append(alertWrap);
   const form=text('form');form.className='privacy-case-form';const convo=text('input');convo.required=true;convo.maxLength=36;convo.placeholder='Referencia interna de la conversación';convo.autocomplete='off';convo.spellcheck=false;
   const selected=selectedChat?.();if(selected?.workspace===c.workspace&&uuid(selected.id))convo.value=selected.id;
   const kind=text('select');options(kind,kinds);const received=text('input');received.type='datetime-local';received.required=true;received.value=localTime();
@@ -94,13 +118,13 @@ function mount({trigger,dialog,host,context,rpc,selectedChat,openChat}){
  }
  async function refreshQueues(g,c,v){
   if(!visible(g,c,v)||busy)return;busy=true;host.replaceChildren(text('p','Verificando permisos y solicitudes…'));
-  try{const [a,b]=await Promise.all([rpc('cl360_thay_privacy_case_queue',{p_workspace:c.workspace,p_limit:200}),rpc('cl360_thay_retention_review_queue',{p_workspace:c.workspace,p_limit:200})]);if(!visible(g,c,v))return;
+  try{const [a,b,alertResult]=await Promise.all([rpc('cl360_thay_privacy_case_queue',{p_workspace:c.workspace,p_limit:200}),rpc('cl360_thay_retention_review_queue',{p_workspace:c.workspace,p_limit:200}),Promise.resolve().then(()=>rpc('cl360_thay_privacy_alert_queue',{p_workspace:c.workspace,p_limit:100})).catch(()=>null)]);if(!visible(g,c,v))return;
    if(a?.error||b?.error||!validCases(a?.data)||!validRetention(b?.data))throw Error();
-   cases=a.data;retention=b.data;if(uncertain&&cases.some(x=>x.request_id===uncertain.request))uncertain=null;page=Math.min(page,Math.max(0,Math.ceil(cases.length/5)-1));retPage=Math.min(retPage,Math.max(0,Math.ceil(retention.length/5)-1));busy=false;render(g,c,v);
+   cases=a.data;retention=b.data;alerts=!alertResult?.error&&validAlerts(alertResult?.data)?alertResult.data:null;alertPage=Math.min(alertPage,Math.max(0,Math.ceil((alerts?.length||0)/5)-1));if(uncertain&&cases.some(x=>x.request_id===uncertain.request))uncertain=null;page=Math.min(page,Math.max(0,Math.ceil(cases.length/5)-1));retPage=Math.min(retPage,Math.max(0,Math.ceil(retention.length/5)-1));busy=false;render(g,c,v);
   }catch{if(visible(g,c,v)){busy=false;host.replaceChildren(text('p','No se verificó el acceso. Cierra y vuelve a entrar en tu empresa.'));authorized=false;trigger.hidden=true;}}
  }
  trigger.onclick=()=>{if(!authorized||!same(generation,scope)||typeof dialog.showModal!=='function')return;clearView();dialog.showModal();void refreshQueues(generation,scope,view);};
  return {probe,reset};
 }
-window.cl360PrivacyAdmin={mount,validCases,validRetention,validScopes};
+window.cl360PrivacyAdmin={mount,validCases,validRetention,validScopes,validAlerts};
 })();
