@@ -1,0 +1,24 @@
+name: CL360 ANDY Knowledge QA
+on:
+  pull_request:
+    paths:
+      - 'saas/andy/**'
+      - 'tests/andy-knowledge-*'
+      - 'tests/andy-studio-model.test.mjs'
+      - '.github/workflows/cl360-andy-knowledge-qa.yml'
+permissions:
+  contents: read
+jobs:
+  knowledge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check saas/andy/studio.mjs && node --test tests/andy-studio-model.test.mjs tests/andy-knowledge-coverage.test.mjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - run: CHROMIUM_PATH=/usr/bin/google-chrome node tests/andy-knowledge-browser.cjs
