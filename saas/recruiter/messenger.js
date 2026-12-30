@@ -2,6 +2,7 @@
 function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated=()=>{}){
  const $=id=>document.getElementById(id);
  let loading=null,generation=0,key=null,threads=[],selected=null,activeLink=null,busy=false,detailReady=false,channel='all',labelsReady=false,labelBusy=false,labelRows=new Map(),canonicalRows=[],activeTicket=null,tickets=new Map();
+ let waRows=[],waSelected=null,waReady=false;
  const thayStates=new Map();let thaySupported=false,thayTimer=null,thayFetching=false;
  const mobile=window.matchMedia?.('(max-width:940px)')??{matches:false};let inboxReady=false,pollToken=0,polling=false,sidebarSignature='',pollFailed=false;
  const chatOptions=$('inbox-chat-options'),listOptions=document.querySelector?.('.inbox-list-options'),footerOptions=document.querySelector?.('.inbox-footer-details');
@@ -47,14 +48,14 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
   thaySupported=supported;thayStates.clear();for(const [id,v] of next)thayStates.set(id,v);renderThayDetail();return changed;
  }
  async function refreshThay(){const s=context(),n=generation;if(!s||busy||labelBusy||thayFetching||!thaySupported)return;thayFetching=true;try{const result=await rpc('cl360_saas_messenger_thay_states',{p_workspace:s.workspace});if(!matches(n,s))return;if(applyThay(result,s)){const top=list.scrollTop;renderList();list.scrollTop=top;}}catch{if(matches(n,s)&&applyThay(null,s)){const top=list.scrollTop;renderList();list.scrollTop=top;}}finally{thayFetching=false;}}
- function resetDetail(){if(mobile.matches&&chatOptions)chatOptions.open=false;composer?.reset();if($('inbox-andy-notice'))$('inbox-andy-notice').textContent='';canonicalRows=[];activeTicket=null;labelBusy=false;labelEditor.value='';labelStatus.textContent='';linkPanel.open=false;layout.dataset.hasThread='false';$('inbox-empty').hidden=false;$('inbox-avatar').textContent='';selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');renderThayDetail();controls();}
- function reset(){followup?.reset();generation++;loading=null;inboxReady=false;pollFailed=false;sidebarSignature='';pollToken++;polling=false;if(listOptions)listOptions.open=false;if(thayTimer!==null)clearInterval(thayTimer);thayTimer=null;thayStates.clear();thaySupported=false;thayFetching=false;composer?.reset(true);tickets.clear();key=null;threads=[];channel='all';labelRows.clear();labelsReady=false;labelFilter.value='all';list.replaceChildren();$('messenger-search').value='';resetDetail();status('');renderChannel();}
+ function resetDetail(){waSelected=null;$('inbox-contact-channel').textContent='Messenger';$('inbox-send-hint').textContent='El envío de respuestas depende de la autorización del servidor y la ventana de Messenger.';if(chatOptions)chatOptions.hidden=false;linkPanel.hidden=!!context()?.mirrored;if(mobile.matches&&chatOptions)chatOptions.open=false;composer?.reset();if($('inbox-andy-notice'))$('inbox-andy-notice').textContent='';canonicalRows=[];activeTicket=null;labelBusy=false;labelEditor.value='';labelStatus.textContent='';linkPanel.open=false;layout.dataset.hasThread='false';$('inbox-empty').hidden=false;$('inbox-avatar').textContent='';selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');renderThayDetail();controls();}
+ function reset(){followup?.reset();generation++;loading=null;inboxReady=false;pollFailed=false;sidebarSignature='';pollToken++;polling=false;if(listOptions)listOptions.open=false;if(thayTimer!==null)clearInterval(thayTimer);thayTimer=null;thayStates.clear();thaySupported=false;thayFetching=false;composer?.reset(true);tickets.clear();key=null;threads=[];waRows=[];waReady=false;channel='all';labelRows.clear();labelsReady=false;labelFilter.value='all';list.replaceChildren();$('messenger-search').value='';resetDetail();status('');renderChannel();}
  const labelValue=r=>labelRows.get(r?.id)?.label??null;
  const validTag=v=>v===null||typeof v==='string'&&Object.hasOwn(tags,v);
  const canon=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-MX').trim();
  const initial=name=>Array.from(String(name||'Contacto').trim()).slice(0,1).join('').toLocaleUpperCase('es-MX')||'?';
- function renderChannel(){const available=channel==='all'||channel==='messenger';for(const b of document.querySelectorAll('[data-inbox-channel]')){b.setAttribute('aria-pressed',String(b.dataset.inboxChannel===channel));if(b.dataset.inboxChannel==='messenger')b.textContent='Messenger · '+threads.length;}
-  $('inbox-channel-state').textContent=available?'Messenger: conversaciones asignadas y autorizadas.':channel==='whatsapp'?'WhatsApp todavía no está habilitado en esta bandeja.':'Las conversaciones web no están habilitadas en esta bandeja; las postulaciones web se consultan en Candidatos.';
+ function renderChannel(){const available=channel==='all'||channel==='messenger';for(const b of document.querySelectorAll('[data-inbox-channel]')){b.setAttribute('aria-pressed',String(b.dataset.inboxChannel===channel));if(b.dataset.inboxChannel==='messenger')b.textContent='Messenger · '+threads.length;if(b.dataset.inboxChannel==='whatsapp')b.textContent=waReady?'WhatsApp · '+waRows.length:'WhatsApp';}
+  $('inbox-channel-state').textContent=available?'Messenger: conversaciones asignadas y autorizadas. Consulta WhatsApp en su pestaña.':channel==='whatsapp'?'WhatsApp · Solo lectura. Únicamente conversaciones autorizadas y asignadas.':'Las conversaciones web no están habilitadas en esta bandeja; las postulaciones web se consultan en Candidatos.';
   labelFilter.disabled=!labelsReady||!available;
  }
  function controls(){
@@ -73,6 +74,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
   $('messenger-open-candidate').disabled=busy||labelBusy||!detailReady;
  }
  function renderList(){
+  if(channel==='whatsapp'){renderWhatsAppList();return;}
   renderChannel();list.replaceChildren();const q=canon($('messenger-search').value),tag=labelFilter.value,available=channel==='all'||channel==='messenger';
   const visible=available?threads.filter(r=>(!q||canon(r.display_name).includes(q))&&(!labelsReady||tag==='all'||(tag==='none'?labelValue(r)===null:labelValue(r)===tag))):[];
   for(const r of visible){
@@ -85,6 +87,42 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
   }
   if(!list.children.length)list.append(text('p',!available?'Canal no habilitado.':q||tag!=='all'?'Sin coincidencias.':'Sin conversaciones habilitadas.'));
   controls();
+ }
+ function renderWhatsAppList(){
+  renderChannel();list.replaceChildren();const q=canon($('messenger-search').value);
+  for(const r of waRows.filter(r=>!q||canon(r.display_name).includes(q))){
+   const b=text('button','');b.type='button';b.className='messenger-thread';b.dataset.channel='whatsapp';b.dataset.threadId=r.id;b.setAttribute('aria-pressed',String(waSelected?.id===r.id));
+   const row=text('span','');row.className='inbox-thread-row';const avatar=text('span',initial(r.display_name));avatar.className='inbox-avatar';avatar.setAttribute('aria-hidden','true');
+   const body=text('span','');body.className='inbox-thread-content';const title=text('span','');title.className='inbox-thread-title';title.append(text('strong',r.display_name),text('small',compactDate(r.last_message_at)));
+   const preview=text('span',r.last_message_preview||'Sin vista previa');preview.className='inbox-preview';const badge=text('small','WhatsApp');badge.className='inbox-channel-badge';
+   const badges=text('span','');badges.className='inbox-thread-badges';badges.append(badge);body.append(title,preview,badges);row.append(avatar,body);b.append(row);
+   b.addEventListener('click',()=>{if(!busy&&context())void openWhatsApp(r);});const item=text('div','');item.setAttribute('role','listitem');item.append(b);list.append(item);
+  }
+  if(!list.children.length)list.append(text('p',busy?'Consultando…':waReady?(q?'Sin coincidencias.':'Sin conversaciones de WhatsApp asignadas.'):'WhatsApp no está disponible en esta cuenta o espacio.'));
+  controls();
+ }
+ async function loadWhatsApp(){
+  const s=context();if(!s||busy||channel!=='whatsapp')return;
+  const previous=waSelected?.id,n=++generation;resetDetail();busy=true;waRows=[];waReady=false;renderList();status('Consultando WhatsApp autorizado…');
+  try{
+   const response=await rpc('cl360_saas_eterni_whatsapp_my_inbox',{p_workspace:s.workspace,p_conversation:null});
+   if(!matches(n,s)||channel!=='whatsapp')return;
+   if(response?.error||!validList(response?.data))throw Error('whatsapp');
+   waRows=response.data;waReady=true;busy=false;renderList();status(waRows.length+' conversaciones de WhatsApp visibles.');
+   const row=waRows.find(r=>r.id===previous);if(row)await openWhatsApp(row);
+  }catch{if(matches(n,s)&&channel==='whatsapp'){waRows=[];waReady=false;resetDetail();renderList();status('No se pudo verificar el acceso a WhatsApp. No se muestran datos anteriores.');}}
+ }
+ async function openWhatsApp(r){
+  const s=context();if(!s||channel!=='whatsapp'||!waRows.some(x=>x.id===r.id))return;
+  const n=++generation;resetDetail();waSelected=r;busy=true;detail.hidden=false;$('inbox-empty').hidden=true;layout.dataset.hasThread='true';$('inbox-avatar').textContent=initial(r.display_name);$('messenger-contact').textContent=r.display_name;
+  $('inbox-contact-channel').textContent='WhatsApp · Solo lectura';$('inbox-send-hint').textContent='Envíos y respuestas de THAY desactivados.';linkPanel.hidden=true;if(chatOptions)chatOptions.hidden=true;detailStatus('Consultando historial autorizado…');renderList();
+  try{
+   const response=await rpc('cl360_saas_eterni_whatsapp_my_inbox',{p_workspace:s.workspace,p_conversation:r.id});
+   if(!matches(n,s)||channel!=='whatsapp'||waSelected?.id!==r.id)return;
+   if(response?.error||!validHistory(response?.data))throw Error('whatsapp');
+   renderHistory(response.data);busy=false;detailStatus('Historial autorizado actualizado.');controls();history.scrollTop=history.scrollHeight;
+   if(mobile.matches)$('inbox-back').focus({preventScroll:true});
+  }catch{if(matches(n,s)&&channel==='whatsapp'){waRows=[];waReady=false;resetDetail();renderList();status('No se pudo verificar el historial de WhatsApp. Actualiza la bandeja.');}}
  }
  function validList(data){return Array.isArray(data)&&data.length<=300&&data.every(r=>r&&typeof r.id==='string'&&typeof r.display_name==='string'&&(r.last_message_preview==null||typeof r.last_message_preview==='string'))&&new Set(data.map(r=>r.id)).size===data.length;}
  function validHistory(data){return Array.isArray(data)&&data.length<=150&&data.every(r=>r&&typeof r.id==='string'&&(r.body==null||typeof r.body==='string')&&['incoming','outgoing','internal','system'].includes(r.direction))&&new Set(data.map(r=>r.id)).size===data.length;}
@@ -104,7 +142,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
   try{const result=await fetchSidebar(s,n);if(!result||!matches(n,s))return;applySidebar(result,s);inboxReady=true;onUpdated();void followup?.refresh();}
   catch{if(matches(n,s)){inboxReady=true;threads=[];list.replaceChildren();resetDetail();status('No se pudo verificar la bandeja. No se muestran datos anteriores.');}}
  }
- function enter(){const s=context();if(!s){reset();status('Disponible únicamente para reclutadores autorizados.');return;}const k=s.user+'|'+s.workspace;if(key===k)return;reset();key=k;loading=load();thayTimer=setInterval(()=>{if(document.hidden)return;if(mobile.matches)void pollInbox();else void refreshThay();void followup?.refresh();},20000);}
+ function enter(){const s=context();if(!s){reset();status('Disponible únicamente para reclutadores autorizados.');return;}const k=s.user+'|'+s.workspace;if(key===k)return;reset();key=k;loading=load();thayTimer=setInterval(()=>{if(document.hidden||channel==='whatsapp')return;if(mobile.matches)void pollInbox();else void refreshThay();void followup?.refresh();},20000);}
  async function open(r,after=''){
   const s=context();if(!s||!threads.some(x=>x.id===r.id))return;const preserveLink=selected?.id===r.id&&linkPanel.open;const n=++generation;resetDetail();selected=r;const saved=tickets.get(r.id);if(saved&&saved.s.workspace===s.workspace&&saved.s.user===s.user&&saved.state!=='pending'){activeTicket=saved;saved.n=n;saved.s=s;saved.r=r;}detail.hidden=false;$('inbox-empty').hidden=true;layout.dataset.hasThread='true';$('inbox-avatar').textContent=initial(r.display_name);$('messenger-contact').textContent=r.display_name;renderThayDetail();linkPanel.open=preserveLink;labelEditor.value=labelValue(r)||'';labelStatus.textContent=labelsReady?'No modifica la etapa ATS.':'Etiquetas no verificadas.';detailStatus('Consultando historial y expediente…');renderList();if(mobile.matches)$('inbox-back').focus({preventScroll:true});
   try{
@@ -124,7 +162,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  // Mobile read-only updates. Never replace a draft, open another chat, or retry a send.
  async function pollInbox(){
   const s=context(),n=generation,r=selected;
-  if(!s||!inboxReady||document.hidden||busy||labelBusy||polling||composer?.isPending()||activeTicket||(r&&!detailReady)||r&&labelsReady&&(labelEditor.value||null)!==labelValue(r))return;
+  if(channel==='whatsapp'||!s||!inboxReady||document.hidden||busy||labelBusy||polling||composer?.isPending()||activeTicket||(r&&!detailReady)||r&&labelsReady&&(labelEditor.value||null)!==labelValue(r))return;
   polling=true;const token=++pollToken;
   const current=()=>token===pollToken&&matches(n,s)&&!document.hidden&&!busy&&!labelBusy&&!composer?.isPending()&&!activeTicket&&selected?.id===r?.id&&(!r||detailReady&&(!labelsReady||(labelEditor.value||null)===labelValue(r)));
   try{
@@ -188,10 +226,10 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
    labelRows.set(r.id,{conversation_id:r.id,label,version:data.version});labelBusy=false;labelStatus.textContent=label?'Etiqueta guardada.':'Etiqueta retirada.';renderList();
   }catch{if(matches(n,s)&&selected?.id===r.id){labelBusy=false;labelsReady=false;labelFilter.value='all';labelStatus.textContent='Cambio no confirmado. Actualiza la bandeja antes de reintentar.';renderList();}}
  }
- for(const b of document.querySelectorAll('[data-inbox-channel]'))b.addEventListener('click',()=>{if(busy||labelBusy)return;channel=b.dataset.inboxChannel;if(selected)generation++;resetDetail();renderList();});
+ for(const b of document.querySelectorAll('[data-inbox-channel]'))b.addEventListener('click',()=>{if(busy||labelBusy)return;const next=b.dataset.inboxChannel;if(next===channel)return;const wasWhatsApp=channel==='whatsapp';if(next==='whatsapp'||wasWhatsApp||selected)generation++;channel=next;resetDetail();renderList();if(next==='whatsapp'){void loadWhatsApp();}else if(wasWhatsApp&&!inboxReady){loading=load();}});
  labelFilter.addEventListener('change',renderList);labelEditor.addEventListener('change',controls);labelSave.addEventListener('click',()=>void saveLabel());
- $('inbox-back').addEventListener('click',()=>{if(busy||labelBusy)return;const id=selected?.id;generation++;resetDetail();renderList();if(id){const button=Array.from(list.querySelectorAll('button')).find(b=>b.dataset.threadId===id);button?.focus();}});
- async function refreshSelection(){pollToken++;polling=false;const s=context(),r=selected,n=generation;if(!s||busy||labelBusy||composer?.isPending())return;if(!r){await load();return;}
+ $('inbox-back').addEventListener('click',()=>{if(busy||labelBusy)return;const id=waSelected?.id||selected?.id;generation++;resetDetail();renderList();if(id){const button=Array.from(list.querySelectorAll('button')).find(b=>b.dataset.threadId===id);button?.focus();}});
+ async function refreshSelection(){if(channel==='whatsapp'){await loadWhatsApp();return;}pollToken++;polling=false;const s=context(),r=selected,n=generation;if(!s||busy||labelBusy||composer?.isPending())return;if(!r){await load();return;}
   busy=true;controls();composer?.suspend('Verificando bandeja, historial y autorización…');status('Actualizando conversaciones autorizadas…');
   try{const result=await fetchSidebar(s,n);if(!result||!matches(n,s)||selected?.id!==r.id)return;applySidebar(result,s);
    if(activeTicket?.state==='accepted'){await refreshAfterSend(r,activeTicket);return;}
@@ -203,7 +241,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  choice.addEventListener('change',()=>{confirmBox.checked=false;controls();});confirmBox.addEventListener('change',controls);
  $('messenger-link').addEventListener('click',()=>void command('link'));$('messenger-unlink').addEventListener('click',()=>void command('unlink'));
  $('messenger-open-candidate').addEventListener('click',()=>{const a=applications().find(x=>x.id===activeLink);if(context()&&detailReady&&!busy&&a)openCandidate(a);});
- async function openById(id){const s=context();if(!s||typeof id!=='string')return false;enter();const expected=s.user+'|'+s.workspace;await loading;const now=context();if(!now||now.user!==s.user||now.workspace!==s.workspace||key!==expected||busy||labelBusy)return false;const r=threads.find(t=>t.id===id);if(!r)return false;await open(r);return context()?.workspace===s.workspace&&context()?.user===s.user&&selected?.id===id&&detailReady;}
+ async function openById(id){const s=context();if(!s||typeof id!=='string')return false;enter();const expected=s.user+'|'+s.workspace;await loading;const now=context();if(!now||now.user!==s.user||now.workspace!==s.workspace||key!==expected||busy||labelBusy)return false;const r=threads.find(t=>t.id===id);if(!r)return false;if(channel==='whatsapp'){channel='messenger';resetDetail();renderList();}await open(r);return context()?.workspace===s.workspace&&context()?.user===s.user&&selected?.id===id&&detailReady;}
  return {enter,reset,openById,selectedReference:()=>{const s=context();return s?.active&&detailReady&&selected?.id&&key===s.user+'|'+s.workspace?{id:selected.id,workspace:s.workspace}:null;},canSwitch:()=>!busy&&!labelBusy&&!composer?.isPending()};
 }
 window.cl360SaasMessenger={mount};
