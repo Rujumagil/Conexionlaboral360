@@ -1,15 +1,16 @@
 import {createVacancyUpdater} from './studio-edit.mjs';
+import {knowledgeCoverage,findKnowledgeDuplicate,parseKnowledgePackage} from './studio-knowledge.mjs';
 import {nextQuestion,vacancyQuestions,knowledgeQuestions,labelFor,parseAnswer,simulation,families} from './studio-model.mjs';
 const $=id=>document.getElementById(id), el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;};
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const client=window.supabase?.createClient('https://qwxydjotwhniahaovrff.supabase.co','sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}});
-let actor=null,workspace=null,epoch=0,data=null,wizard=null,busy=false,spaces=[];
+let actor=null,workspace=null,epoch=0,data=null,wizard=null,busy=false,spaces=[],knowledgePack=[],knowledgeGeneration=0;
 const params=new URL(location.href).searchParams;const embedded=params.get('embedded')==='1'&&window.parent!==window;const task=['vacancy','edit','knowledge','work'].includes(params.get('task'))?params.get('task'):null;if(embedded)document.documentElement.dataset.andyEmbedded='true';
 const current=()=>({actor,workspace,epoch}),same=c=>c.actor===actor&&c.workspace===workspace&&c.epoch===epoch;
 function status(id,msg,error=false){const n=$(id);n.textContent=msg;n.classList.toggle('error',error);}
 function addMessage(who,body){const li=el('li');li.className=who==='Tú'?'user':'';li.append(el('small',who),el('span',body));$('messages').append(li);$('messages').scrollTop=$('messages').scrollHeight;}
 function welcome(){wizard=null;delete document.documentElement.dataset.andyWizard;$('messages').replaceChildren();addMessage('ANDY','Hola, soy ANDY. Elige Crear vacante, Modificar vacante o Enseñar a THAY. Te haré una pregunta a la vez.');$('reply-form').hidden=true;$('wizard-actions').hidden=true;$('preview').hidden=true;$('preview').replaceChildren();$('reply-input').replaceChildren();$('steps').textContent='Listo';$('progress').style.width='0%';$('chat-subtitle').textContent='Asistente de configuración';status('wizard-status','');}
-function reset(){updater.reset();epoch++;data=null;busy=false;welcome();$('items').replaceChildren();$('company-panel').hidden=true;$('company-connection').replaceChildren();for(const id of ['company-label','company-notice','company-version'])$(id).value='';$('company-confirm').checked=false;}
+function reset(){updater.reset();epoch++;data=null;busy=false;knowledgeGeneration++;knowledgePack=[];$('knowledge-coverage').hidden=true;$('knowledge-select').replaceChildren();$('knowledge-topics').replaceChildren();$('knowledge-file').value='';$('knowledge-import-list').replaceChildren();$('knowledge-file-status').textContent='';welcome();$('items').replaceChildren();$('company-panel').hidden=true;$('company-connection').replaceChildren();for(const id of ['company-label','company-notice','company-version'])$(id).value='';$('company-confirm').checked=false;}
 async function rpc(name,args){const r=await client.rpc(name,args);if(r.error||r.data==null)throw Error('No se confirmó la operación.');return r.data;}
 function opt(select,value,text){const n=el('option',text);n.value=value;select.append(n);}
 function button(text,fn,cls=''){const b=el('button',text);b.type='button';b.className=cls;b.onclick=fn;b.disabled=busy;return b;}
@@ -28,7 +29,7 @@ function renderWizard(rebuild=false){
  else {input=el('input');input.type=q[0]==='openings'?'number':'text';if(input.type==='number'){input.min=1;input.max=10000;}else input.maxLength=120;if(q[0]==='code')input.value='CL360-'+wizard.id.slice(0,8).toUpperCase();}
  input.id='reply';input.setAttribute('aria-label',q[1]);input.required=!q[3];$('reply-input').append(input);input.focus({preventScroll:true});
 }
-function start(kind,item=null){if(busy||!data||updater.busy())return;if(wizard&&Object.keys(wizard.payload).length&&!confirm('¿Cambiar de borrador? Guarda primero si quieres conservar tus respuestas.'))return;updater.reset();wizard=item?{id:item.id,kind:item.kind,revision:item.revision,payload:{...item.payload}}:{id:crypto.randomUUID(),kind,revision:0,payload:{}};status('wizard-status','');renderWizard(true);}
+function start(kind,item=null,prefill=null){if(busy||!data||updater.busy())return;if(wizard&&Object.keys(wizard.payload).length&&!confirm('¿Cambiar de borrador? Guarda primero si quieres conservar tus respuestas.'))return;updater.reset();wizard=item?{id:item.id,kind:item.kind,revision:item.revision,payload:{...item.payload}}:{id:crypto.randomUUID(),kind,revision:0,payload:prefill?{...prefill}:{}};status('wizard-status','');renderWizard(true);return true;}
 const updater=createVacancyUpdater({current,same,rpc,notify:c=>{if(embedded)window.parent.postMessage({type:'cl360-andy-vacancy-published',workspace:c.workspace,actor:c.actor},location.origin);void refresh();}}); 
 $('new-edit').onclick=()=>{if(busy||!data||updater.busy())return;if(wizard&&Object.keys(wizard.payload).length&&!confirm('¿Descartar cambios no guardados?'))return;welcome();void updater.open();};
 $('new-vacancy').onclick=()=>start('vacancy');$('new-knowledge').onclick=()=>start('knowledge');
@@ -44,7 +45,7 @@ async function save(submit=false){
 $('save-draft').onclick=()=>void save(false);$('submit-review').onclick=()=>void save(true);
 async function action(name,args,onOk){if(busy)return;const c=current();busy=true;renderItems();status('auth-status','Guardando…');try{const r=await rpc(name,{p_workspace:c.workspace,...args});if(!same(c))return;await refresh();if(same(c)){onOk?.(r);if(embedded&&name==='cl360_andy_studio_publish'&&r?.state==='published')window.parent.postMessage({type:'cl360-andy-vacancy-published',workspace:c.workspace,actor:c.actor},location.origin);}}catch{if(same(c))status('auth-status','No se confirmó. Actualiza para revisar permisos y el estado.',true);}finally{if(same(c)){busy=false;renderItems();renderCompany();}}}
 function renderItems(){
- const host=$('items');host.replaceChildren();if(!data)return;if(!data.items.length){host.append(el('p','Todavía no hay borradores en este espacio.'));return;}
+ const host=$('items');host.replaceChildren();renderKnowledge();if(!data)return;if(!data.items.length){host.append(el('p','Todavía no hay borradores en este espacio.'));return;}
  const labels={draft:'Borrador',review:'En revisión',approved:'Aprobado',published:'Publicado',withdrawn:'Retirado'};
  for(const item of data.items){const card=el('article');card.className='item';const head=el('div');head.className='item-head';head.append(el('h3',item.kind==='vacancy'?(item.payload.title||'Nueva vacante'):(item.payload.question||'Nuevo conocimiento')));const pill=el('span',labels[item.state]||'Estado');pill.className='pill';pill.dataset.state=item.state;head.append(pill);card.append(head);const detail=el('details');detail.append(el('summary','Ver información'));const fields=el('div');fields.className='item-data';displayPayload(fields,item.payload);detail.append(fields);card.append(detail);const actions=el('div');actions.className='item-actions';
  if(item.own&&item.state==='draft')actions.append(button('Continuar con ANDY',()=>start(item.kind,item)));
@@ -57,6 +58,38 @@ function renderItems(){
  if(item.state==='published'&&uuid(item.published_ref)){const a=el('a','Ver ficha pública');a.className='link';a.href='../../vacantes/empresas/?ref='+encodeURIComponent(item.published_ref);actions.append(a);}
  card.append(actions);host.append(card);}
 }
+function renderKnowledge(){
+ const panel=$('knowledge-coverage'),select=$('knowledge-select'),topics=$('knowledge-topics'),list=$('knowledge-import-list');
+ panel.hidden=!data;if(!data)return;
+ const context=current(),result=knowledgeCoverage(data),previous=select.value;select.replaceChildren();
+ for(const v of result.rows)opt(select,v.code,v.title+' · '+v.code);
+ if(result.rows.some(v=>v.code===previous))select.value=previous;
+ const covered=result.rows.filter(v=>v.topics.every(t=>t.state==='approved'||t.state==='general')).length;
+ $('knowledge-total').textContent=result.rows.length?covered+' de '+result.rows.length+' vacantes visibles con información aprobada en los cuatro temas básicos.'+(result.limited?' Vista limitada: comprueba el historial antes de crear otra respuesta.':''):'No hay vacantes activas accesibles en este espacio.';
+ select.disabled=!result.rows.length||busy;topics.replaceChildren();
+ const row=result.rows.find(v=>v.code===select.value);
+ if(row)for(const t of row.topics){const card=el('article');card.className='knowledge-topic';card.append(el('strong',t.label));
+  const state=el('span',t.state==='approved'?'Aprobada · '+t.approved:t.state==='general'?'General · '+t.general:t.state==='pending'?'En preparación':'Sin respuesta visible');state.className='knowledge-status';state.dataset.status=t.state;card.append(state);
+  if(t.state==='missing'&&!result.limited)card.append(button('Preparar respuesta',()=>{if(!same(context)||!data||!data.vacancies.some(v=>v.code===row.code))return;start('knowledge',null,{vacancy_code:row.code,topic:t.topic,question:t.question});}));
+  topics.append(card);
+ }
+ list.replaceChildren();$('knowledge-file').disabled=busy||result.limited;
+ for(const payload of knowledgePack){const card=el('article');card.append(el('strong',payload.question),el('p',payload.answer),el('small',payload.vacancy_code||'Toda la empresa'));
+  const existing=findKnowledgeDuplicate(payload,data.items);
+  if(existing){card.append(el('p','Ya existe una respuesta visible para esta pregunta ('+({draft:'borrador',review:'en revisión',approved:'aprobada'}[existing.state])+').'));if(existing.own&&existing.state==='draft')card.append(button('Continuar borrador',()=>{if(same(context))start('knowledge',existing);}));}
+  else if(!result.limited)card.append(button('Preparar borrador',()=>{if(!same(context)||!data)return;if(!findKnowledgeDuplicate(payload,data.items))start('knowledge',null,payload);else renderKnowledge();}));
+  list.append(card);
+ }
+}
+$('knowledge-select').onchange=()=>renderKnowledge();
+$('knowledge-file').onchange=async()=>{
+ const file=$('knowledge-file').files?.[0],c=current(),generation=++knowledgeGeneration;knowledgePack=[];renderKnowledge();
+ if(!file||!data)return;
+ const label=$('knowledge-file-status');label.textContent='Leyendo paquete local…';
+ try{if(file.size>65536)throw Error('El paquete supera el límite de 64 KB.');const raw=await file.text();if(generation!==knowledgeGeneration||!same(c)||!data)return;
+  knowledgePack=parseKnowledgePackage(raw,data);label.textContent=knowledgePack.length+' respuestas listas para revisar. No se ha guardado nada.';renderKnowledge();
+ }catch(e){if(generation===knowledgeGeneration&&same(c)){label.textContent=e instanceof Error?e.message:'No se pudo leer el paquete.';renderKnowledge();}}
+};
 function renderCompany(){const root=$('company-panel');root.hidden=!data?.can_review;if(root.hidden)return;const c=data.company;const select=$('company-connection');select.replaceChildren();for(const x of data.connections)opt(select,x.id,'Página '+x.page_id);if(c&&data.connections.some(x=>x.id===c.connection_id))select.value=c.connection_id;$('company-label').value=c?.company_label||'';$('company-notice').value=c?.notice_url||'';$('company-version').value=c?.notice_version||'';$('company-confirm').checked=false;$('company-form').querySelector('button').disabled=!data.connections.length||busy;status('company-status',data.connections.length?'Una vez aprobada, esta configuración se aplica a toda la empresa. Los cambios de aviso después de publicar requieren revisión.':'Primero conecta la página oficial de Messenger. Puedes continuar creando borradores.');}
 $('company-form').onsubmit=e=>{e.preventDefault();if(!data?.can_review||!uuid($('company-connection').value)||!$('company-confirm').checked)return;void action('cl360_andy_studio_company_approve',{p_revision:data.company?.revision||0,p_connection:$('company-connection').value,p_company:$('company-label').value.trim(),p_notice_url:$('company-notice').value.trim(),p_notice_version:$('company-version').value.trim(),p_confirm:true},()=>status('auth-status','Configuración general aprobada.'));};
 function validData(d,c){return d?.workspace_id===c.workspace&&d.actor_id===c.actor&&['owner','admin','recruiter'].includes(d.role)&&typeof d.can_review==='boolean'&&Array.isArray(d.items)&&Array.isArray(d.vacancies)&&Array.isArray(d.recruiters)&&Array.isArray(d.connections)&&d.items.every(i=>uuid(i.id)&&['vacancy','knowledge'].includes(i.kind)&&typeof i.payload==='object'&&i.payload!==null&&Number.isInteger(i.revision));}
