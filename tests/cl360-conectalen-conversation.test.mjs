@@ -27,3 +27,11 @@ test('no experience requirement is not turned into a rejection',()=>{
  const q=questions({...job,reference:'CL-103',name:'Auxiliar de limpieza',confirmedRequirements:'Primaria concluida. No se requiere experiencia.'})[1];
  assert.match(q.question,/no se requiere experiencia previa/);assert.deepEqual(interpret(q,'No',true),{kind:'clarify'});assert.deepEqual(interpret(q,'No'),{kind:'value',value:'no'});
 });
+
+test('explicit higher education gets a conversational confirmation only for an unambiguous published minimum',()=>{
+ const q=questions({...job,reference:'CL-103',name:'Auxiliar de limpieza',confirmedRequirements:'Primaria concluida. No se requiere experiencia.'})[3];
+ assert.deepEqual(interpret(q,'Terminé la secundaria'),{kind:'confirm',level:'secundaria',minimum:'primaria'});
+ for(const input of ['Terminé la secundaria pero no tengo certificado','Tengo secundaria','Terminé la primaria 1234567890','Terminé la primaria?','Terminé la primaria aunque no tengo papeles'])assert.equal(interpret(q,input).kind,'clarify',input);
+ assert.equal(interpret({...q,requirements:'Primaria concluida con certificado'},'Terminé la secundaria').kind,'clarify');
+ assert.equal(interpret({...q,requirements:'Preparatoria concluida'},'Terminé la secundaria').kind,'clarify');
+});
