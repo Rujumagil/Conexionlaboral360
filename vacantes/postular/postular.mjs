@@ -1,7 +1,8 @@
+import {newToken,trackingApi,showTracking} from "../../assets/cl360-candidate-tracking.mjs?v=folio1";
 import {fetchConectalenBoardListings,conectalenWebFor} from "../../assets/cl360-board-conectalen.mjs?v=clab360-1";
 import {questions,interpret,replyToFaq} from "./dialogo.mjs?v=candidate2";
 const $=id=>document.getElementById(id);
-const ref=new URL(location.href).searchParams.get("vacante"),endpoint="https://qwxydjotwhniahaovrff.supabase.co/functions/v1/cl360-conectalen-web-intake",key="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3",version="cl360-conectalen-web-v1";
+const ref=new URL(location.href).searchParams.get("vacante"),version="cl360-conectalen-web-v1";
 let job=null,qs=[],index=0,phase="loading",answers={},consent=false,name="",phone="",pending=null,busy=false,epoch=0;
 const status=(text,error=false)=>{$("status").textContent=text;$("status").classList.toggle("error",error);$("status").dataset.ready=(!error&&text==="La entrevista está disponible.")?"true":"false";};
 function say(who,copy){
@@ -18,7 +19,7 @@ function question(){
  say("THAY",q.question);
 }
 function askConsent(){
- phase="consent";say("THAY","Gracias por tus respuestas. ¿Autorizas el registro de tus respuestas, nombre y teléfono para que CLab360 te contacte exclusivamente sobre esta vacante? Puedes leer el aviso de privacidad antes de decidir.");
+ phase="consent";say("THAY","Gracias por tus respuestas. ¿Autorizas el registro de tus respuestas, nombre y teléfono para que CLab360 te contacte exclusivamente sobre esta vacante? Puedes leer el aviso de privacidad antes de decidir. Al enviar podrás guardar un enlace privado de seguimiento válido durante 30 días.");
  configure({options:[["accept","Sí, autorizo el registro y contacto"],["decline","No autorizo"]],progress:"Autorización de privacidad",tip:"Todavía no se ha enviado ninguna respuesta ni dato personal."});
 }
 function contact(next){
@@ -38,11 +39,11 @@ function start(){
 }
 async function send(){
  if(!consent||!name||!phone||busy||!["review","uncertain"].includes(phase))return;
- if(!pending)pending={ref,requestId:crypto.randomUUID(),name,phone,consent:true,version,website:$("website").value,screening:{...answers}};
+ if(!pending)pending={ref,requestId:crypto.randomUUID(),name,phone,consent:true,version,action:"submit",token:newToken(),website:$("website").value,screening:{...answers}};
  busy=true;phase="sending";configure({progress:"Registrando…",tip:"Espera la confirmación."});status("Enviando tu postulación…");
  try{
-  const r=await fetch(endpoint,{method:"POST",credentials:"omit",cache:"no-store",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify(pending),signal:AbortSignal.timeout(12500)});const x=await r.json().catch(()=>null);
-  if(r.status===202&&x?.ok===true){status("Postulación recibida por CLab360.");end("¡Gracias! Tu postulación fue recibida. CLab360 revisará el resumen y, si corresponde, te contactará para dar seguimiento. No envíes documentos en línea.");return;}
+  const r=await trackingApi(pending);const x=r.data;
+  if(r.status===202&&x?.ok===true){const token=pending.token;status("Postulación recibida por CLab360.");end("¡Gracias! Tu postulación fue recibida. CLab360 revisará el resumen y, si corresponde, te contactará para dar seguimiento. No envíes documentos en línea.");showTracking("tracking-receipt",token,x.tracking===true);return;}
   if(r.status===409){status("La recepción se cerró.",true);end("Esta vacante ya no recibe postulaciones por aquí. Puedes consultar otras vacantes en la bolsa.","closed");return;}
   if(r.status===400){pending=null;name="";phone="";status("Revisa los datos de contacto.",true);say("THAY","Necesito que confirmes nuevamente los datos de contacto.");contact("name");return;}
   status(r.status===429?"Recepción temporalmente limitada. Intenta más tarde.":"No se pudo confirmar el registro.",true);
