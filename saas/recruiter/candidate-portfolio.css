@@ -79,3 +79,9 @@
  .cl360-recruiter #candidatos .candidate-table tr[data-priority=today] .candidate-next>strong{color:#78570d}
  .cl360-recruiter #candidatos .candidate-table .candidate-actions>details>summary{padding:11px 6px}
 }
+
+/* Prioridad de seguimiento verificada: no utilizar sólo el color. */
+.cl360-recruiter #candidatos .candidate-table tbody tr[data-priority=stale]{border-left:4px solid #ae4c27}
+.cl360-recruiter #candidatos .candidate-table tbody tr[data-priority=gap]{border-left:4px solid #bf922d}
+.cl360-recruiter #candidatos .candidate-table tr[data-priority=stale] .candidate-next>strong{color:#984715}
+.cl360-recruiter #candidatos .candidate-table tr[data-priority=gap] .candidate-next>strong{color:#78570d}
