@@ -220,10 +220,12 @@ const jobs = [
     await page.getByRole('button',{name:'Necesito revisarlo',exact:true}).click();
     await page.getByPlaceholder('Ej. Zapopan, Tlaquepaque, Centro…').fill('Miravalle');
     await page.getByRole('button',{name:'Continuar',exact:true}).click();
-    await page.getByRole('textbox',{name:'Tu nombre',exact:true}).fill('Persona Ficticia');
-    await page.getByRole('button',{name:'Continuar',exact:true}).click();
+    await page.getByRole('button',{name:'Sí, autorizo el contacto',exact:true}).waitFor();
+    assert.equal(await page.getByRole('textbox',{name:'Tu nombre',exact:true}).count(),0);
     assert.equal(await page.locator('#phone').count(),0);
     await page.getByRole('button',{name:'Sí, autorizo el contacto',exact:true}).click();
+    await page.getByRole('textbox',{name:'Tu nombre',exact:true}).fill('Persona Ficticia');
+    await page.getByRole('button',{name:'Continuar',exact:true}).click();
     await page.getByLabel('Tu teléfono o WhatsApp').waitFor();
     assert.equal(await page.getByLabel('Tu nombre completo').inputValue(),'Persona Ficticia');
     assert.equal(await page.locator('#consent,#live-chat-consent,#history-consent').count(),0);
