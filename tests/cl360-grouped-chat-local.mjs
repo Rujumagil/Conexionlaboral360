@@ -14,28 +14,29 @@ class El{
  async emit(k){for(const f of this.handlers[k]??[])await f({preventDefault(){}})}dispatchEvent(e){void this.emit(e.type);return true}focus(){}scrollIntoView(){}
  get scrollHeight(){return this.children.length*40}
 }
-const ids=['inbox-layout','inbox-label-filter','inbox-label-editor','inbox-label-save','inbox-label-status','inbox-link','messenger-threads','messenger-history','messenger-detail','messenger-application','messenger-confirm','messenger-status','messenger-detail-status','inbox-empty','inbox-avatar','messenger-contact','messenger-link-state','messenger-search','inbox-channel-state','inbox-back','messenger-refresh','messenger-link','messenger-unlink','messenger-open-candidate','inbox-thay-detail','inbox-andy-assist','inbox-andy-proposal','inbox-andy-use','inbox-andy-notice'];
+const ids=['inbox-layout','inbox-label-filter','inbox-label-editor','inbox-label-save','inbox-label-status','inbox-link','messenger-threads','messenger-history','messenger-detail','messenger-application','messenger-confirm','messenger-status','messenger-detail-status','inbox-empty','inbox-avatar','messenger-contact','messenger-link-state','messenger-search','inbox-channel-state','inbox-back','messenger-refresh','messenger-link','messenger-unlink','messenger-open-candidate','inbox-thay-detail','inbox-thay-resume','inbox-thay-resume-status','inbox-andy-assist','inbox-andy-proposal','inbox-andy-use','inbox-andy-notice'];
 const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 const file=n=>fs.readFileSync(new URL('../saas/recruiter/'+n,import.meta.url),'utf8');
 const W='10000000-0000-0000-0000-000000000001',U='20000000-0000-0000-0000-000000000001',T='30000000-0000-0000-0000-000000000001',T2='30000000-0000-0000-0000-000000000002';
 const row=(id,body,direction='outgoing',status='sent')=>({id,direction,body,status,created_at:'2026-01-01T12:00:00Z'});
-function setup(){
+function setup(workspace=W){
  const els=new Map(ids.map(id=>[id,new El(id==='messenger-history'?'ul':['inbox-label-filter','inbox-label-editor','messenger-application'].includes(id)?'select':'div')]));
  els.get('inbox-label-filter').value='all';els.get('inbox-link').append(new El('summary'));const detail=els.get('messenger-detail');detail.append(els.get('messenger-history'));
  const win={matchMedia:()=>({matches:false})};
  const document={getElementById:id=>id==='cl360-compose-body'?detail.querySelector('textarea'):els.get(id),createElement:t=>new El(t),querySelectorAll:()=>[]};
  function Option(name,value){const e=new El('option',name);e.value=value;return e;}
  const v={window:win,document,Option,Event:class{constructor(type){this.type=type}},crypto:{randomUUID},setInterval:()=>1,clearInterval:()=>{},Date,Intl,console};vm.createContext(v);vm.runInContext(file('messenger-composer.js'),v);vm.runInContext(file('messenger.js'),v);
- let ctx={workspace:W,user:U,role:'recruiter',active:true},responses=0,listReads=0,historyReads=0,linkReads=0,fail=false,permission=true,send=deferred(),holdList=null;
- let thayResponse=null;let rows=[row('before','Respuesta QA'),row('in','Pregunta QA','incoming','received')];let threads=[{id:T,display_name:'Candidato sintético',last_message_at:'2026-01-01T12:00:00Z',last_message_preview:'Pregunta QA'},{id:T2,display_name:'Segundo sintético',last_message_preview:'QA'}];
+ let ctx={workspace,user:U,role:'recruiter',active:true},responses=0,listReads=0,historyReads=0,linkReads=0,fail=false,permission=true,send=deferred(),holdList=null;
+ let thayResponse=null,resumeCalls=[],resumeAllowed=true;let rows=[row('before','Respuesta QA'),row('in','Pregunta QA','incoming','received')];let threads=[{id:T,display_name:'Candidato sintético',last_message_at:'2026-01-01T12:00:00Z',last_message_preview:'Pregunta QA'},{id:T2,display_name:'Segundo sintético',last_message_preview:'QA'}];
  const rpc=async(name,args)=>{if(name==='cl360_saas_messenger_my_inbox'){if(!args.p_conversation){listReads++;const result=threads.slice(),hold=holdList;holdList=null;if(hold)await hold.promise;return {data:result}}historyReads++;if(fail)return {error:{code:fail}};return {data:rows.slice()};}
  if(name==='cl360_saas_messenger_thay_states')return thayResponse??{error:true};
+ if(name==='cl360_thay_resume_conversation'){resumeCalls.push(args);if(!resumeAllowed)return {data:false};thayResponse={data:{workspace_id:workspace,recruiter_id:U,supported:true,states:[{conversation_id:T,state:'active'},{conversation_id:T2,state:'human'}]}};return {data:true};}
  if(name==='cl360_saas_my_conversation_labels')return {data:{workspace_id:ctx.workspace,recruiter_id:ctx.user,channel:'messenger',labels:[]}};
  if(name==='cl360_saas_messenger_application_link'){linkReads++;return {data:{application_id:null}};}throw Error(name);};
  const transport=async(action,args)=>{if(action==='availability')return {canSend:permission,windowClosesAt:new Date(Date.now()+3600000).toISOString(),scopeClosesAt:new Date(Date.now()+3600000).toISOString(),operatorMode:'GC_STAFF'};responses++;return send.promise};
  const panel=win.cl360SaasMessenger.mount(()=>ctx,rpc,()=>[],()=>{},transport,()=>{});panel.enter();
- return {els,detail,panel,setThay:v=>thayResponse=v,rows:()=>rows,setRows:r=>rows=r,setFail:v=>fail=v,setScope:r=>ctx=r,setPermission:v=>permission=v,setThreads:v=>threads=v,delayList:()=>holdList=deferred(),newSend:()=>send=deferred(),resolve:x=>send.resolve(x),counts:()=>({responses,listReads,historyReads,linkReads}),history:els.get('messenger-history'),open:i=>els.get('messenger-threads').querySelectorAll('button')[i].emit('click'),form:()=>detail.querySelector('form'),box:()=>detail.querySelector('textarea'),btn:()=>detail.querySelector('button'),refresh:()=>els.get('messenger-refresh').emit('click')};
+ return {els,detail,panel,resumeCalls,setResumeAllowed:v=>resumeAllowed=v,setThay:v=>thayResponse=v,rows:()=>rows,setRows:r=>rows=r,setFail:v=>fail=v,setScope:r=>ctx=r,setPermission:v=>permission=v,setThreads:v=>threads=v,delayList:()=>holdList=deferred(),newSend:()=>send=deferred(),resolve:x=>send.resolve(x),counts:()=>({responses,listReads,historyReads,linkReads}),history:els.get('messenger-history'),open:i=>els.get('messenger-threads').querySelectorAll('button')[i].emit('click'),form:()=>detail.querySelector('form'),box:()=>detail.querySelector('textarea'),btn:()=>detail.querySelector('button'),refresh:()=>els.get('messenger-refresh').emit('click')};
 }
 let n=0;const check=(x,l)=>{assert(x,l);n++;console.log('PASS '+l)};
 async function ready(s){await flush();await s.open(0);await flush();}
@@ -90,3 +91,8 @@ await type(urgent,'Mi borrador previo');await urgent.els.get('inbox-andy-use').e
 await type(urgent,'');await urgent.els.get('inbox-andy-use').emit('click');await flush();check(urgent.box().value.includes('Voy a confirmar esa información')&&urgent.counts().responses===0,'ANDY inserts editable draft but never dispatches');
 urgent.setThay({data:{workspace_id:W,recruiter_id:U,supported:true,states:[{conversation_id:T,state:'human'}]}});await urgent.refresh();await flush();check(urgent.els.get('inbox-andy-assist').hidden&&urgent.box().value.includes('Voy a confirmar'),'confirmed handoff hides urgent card and preserves draft');
 console.log('PASS '+n+' chat/status/ANDY synthetic tests');
+
+const CL='c7ab2a78-08e0-4a29-8a3b-fadaf244002f';const rs=setup(CL);await ready(rs);
+rs.setThay({data:{workspace_id:CL,recruiter_id:U,supported:true,states:[{conversation_id:T,state:'human'},{conversation_id:T2,state:'human'}]}});await rs.refresh();await flush();
+const re=rs.els.get('inbox-thay-resume');check(!re.hidden&&!re.disabled,'show resume for selected human-held CL360 Messenger');await type(rs,'Mi borrador');await re.emit('click');check(rs.resumeCalls.length===0&&rs.box().value==='Mi borrador','draft protected before return');await type(rs,'');rs.setResumeAllowed(false);await re.emit('click');await flush();check(rs.resumeCalls.length===1&&rs.els.get('inbox-thay-detail').textContent==='THAY OFF · humano'&&!re.hidden,'denial leaves human control');rs.setResumeAllowed(true);await re.emit('click');await flush();check(rs.resumeCalls.length===2&&rs.resumeCalls.at(-1).p_workspace===CL&&rs.resumeCalls.at(-1).p_conversation===T,'resume only selected workspace/thread');check(re.hidden&&rs.els.get('inbox-thay-detail').textContent==='THAY ON'&&rs.counts().responses===0,'verified return without sending/replay');check(indicator.els.get('inbox-thay-resume').hidden,'non-CL360 scope never shows button');
+console.log('PASS '+n+' synthetic including resume control');
