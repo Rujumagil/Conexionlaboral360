@@ -3,14 +3,14 @@ import {classify as classifyThay} from "../eterni/dialogo.mjs?v=clab360-1";
 import {mobilityQuestion,mobilitySummary} from "../../assets/cl360-mobility.mjs?v=mobility2";
 const q=(key,question,options)=>({key,question,options});
 export function questions(job){
- const noExperience=/no se requiere experiencia|experiencia no necesaria/i.test(job.confirmedRequirements);
+ const noExperience=/no se requiere experiencia|experiencia no necesaria|sin experiencia/i.test(job.confirmedRequirements);
  return [
  {...q("traslado",mobilityQuestion(job),mobilitySummary(job.mobility).thursdayReview||mobilitySummary(job.mobility).ownReview?[["revisar","Continuar y validar el traslado en entrevista"]]:[["si","Sí, puedo trasladarme"],["revisar","Necesito revisar el traslado"]]),...(mobilitySummary(job.mobility).thursdayReview||mobilitySummary(job.mobility).ownReview?{mandatoryReview:true}:{})},
  q("experiencia",(noExperience?"Aquí no se requiere experiencia previa. Aun así, ":"")+ "¿Tienes experiencia relacionada con el puesto de "+job.name.toLocaleLowerCase("es-MX")+"?",[["si","Sí, tengo experiencia"],["no","Aún no tengo experiencia"],["comentar","Prefiero comentarlo con CLab360"]]),
  q("disponibilidad","El horario publicado es: "+job.confirmedShift+" ¿Puedes cubrirlo?",[["disponible","Tengo disponibilidad"],["confirmar","Necesito confirmar el horario"]]),
  {...q("estudios","Estos son los requisitos publicados: "+job.confirmedRequirements+" ¿Cumples con la escolaridad indicada?",[["si","Sí, cumplo la escolaridad"],["revisar","Necesito confirmarla"]]),requirements:job.confirmedRequirements},
  ...(job.reference==="CL-101"?[q("licencia","¿Cuentas con la licencia E vigente y la antigüedad indicada? Solo confirma si la tienes; no compartas números ni documentos.",[["si","Sí, cumplo"],["revisar","Necesito confirmarlo"]])]:[]),
- q("documentacion","¿Tienes lista la documentación laboral para presentarla directamente al reclutador en la entrevista presencial?",[["completa","Sí, la tengo lista"],["revisar","Me falta revisar algún documento"]]),
+ q("documentacion",/^CL-1(2[89]|3[0-6])$/.test(job.reference)?"Sanmina requiere llevar físicamente INE original vigente, CURP, NSS oficial reciente, Constancia de Situación Fiscal 2026, acta de nacimiento, comprobantes de domicilio y estudios, y estado de cuenta bancario reciente. Carta de retención Infonavit solo si aplica. ¿Tienes los ocho documentos listos? Si falta alguno no podrás recibir cita ni pase hasta completarlos. No envíes datos ni archivos.":"¿Tienes lista la documentación laboral para presentarla directamente al reclutador en la entrevista presencial?",[["completa","Sí, la tengo lista"],["revisar","Me falta revisar algún documento"]]),
  q("cv","¿Tienes tu CV listo para mostrarlo presencialmente si te lo solicitan? No lo envíes por aquí.",[["si","Sí, lo tengo"],["preparar","Necesito prepararlo"]])];
 }
 export function interpret(question,raw,choice=false){
