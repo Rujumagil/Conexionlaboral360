@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('..',import.meta.url));
+const pages=['vacantes/postular/index.html','vacantes/eterni/index.html','asistente/index.html','vacantes/qualtia/index.html','vacantes/liverpool/index.html'];
+const required={
+ 'vacantes/postular/index.html':['history','options','composer','answer','progress-bar','consent-link','status'],
+ 'vacantes/eterni/index.html':['history','options','composer','answer','progress-bar','status','guided-pilot','consent','contact'],
+ 'asistente/index.html':['messages','controls','question-form','candidate-question','progress','steps','fly-consent','legacy-mode'],
+ 'vacantes/qualtia/index.html':['thay-history','thay-options','thay-composer','thay-answer','thay-progress','qual-status','qual-form','qual-fields','qual-send'],
+ 'vacantes/liverpool/index.html':['thay-history','thay-options','thay-composer','thay-answer','thay-progress','qual-status','qual-form','qual-fields','qual-send']
+};
+const read=p=>readFileSync(resolve(root,p),'utf8');
+test('five real public conversation entry points use the same premium asset and avatar, not duplicate themes',()=>{
+ let avatar;
+ for(const path of pages){const s=read(path);assert.match(s,/class="premium-interview/);assert.match(s,/href="[^"]*assets\/cl360-thay-chat\.css\?v=unified1"/);const href=s.match(/href="([^"]*cl360-thay-chat\.css)\?v=unified1"/)[1];assert.equal(resolve(root,dirname(path),href),resolve(root,'assets/cl360-thay-chat.css'));assert(existsSync(resolve(root,dirname(path),href)));
+ const image=s.match(/<span class="thay-avatar"[^>]*>.*?<\/span>/s)?.[0];assert(image,path);if(!avatar)avatar=image;else assert.equal(image,avatar,path);
+ const markup=s.replace(/<script[^>]*>[\s\S]*?<\/script>/g,"").replace(/<style[^>]*>[\s\S]*?<\/style>/g,"");const ids=[...markup.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length,path);for(const id of required[path])assert(ids.includes(id),path+' lost '+id);
+ }
+});
+test('legacy exact-vacancy guard and specialized availability gates remain; disabled routes do not become active via style',()=>{
+ const legacy=read('asistente/index.html');assert.match(legacy,/resolveThayJob\(await fetchLegacyJobs\(\),requested\)/);assert.match(legacy,/if\(!scoped\)\{await stage\("thayUnavailable"/);assert.match(legacy,/href="\.\.\/vacantes\/#vacantes"/);assert.match(legacy,/selected=scoped;jobs=\[scoped\]/);
+ for(const folder of ['qualtia','liverpool']){const s=read('vacantes/'+folder+'/index.html');assert.match(s,/Las postulaciones aún no están habilitadas/);assert.match(s,/<section id="thay-chat"[^>]* hidden>/);assert.match(s,/<form id="qual-form"[^>]* hidden>/);assert.match(s,/id="qual-fields" disabled/);assert.match(s,/name="consent" type="checkbox" required/);}
+});
