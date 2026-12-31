@@ -26,6 +26,7 @@ function mount(context,rpc,actions){
  function paintChips(active,closed){for(const b of chips?.querySelectorAll('button[data-vacancy-state]')||[]){const key=b.dataset.vacancyState;b.setAttribute('aria-pressed',String(key===status.value));const count=b.querySelector('[data-vacancy-count]');if(count)count.textContent=String(key==='active'?active:key==='closed'?closed:active+closed);}}
  const dossierHost=el('section');dossierHost.hidden=true;summary.after(dossierHost);
  const dossierStudio=window.cl360VacancyDossiers?.mount(dossierHost,context,rpc);
+ const conectalenHost=el('section');conectalenHost.hidden=true;summary.after(conectalenHost);const conectalenReview=window.cl360ConectalenReview?.mount(conectalenHost,context,rpc);
  const staffingHost=el('section');staffingHost.hidden=true;staffingHost.className='staffing-coverage';summary.before(staffingHost);
  async function readStaffing(n,c){
   if(c.workspace!==window.cl360Staffing?.gcWorkspace)return;
@@ -47,7 +48,7 @@ function mount(context,rpc,actions){
    };
   }catch{}
  }
- function reset(){dossierStudio?.reset();gen++;result=null;page=0;visibleRows=[];root.replaceChildren();paintPage();staffingHost.hidden=true;staffingHost.replaceChildren();summary.replaceChildren();filters.hidden=true;query.value='';status.value='all';notice.textContent='';}
+ function reset(){conectalenReview?.reset();dossierStudio?.reset();gen++;result=null;page=0;visibleRows=[];root.replaceChildren();paintPage();staffingHost.hidden=true;staffingHost.replaceChildren();summary.replaceChildren();filters.hidden=true;query.value='';status.value='all';notice.textContent='';}
  const same=(n,c)=>n===gen&&context()?.active&&context()?.workspace===c.workspace&&context()?.user===c.user;
  function action(label,path,call){const a=el('a',label);a.href=path;a.className='vacancy-action';a.onclick=e=>{if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();call()};return a}
  function metric(label,v,key){const n=el('article');n.append(icon(key),el('span',label),el('strong',int(v)?String(v):'Sin datos'));return n;}
@@ -78,7 +79,7 @@ function mount(context,rpc,actions){
   }
   if(!visible.length)root.append(el('li','No hay vacantes que coincidan con estos filtros.'));paintPage();
  }
- async function enter(){reset();const c=context(),n=gen;if(!c?.active||!c.workspace||!c.user||!Array.isArray(c.catalog))return;fallback(c);dossierStudio?.enter();void readStaffing(n,c);notice.textContent='Verificando plazas y resultados de tus vacantes…';
+ async function enter(){reset();const c=context(),n=gen;if(!c?.active||!c.workspace||!c.user||!Array.isArray(c.catalog))return;fallback(c);conectalenReview?.enter();dossierStudio?.enter();void readStaffing(n,c);notice.textContent='Verificando plazas y resultados de tus vacantes…';
   try{const r=await rpc('cl360_saas_my_vacancy_center',{p_workspace:c.workspace}),d=r.data;if(!same(n,c))return;if(r.error||!verify(d,c))throw Error();result=d;filters.hidden=false;render();}catch{if(same(n,c)){notice.textContent='No se pudo verificar el detalle de resultados. Las vacantes activas cargadas siguen disponibles.';}}
  }
  query.addEventListener('input',resetPage);status.addEventListener('change',resetPage);
