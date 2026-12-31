@@ -8,7 +8,7 @@ export function conectalenBoardJobs(rows,readyRefs=[]){
  return rows.flatMap(r=>{
   if(!r||typeof r!=='object'||Object.keys(r).length!==fields.length||!fields.every(k=>Object.hasOwn(r,k))||!known.has(r.ref)||rows.filter(x=>x?.ref===r.ref).length!==1
     ||!validText(r.title,120)||!validText(r.location,120)||!areas.has(r.area)||!validText(r.shift,500)||!validText(r.requirements,700)||!validText(r.duties,500)||typeof r.contact_ready!=='boolean')return [];
-  return [{slug:'cl360-vac-'+r.ref.slice(3),reference:r.ref,name:r.title,employer:'Rubén Martínez · Reclutamiento',zone:r.location,area:r.area,source:'cl360-confirmed-public',infoOnly:true,shift:r.shift,confirmedShift:r.shift,confirmedRequirements:r.requirements,confirmedBenefits:'Sueldo, prestaciones, disponibilidad y proceso se confirman con reclutamiento.',activities:[r.duties],contactReady:r.contact_ready,webReady:Array.isArray(readyRefs)&&readyRefs.includes(r.ref)}];
+  return [{slug:'cl360-vac-'+r.ref.slice(3),reference:r.ref,name:r.title,employer:'CLab360',zone:r.location,area:r.area,source:'cl360-confirmed-public',infoOnly:true,shift:r.shift,confirmedShift:r.shift,confirmedRequirements:r.requirements,confirmedBenefits:'Sueldo, prestaciones, disponibilidad y proceso se confirman con reclutamiento.',activities:[r.duties],contactReady:r.contact_ready,webReady:Array.isArray(readyRefs)&&readyRefs.includes(r.ref)}];
  });
 }
 export function conectalenMessengerFor(job,catalog){
@@ -17,7 +17,7 @@ export function conectalenMessengerFor(job,catalog){
 }
 export function conectalenWebFor(job,catalog){
  if(!job||!Array.isArray(catalog)||!catalog.includes(job)||catalog.filter(x=>x?.slug===job.slug).length!==1||job.source!=='cl360-confirmed-public'||job.webReady!==true||!known.has(job.reference)||job.slug!=='cl360-vac-'+job.reference.slice(3))return null;
- return {href:'./postular/?vacante='+encodeURIComponent(job.reference),team:'Rubén Martínez'};
+ return {href:'./postular/?vacante='+encodeURIComponent(job.reference),team:'CLab360'};
 }
 export async function fetchConectalenBoardListings(){
  try{
