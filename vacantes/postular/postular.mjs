@@ -1,5 +1,5 @@
-import {fetchConectalenBoardListings,conectalenWebFor} from "../../assets/cl360-board-conectalen.mjs?v=direct2";
-import {questions,interpret,replyToFaq} from "./dialogo.mjs?v=chat2";
+import {fetchConectalenBoardListings,conectalenWebFor} from "../../assets/cl360-board-conectalen.mjs?v=clab360-1";
+import {questions,interpret,replyToFaq} from "./dialogo.mjs?v=clab360-1";
 const $=id=>document.getElementById(id);
 const ref=new URL(location.href).searchParams.get("vacante"),endpoint="https://qwxydjotwhniahaovrff.supabase.co/functions/v1/cl360-conectalen-web-intake",key="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3",version="cl360-conectalen-web-v1";
 let job=null,qs=[],index=0,phase="loading",answers={},consent=false,name="",phone="",pending=null,busy=false,epoch=0;
@@ -18,23 +18,23 @@ function question(){
  say("THAY",q.question);
 }
 function askConsent(){
- phase="consent";say("THAY","Gracias por tus respuestas. ¿Autorizas el registro de tus respuestas, nombre y teléfono para que Rubén Martínez te contacte exclusivamente sobre esta vacante? Puedes leer el aviso de privacidad antes de decidir.");
+ phase="consent";say("THAY","Gracias por tus respuestas. ¿Autorizas el registro de tus respuestas, nombre y teléfono para que CLab360 te contacte exclusivamente sobre esta vacante? Puedes leer el aviso de privacidad antes de decidir.");
  configure({options:[["accept","Sí, autorizo el registro y contacto"],["decline","No autorizo"]],progress:"Autorización de privacidad",tip:"Todavía no se ha enviado ninguna respuesta ni dato personal."});
 }
 function contact(next){
  phase=next;
  if(next==="name"){say("THAY","Gracias por autorizarlo. ¿Cuál es tu nombre completo?");configure({input:true,label:"Nombre completo",placeholder:"Escribe tu nombre completo",max:120,progress:"Datos de contacto · 1 de 2",tip:"Solo guardaremos tu nombre cuando confirmes el envío."});}
- else{say("THAY","¿A qué teléfono de 10 dígitos puede contactarte Rubén Martínez?");configure({input:true,label:"Teléfono de contacto",placeholder:"Escribe tu teléfono",type:"tel",max:20,progress:"Datos de contacto · 2 de 2",tip:"Solo guardaremos tu teléfono cuando confirmes el envío."});}
+ else{say("THAY","¿A qué teléfono de 10 dígitos puede contactarte CLab360?");configure({input:true,label:"Teléfono de contacto",placeholder:"Escribe tu teléfono",type:"tel",max:20,progress:"Datos de contacto · 2 de 2",tip:"Solo guardaremos tu teléfono cuando confirmes el envío."});}
 }
 function review(){
- phase="review";say("THAY","Listo. Tengo tus respuestas y los datos de contacto. ¿Quieres enviar tu postulación a Rubén para revisión? La entrevista no garantiza contratación.");
+ phase="review";say("THAY","Listo. Tengo tus respuestas y los datos de contacto. ¿Quieres enviar tu postulación a CLab360 para revisión? La entrevista no garantiza contratación.");
  configure({options:[["submit","Enviar mi postulación"],["edit","Corregir datos de contacto"],["cancel","Cancelar sin enviar"]],primary:true,progress:"Confirmación final",tip:"Tus respuestas se convertirán en un resumen privado para revisión humana."});
 }
 function clear(){name="";phone="";answers={};consent=false;pending=null;$("answer").value="";$("website").value="";}
 function end(copy,kind="done"){clear();phase=kind;configure({progress:kind==="done"?"Entrevista finalizada":"Entrevista cerrada"});say("THAY",copy);$("input-area").hidden=true;}
 function start(){
  clear();index=0;answers={licencia:"no_aplica"};$("input-area").hidden=false;$("history").replaceChildren();
- say("THAY","¡Hola! Soy THAY. Te acompaño en tu preentrevista para "+job.name+". Puedes preguntarme sobre la vacante. Rubén revisará tu postulación personalmente.");question();
+ say("THAY","¡Hola! Soy THAY. Te acompaño en tu preentrevista para "+job.name+". Puedes preguntarme sobre la vacante. CLab360 revisará tu postulación.");question();
 }
 async function send(){
  if(!consent||!name||!phone||busy||!["review","uncertain"].includes(phase))return;
@@ -42,7 +42,7 @@ async function send(){
  busy=true;phase="sending";configure({progress:"Registrando…",tip:"Espera la confirmación."});status("Enviando tu postulación…");
  try{
   const r=await fetch(endpoint,{method:"POST",credentials:"omit",cache:"no-store",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify(pending),signal:AbortSignal.timeout(12500)});const x=await r.json().catch(()=>null);
-  if(r.status===202&&x?.ok===true){status("Postulación recibida por Rubén Martínez.");end("¡Gracias! Tu postulación fue recibida. Rubén Martínez revisará el resumen y, si corresponde, te contactará para dar seguimiento. No envíes documentos en línea.");return;}
+  if(r.status===202&&x?.ok===true){status("Postulación recibida por CLab360.");end("¡Gracias! Tu postulación fue recibida. CLab360 revisará el resumen y, si corresponde, te contactará para dar seguimiento. No envíes documentos en línea.");return;}
   if(r.status===409){status("La recepción se cerró.",true);end("Esta vacante ya no recibe postulaciones por aquí. Puedes consultar otras vacantes en la bolsa.","closed");return;}
   if(r.status===400){pending=null;name="";phone="";status("Revisa los datos de contacto.",true);say("THAY","Necesito que confirmes nuevamente los datos de contacto.");contact("name");return;}
   status(r.status===429?"Recepción temporalmente limitada. Intenta más tarde.":"No se pudo confirmar el registro.",true);
@@ -52,7 +52,7 @@ async function respond(raw,choice=false){
  if(busy)return;const value=String(raw??"").trim();if(!value)return;$("answer").value="";
  if(phase==="questions"){
   const current=qs[index],r=interpret(current,value,choice);
-  if(r.kind==="salary"){say("THAY","Rubén Martínez te confirmará el sueldo y las condiciones económicas. No quiero darte un dato sin confirmar.");say("THAY",current.question);return;}
+  if(r.kind==="salary"){say("THAY","CLab360 te confirmará el sueldo y las condiciones económicas. No quiero darte un dato sin confirmar.");say("THAY",current.question);return;}
   if(r.kind==="info"){say("THAY",replyToFaq(r.topic,job));say("THAY",current.question);return;}
   if(r.kind!=="value"){say("THAY","Para entenderte bien, elige la opción que mejor describa tu situación. No necesito datos personales ni documentos.");say("THAY",current.question);return;}
   const selected=current.options.find(x=>x[0]===r.value);if(!selected)return;
