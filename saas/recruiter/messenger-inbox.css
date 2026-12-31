@@ -35,3 +35,5 @@
 .inbox-response-window[data-window-state="blocked"],.inbox-response-window[data-window-state="closed"]{background:#f0f3f5;border-color:#c6d4dd;color:#4a6476!important}
 .inbox-response-window[data-window-state="checking"]{background:#edf3f7;border-color:#c6d8e5;color:#48657a!important}
 @media(max-width:660px){.inbox-contact-heading{gap:4px 6px}.inbox-response-window{font-size:.68rem!important;white-space:normal}}
+
+.inbox-thay-resume[hidden]{display:none!important}.inbox-thay-resume{margin:5px 0 0 6px;padding:6px 12px;border:1px solid #85cba0;border-radius:999px;background:#dff6e7;color:#135a34;font-size:.75rem;font-weight:800;cursor:pointer}.inbox-thay-resume:disabled{opacity:.5;cursor:not-allowed}.inbox-thay-resume-status{display:block;font-size:.75rem;line-height:1.35;color:#48657a;max-width:38rem}.inbox-thay-resume-status:empty{display:none}

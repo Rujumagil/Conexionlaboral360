@@ -27,7 +27,31 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  function statusBadge(id){const v=thayStates.get(id);if(!thaySupported||!v)return null;const b=text('small',thayLabels[v][0]);b.className='inbox-thay-badge';b.dataset.thayState=v;b.title=thayLabels[v][1];return b;}
  const followup=window.cl360MessengerFollowupReview?.create({scope:context,rpc,threads:()=>threads,selected:()=>selected,onUpdate:()=>{const top=list.scrollTop;renderList();list.scrollTop=top;}});
  const andyDraft='Gracias por tu pregunta. Voy a confirmar esa información de la vacante para darte una respuesta correcta por este medio.';
- function renderThayDetail(){followup?.render();const el=$('inbox-thay-detail');const v=selected&&thaySupported?thayStates.get(selected.id):null;
+ const resumeWorkspace='c7ab2a78-08e0-4a29-8a3b-fadaf244002f';
+ function renderResumeControl(){
+  const b=$('inbox-thay-resume'),s=context();
+  if(!b)return;
+  const show=!!(s?.workspace===resumeWorkspace&&selected&&!waSelected&&thaySupported&&thayStates.get(selected.id)==='human');
+  b.hidden=!show;b.disabled=!show||!detailReady||busy||labelBusy||!!activeTicket||!!composer?.isPending?.();
+ }
+ $('inbox-thay-resume')?.addEventListener('click',async()=>{
+  const b=$('inbox-thay-resume'),notice=$('inbox-thay-resume-status'),s=context(),r=selected,n=generation;
+  if(!s||!r||s.workspace!==resumeWorkspace||b.hidden||b.disabled||thayStates.get(r.id)!=='human'||!detailReady||busy||labelBusy||activeTicket||composer?.isPending?.())return;
+  if($('cl360-compose-body')?.value.trim()){notice.textContent='Termina tu borrador o bórralo antes de devolver el chat a THAY.';return;}
+  busy=true;controls();composer?.suspend('Devolviendo esta conversación a THAY…');notice.textContent='Verificando autorización…';
+  try{
+   const result=await rpc('cl360_thay_resume_conversation',{p_workspace:s.workspace,p_conversation:r.id});
+   if(!matches(n,s)||selected?.id!==r.id)return;
+   if(result?.error||result?.data!==true){notice.textContent='No se pudo reactivar THAY. El chat sigue en control humano; revisa permisos o mensajes pendientes.';return;}
+   const verified=await rpc('cl360_saas_messenger_thay_states',{p_workspace:s.workspace});
+   if(!matches(n,s)||selected?.id!==r.id)return;
+   const top=list.scrollTop;applyThay(verified,s);renderList();list.scrollTop=top;
+   const state=thaySupported?thayStates.get(r.id):null;
+   notice.textContent=state==='active'?'THAY reactivado. Continuará con el siguiente mensaje del candidato.':state&&state!=='human'?'Control devuelto; THAY continuará al recibir otro mensaje si el canal está disponible.':'Solicitud registrada; no se pudo confirmar el estado. Actualiza antes de intentar de nuevo.';
+  }catch{if(matches(n,s)&&selected?.id===r.id)notice.textContent='No se confirmó la reactivación. Actualiza el chat antes de intentarlo otra vez.';}
+  finally{if(matches(n,s)&&selected?.id===r.id){busy=false;controls();void composer?.recheck();}}
+ });
+ function renderThayDetail(){followup?.render();renderResumeControl();const el=$('inbox-thay-detail');const v=selected&&thaySupported?thayStates.get(selected.id):null;
   if(el){el.hidden=!v;el.textContent=v?thayLabels[v][0]:'';el.dataset.thayState=v||'';el.title=v?thayLabels[v][1]:'';}
   const assist=$('inbox-andy-assist'),suggestion=$('inbox-andy-proposal'),notice=$('inbox-andy-notice');
   if(assist){assist.hidden=v!=='urgent';if(suggestion)suggestion.textContent=v==='urgent'?andyDraft:'';if(notice&&v!=='urgent')notice.textContent='';}
@@ -49,7 +73,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  }
  async function refreshThay(){const s=context(),n=generation;if(!s||busy||labelBusy||thayFetching||!thaySupported)return;thayFetching=true;try{const result=await rpc('cl360_saas_messenger_thay_states',{p_workspace:s.workspace});if(!matches(n,s))return;if(applyThay(result,s)){const top=list.scrollTop;renderList();list.scrollTop=top;}}catch{if(matches(n,s)&&applyThay(null,s)){const top=list.scrollTop;renderList();list.scrollTop=top;}}finally{thayFetching=false;}}
  function setChannelChrome(isWhatsApp){const badge=$('inbox-contact-channel'),hint=$('inbox-send-hint');if(badge)badge.textContent=isWhatsApp?'WhatsApp · Solo lectura':'Messenger';if(hint)hint.textContent=isWhatsApp?'Envíos y respuestas de THAY desactivados.':'El envío de respuestas depende de la autorización del servidor y la ventana de Messenger.';}
- function resetDetail(){waSelected=null;setChannelChrome(false);if(chatOptions)chatOptions.hidden=false;linkPanel.hidden=!!context()?.mirrored;if(mobile.matches&&chatOptions)chatOptions.open=false;composer?.reset();if($('inbox-andy-notice'))$('inbox-andy-notice').textContent='';canonicalRows=[];activeTicket=null;labelBusy=false;labelEditor.value='';labelStatus.textContent='';linkPanel.open=false;layout.dataset.hasThread='false';$('inbox-empty').hidden=false;$('inbox-avatar').textContent='';selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');renderThayDetail();controls();}
+ function resetDetail(){if($('inbox-thay-resume-status'))$('inbox-thay-resume-status').textContent='';waSelected=null;setChannelChrome(false);if(chatOptions)chatOptions.hidden=false;linkPanel.hidden=!!context()?.mirrored;if(mobile.matches&&chatOptions)chatOptions.open=false;composer?.reset();if($('inbox-andy-notice'))$('inbox-andy-notice').textContent='';canonicalRows=[];activeTicket=null;labelBusy=false;labelEditor.value='';labelStatus.textContent='';linkPanel.open=false;layout.dataset.hasThread='false';$('inbox-empty').hidden=false;$('inbox-avatar').textContent='';selected=null;activeLink=null;busy=false;detailReady=false;detail.hidden=true;history.replaceChildren();choice.replaceChildren();confirmBox.checked=false;$('messenger-contact').textContent='';$('messenger-link-state').textContent='';detailStatus('');renderThayDetail();controls();}
  function reset(){followup?.reset();generation++;loading=null;inboxReady=false;pollFailed=false;sidebarSignature='';pollToken++;polling=false;if(listOptions)listOptions.open=false;if(thayTimer!==null)clearInterval(thayTimer);thayTimer=null;thayStates.clear();thaySupported=false;thayFetching=false;composer?.reset(true);tickets.clear();key=null;threads=[];waRows=[];waReady=false;channel='all';labelRows.clear();labelsReady=false;labelFilter.value='all';list.replaceChildren();$('messenger-search').value='';resetDetail();status('');renderChannel();}
  const labelValue=r=>labelRows.get(r?.id)?.label??null;
  const validTag=v=>v===null||typeof v==='string'&&Object.hasOwn(tags,v);
@@ -60,6 +84,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
   labelFilter.disabled=!labelsReady||!available;
  }
  function controls(){
+  renderResumeControl();
   $('inbox-back').disabled=busy||labelBusy;
   labelEditor.disabled=!labelsReady||!detailReady||busy||labelBusy;
   labelSave.disabled=labelEditor.disabled||!selected||(labelEditor.value||null)===labelValue(selected);
