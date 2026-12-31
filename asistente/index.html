@@ -45,12 +45,12 @@ header{background:var(--dark);color:#fff}.head{max-width:1080px;margin:auto;min-
 @media(max-width:600px){.chat>.question-form{padding:12px 14px}}
 .compact-chat{background:#fff}.compact-chat .container{padding:0;max-width:840px}.compact-chat .chat{border-radius:16px;box-shadow:none}.compact-chat .chat-head{padding:12px 15px}.compact-chat .chat-head strong:before{content:"A";display:inline-grid;place-items:center;background:#ffce35;color:#092645;width:32px;height:32px;border-radius:50%;margin-right:8px}.compact-chat .messages{background:#edf3f7;min-height:180px;max-height:360px;padding:14px}.compact-chat .bubble{padding:10px 13px;margin-bottom:9px}.compact-chat .bubble.assistant{background:#fff}.compact-chat .controls{padding:10px 14px}.compact-chat .question-form{padding:10px 14px}.compact-chat .question-row{flex-direction:row;align-items:center}.compact-chat .question-row .action{width:auto;border-radius:22px}.compact-chat .question-row .field{border-radius:22px}.compact-chat .notice{padding:0 12px;margin:10px auto;font-size:.74rem}.compact-chat .footnote{font-size:.75rem}.compact-chat .choice-label{font-size:.72rem}@media(max-width:600px){.compact-chat .chat{border-radius:0}.compact-chat .messages{max-height:46dvh;min-height:160px}.compact-chat .steps{font-size:.7rem}.compact-chat .chat-head small{font-size:.68rem}}
 </style>
-<link rel="stylesheet" href="../vacantes/eterni/postulacion.css?v=mobile2"><link rel="stylesheet" href="../assets/cl360-thay-chat.css?v=unified1">
+<link rel="stylesheet" href="../vacantes/eterni/postulacion.css?v=mobile2"><link rel="stylesheet" href="../assets/cl360-thay-chat.css?v=candidate2">
 </head>
 <body class="premium-interview legacy-interview">
 <header class="site-head"><div class="site-head-inner"><a class="brand" href="../"><img src="../assets/logo-oficial.svg" alt="" width="32" height="32"><span>Conexión Laboral <strong>360</strong></span></a><a id="back" class="back-link" href="../vacantes/#vacantes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7-5 5 5 5"/></svg> Vacantes</a></div></header>
 <main class="container interview-shell">
-<aside class="intro vacancy-card"><div class="vacancy-main"><div class="hero-top"><p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Oportunidad laboral</p><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12a19 19 0 0 0 18 0M10 14h4"/></svg></span></div><h1>Encontremos una oportunidad para ti</h1><p class="job-meta">Cuéntame qué trabajo buscas. Podemos platicar, revisar vacantes y avanzar a tu ritmo.</p><div id="legacy-recruiter" class="vacancy-footer" hidden><span class="recruiter"><span class="recruiter-initial" aria-hidden="true">AA</span><span><small>Reclutadora asignada</small><strong>Astrid Araiza</strong></span></span><span class="direct-label">G&amp;C Seguridad Privada</span></div></div></aside>
+<aside class="intro vacancy-card"><div class="vacancy-main"><div class="hero-top"><p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Oportunidad laboral</p><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12a19 19 0 0 0 18 0M10 14h4"/></svg></span></div><h1>Encontremos una oportunidad para ti</h1><p class="job-meta">Cuéntame qué trabajo buscas. Podemos platicar, revisar vacantes y avanzar a tu ritmo.</p><div id="legacy-recruiter" class="vacancy-footer" hidden><span class="recruiter"><span class="recruiter-initial" aria-hidden="true">AA</span><span><small>Reclutadora asignada</small><strong>Astrid Araiza</strong></span></span><span class="direct-label">G&amp;C Seguridad Privada</span></div></div><section id="gc-condition" class="vacancy-description" hidden><p class="job-meta" style="color:var(--ink);margin:12px 0">Sueldo y bonos: se confirman en entrevista con Astrid.</p><details id="gc-details"><summary><strong>Detalles de la vacante</strong></summary><div class="detail-content"><h3>Turno</h3><p>Confirma el turno exacto con reclutamiento.</p><h3>Actividades</h3><p id="gc-activities"></p></div></details></section></aside>
 <section class="chat chat-card" aria-label="Entrevista inicial de reclutamiento">
 <div class="chat-head thay-chat-header"><span class="thay-avatar" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13a7 7 0 0 1 7-7h8a7 7 0 0 1 7 7v10a7 7 0 0 1-7 7h-4l-6 5v-5a7 7 0 0 1-5-7Z"/><path d="M15 15h10M20 15v11"/><path d="M30 5v5M27.5 7.5h5"/></svg></span><div class="chat-brand"><strong>ANDY</strong><small>Tu asistente de reclutamiento</small></div><span class="online"><span aria-hidden="true"></span><span id="legacy-mode" class="legacy-mode-text">Atención virtual</span></span></div>
 <div class="journey"><span class="steps" id="steps">Inicio</span><div class="progress" aria-hidden="true"><span id="progress" style="width:0%"></span></div></div>
@@ -83,7 +83,7 @@ if(thayMode){
  document.body.classList.add("thay-mode");
  document.querySelector(".intro h1").textContent="Hablemos de tu vacante";
  document.querySelector(".intro p.job-meta").textContent="Revisa el puesto elegido y completa tu preentrevista. La decisión final la toma el equipo de reclutamiento.";
- $("question-help").textContent="Puedes preguntar por la vacante elegida. No escribas datos personales en este cuadro.";
+ $("question-help").textContent="Puedes preguntar por la vacante o responder. No escribas datos personales ni documentos en este cuadro.";
  $("fly-consent").checked=false;
  $("fly-consent-wrap").hidden=true;
  $("fly-consent-wrap").style.display="none";
@@ -105,7 +105,7 @@ function bubble(text,who="assistant"){
  }
  if(thayMode&&who==="assistant")captureThayTurn("fly",text);
  const label=document.createElement("span");label.className="who thay-role";label.textContent=who==="assistant"?assistantName:"Tú";
- el.append(label,document.createTextNode(text));$("messages").append(el);scrollChat();return el;
+ el.append(label,document.createTextNode(text));$("messages").append(el);if(thayMode)while($("messages").children.length>30)$("messages").firstElementChild.remove();scrollChat();return el;
 }
 function captureThayTurn(role,text){
  if(!thayMode||!["choose","experience","details","availability","zone"].includes(phase)||typeof text!=="string"||!text.trim()||thayWebTranscript.length>=16)return;
@@ -114,9 +114,9 @@ function captureThayTurn(role,text){
 }
 function say(text){if(thayMode)captureThayTurn("candidate",text);else bubble(text,"candidate");}
 function setPhase(stage){
- phase=stage;version++;$("controls").replaceChildren();if(thayMode)$("messages").replaceChildren();
- const progress={loading:0,introName:0,introPhone:0,choose:0,experience:15,details:30,availability:45,zone:60,contact:75,review:90,done:100};
- const titles={loading:"Bienvenida",introName:"Presentación",introPhone:"Contacto opcional",choose:"Elegir vacante",experience:"Conociéndote",details:"Tu experiencia",availability:"Disponibilidad",zone:"Tu zona",contact:"Datos de contacto",review:"Confirmación",done:"Registro listo"};
+ phase=stage;version++;$("controls").replaceChildren();if(thayMode&&["loading","done"].includes(stage))$("messages").replaceChildren();
+ const progress={loading:0,introName:0,introPhone:0,choose:0,experience:15,details:30,availability:45,zone:60,thayPermission:68,thayName:76,contact:85,review:90,done:100};
+ const titles={loading:"Bienvenida",introName:"Presentación",introPhone:"Contacto opcional",choose:"Elegir vacante",experience:"Conociéndote",details:"Tu experiencia",availability:"Disponibilidad",zone:"Tu zona",thayPermission:"Privacidad",thayName:"Tu nombre",contact:"Datos de contacto",review:"Confirmación",done:"Registro listo"};
  $("progress").style.width=(progress[stage]??0)+"%";$("steps").textContent=titles[stage]||"Conversación";
 }
 function typing(){
@@ -124,7 +124,7 @@ function typing(){
  const name=document.createElement("span");name.className="who thay-role";name.textContent=assistantName;
  const dots=document.createElement("span");dots.className="typing-dots";
  for(let i=0;i<3;i++){const dot=document.createElement("i");dots.append(dot);}
- el.append(name,dots);$("messages").append(el);scrollChat();return el;
+ el.append(name,dots);$("messages").append(el);if(thayMode)while($("messages").children.length>30)$("messages").firstElementChild.remove();scrollChat();return el;
 }
 function reply(text,token=version){
  return new Promise(resolve=>{
@@ -218,8 +218,8 @@ async function fetchThayJob(){
   selected=scoped;jobs=[scoped];
   document.querySelector(".intro h1").textContent=scoped.title;
   document.querySelector(".intro p.job-meta").textContent=scoped.location;
-  $("legacy-recruiter").hidden=false;
-  await stage("choose","Hola, soy THAY. Elegiste "+scoped.title+" en "+scoped.location+", con G&C Seguridad Privada. Puedo contarte sobre este puesto o empezar tu preentrevista.",()=>{
+  $("legacy-recruiter").hidden=false;$("gc-condition").hidden=false;$("gc-activities").textContent=scoped.activities.join(" ");$("gc-details").open=window.matchMedia("(min-width:900px)").matches;
+  await stage("choose","Hola, soy THAY. Elegiste "+scoped.title+" en "+scoped.location+", con G&C Seguridad Privada. Antes de empezar, Astrid confirma el sueldo y el turno exacto. Puedes consultar las actividades o comenzar tu preentrevista.",()=>{
    option("Empezar preentrevista",askExperience,"gold");
    option("Conocer las actividades",()=>reply(thayAnswer("actividades")));
    option("Volver a la bolsa",showJobs);
@@ -244,13 +244,13 @@ async function askThayName(){
  await stage("thayName","¿Cómo te llamas? Si quieres, puedes agregar tu apellido.",()=>{
   const input=document.createElement("input");input.className="field";input.autocomplete="name";input.maxLength=120;input.placeholder="Tu nombre";input.setAttribute("aria-label","Tu nombre");input.value=answers.name;
   $("controls").append(input);const error=errorLine();
-  option("Continuar",()=>{const name=recognizeIntroductionName(input.value);if(!name){error.textContent="Escribe tu nombre para continuar.";input.focus();return;}answers.name=name;void askThayPermission();},"gold");
+  option("Continuar",()=>{const name=recognizeIntroductionName(input.value);if(!name){error.textContent="Escribe tu nombre para continuar.";input.focus();return;}answers.name=name;void askContact();},"gold");
  });
 }
 async function askThayPermission(){
- await stage("thayPermission","Gracias, "+firstName()+". ¿Estás de acuerdo en que compartamos tus datos con el reclutador asignado para que te contacte solo por esta vacante?",()=>{
+ await stage("thayPermission","Antes de pedir tu nombre o teléfono, ¿autorizas que el reclutador asignado use tus respuestas y datos de contacto solo por esta vacante?",()=>{
   const privacy=document.createElement("a");privacy.href="../aviso-candidatos.html";privacy.target="_blank";privacy.rel="noopener noreferrer";privacy.textContent="Ver aviso de privacidad";privacy.className="action secondary";$("controls").append(privacy);
-  option("Sí, autorizo el contacto",()=>{thayConsent=true;return askContact();},"gold");
+  option("Sí, autorizo el contacto",()=>{thayConsent=true;return askThayName();},"gold");
   option("Prefiero no compartir mi teléfono",()=>{
    thayConsent=false;answers.phone="";
    return stage("thayNoPhone","Está bien. Puedes seguir consultando esta vacante sin teléfono. El formulario de esta vacante requiere un número para enviar la postulación al equipo; no se registró nada.",()=>{
@@ -301,7 +301,7 @@ async function askExperience(){
  if(thayMode&&!selected)return;
  await stage("experience","¡Vamos! Cuéntame, ¿has trabajado antes en algo parecido? Si no, podemos seguir sin problema.",()=>{
   [["Sí, tengo experiencia","si"],["Aún no","no"],["Prefiero comentarlo","prefiero_comentarlo"]].forEach(([text,value])=>
-   option(text,()=>{answers.experience_level=value;say(text);askDetails();})
+   option(text,()=>{answers.experience_level=value;say(text);if(thayMode)bubble(text,"candidate");askDetails();})
   );
  });
 }
@@ -318,6 +318,7 @@ async function askDetails(){
    if(value.length<2){error.textContent="Cuéntame un poco más para seguir.";input.focus();return;}
    answers.experience=value;say(value);askAvailability();
   },"gold");
+   if(thayMode)option("Prefiero comentarlo en la entrevista",()=>{answers.experience="Prefiere comentar su experiencia con reclutamiento.";say(answers.experience);askAvailability();});
   input.focus({preventScroll:true});
  });
 }
@@ -325,7 +326,7 @@ async function askAvailability(){
  const response=answers.experience_level==="si"?"Gracias por contarme.":"Gracias por compartirlo conmigo.";
  await stage("availability",thayMode?response+" ¿Tienes disponibilidad de horario o prefieres confirmarla con RH? El turno exacto está por confirmar.":response+" El horario anunciado es "+selected.shift+". ¿Cómo te quedaría? Si no te acomoda, Astrid puede revisar otras opciones contigo.",()=>{
   (thayMode?[["Tengo disponibilidad","si"],["Tengo horarios limitados","no"],["Necesito revisarlo","consultar"]]:[["Me funciona el turno","si"],["Por ahora no puedo","no"],["Necesito revisarlo","consultar"]]).forEach(([text,value])=>
-   option(text,()=>{answers.availability=value;say(text);askZone();})
+   option(text,()=>{answers.availability=value;say(text);if(thayMode)bubble(text,"candidate");askZone();})
   );
  });
 }
@@ -337,7 +338,7 @@ async function askZone(){
   const input=document.createElement("input");input.className="field";input.type="text";input.maxLength=120;
   input.placeholder="Ej. Zapopan, Tlaquepaque, Centro…";input.value=answers.preferred_zone;$("controls").append(input);
   option("Continuar",()=>{
-   answers.preferred_zone=input.value.trim();say(answers.preferred_zone||"No tengo una zona preferida.");(thayMode?askThayName:askContact)();
+   answers.preferred_zone=input.value.trim();say(answers.preferred_zone||"No tengo una zona preferida.");(thayMode?askThayPermission:askContact)();
   },"gold");
   input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("controls").querySelector("button.action.gold").click();}});
  });
@@ -379,6 +380,7 @@ async function askReview(){
    $("controls").append(chatNote);
    option("Enviar y seguir por chat",()=>{answers.liveChatConsent=true;answers.historyConsent=thayWebTranscript.length>0;return submit();});
    option("Quiero corregir mis datos",askContact);
+   option("Revisar respuestas",()=>{answers.experience_level="";answers.experience="";answers.availability="";answers.preferred_zone="";answers.name="";answers.phone="";answers.consent=false;thayConsent=false;thayWebTranscript.length=0;$("messages").replaceChildren();return askExperience();});
   });
   return;
  }
@@ -563,7 +565,21 @@ async function referToAstrid(){
  else if(!selected)option("Seguir viendo vacantes",showJobs);
 }
 async function handleNaturalMessage(message){
- if(thayMode){await reply(thayAnswer(message));return;}
+ if(thayMode){
+  const q=normalizeQuestion(message);
+  const safe=!/[?¿@]|\d(?:[ .()-]*\d){6,}|https?:|\b(pero|aunque|quizas|tal vez|depende|no se)\b/.test(q);
+  let choice=null;
+  if(safe&&phase==="experience"){
+   if(/^(no|aun no|todavia no|no tengo experiencia|sin experiencia|es mi primer empleo)[.!]?$/.test(q))choice="Aún no";
+   else if(/^(si|si tengo experiencia|tengo experiencia|he trabajado de guardia|he trabajado en seguridad)[.!]?$/.test(q))choice="Sí, tengo experiencia";
+  }else if(safe&&phase==="availability"){
+   if(/^(si|si tengo disponibilidad|tengo disponibilidad|puedo trabajar|puedo rolar turnos)[.!]?$/.test(q))choice="Tengo disponibilidad";
+   else if(/^(no|no puedo|tengo horarios limitados)[.!]?$/.test(q))choice="Tengo horarios limitados";
+   else if(/^(necesito revisarlo|necesito confirmar el horario)[.!]?$/.test(q))choice="Necesito revisarlo";
+  }
+  if(choice){const button=[...$("controls").querySelectorAll("button")].find(x=>x.textContent===choice);if(button){button.click();return;}}
+  await reply(thayAnswer(message));return;
+ }
  const q=normalizeQuestion(message);
  const published=phase==="loading"?null:publishedJobReply(message);
  if(published){
