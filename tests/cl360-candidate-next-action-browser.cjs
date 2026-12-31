@@ -11,7 +11,7 @@ const JS=path.resolve(__dirname,'../saas/recruiter/candidate-workbench.js');
  const rows=inputs.map(([id,stage,,])=>({id,stage,version:1,updated_at:recent}));
  const data={workspace_id:'ws',recruiter_id:'u',as_of:now,rows:inputs.filter(x=>x[0]!=='missing').map(([id,stage,activity_at,due_at,interview_at])=>({id,stage,activity_at,due_at,interview_at,version:id==='mismatch'?2:1}))};
  let scope={user:'u',workspace:'ws',rows},mode='success',pending;
- const rpc=async()=>mode==='success'?{data}:mode==='error'?{error:1}:await new Promise(resolve=>pending=resolve);
+ const rpc=async name=>name==='cl360_candidate_delivery_quality_queue'?{error:1}:mode==='success'?{data}:mode==='error'?{error:1}:await new Promise(resolve=>pending=resolve);
  let w,visible,opened=0;const redraw=()=>{visible=w.list(scope.rows,scope.rows,'').rows.map(r=>r.id);};
  w=window.cl360CandidateWorkbench.mount(()=>scope,rpc,redraw,()=>opened++);
  await w.load();
