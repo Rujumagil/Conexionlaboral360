@@ -1,6 +1,6 @@
-import {fetchEterniFreelanceListings} from "../../assets/cl360-board-eterni-freelance.mjs?v=eterni-8-v1";
-import {mountGuided} from "./guided-interview.mjs?v=approved-pilot1";
-import {steps,classify} from "./dialogo.mjs?v=eterni-8-v1";
+import {fetchEterniFreelanceListings} from "../../assets/cl360-board-eterni-freelance.mjs?v=clab360-1";
+import {mountGuided} from "./guided-interview.mjs?v=clab360-1";
+import {steps,classify} from "./dialogo.mjs?v=clab360-1";
 const $=id=>document.getElementById(id);
 const endpoint="https://qwxydjotwhniahaovrff.supabase.co/functions/v1/cl360-eterni-web-intake";
 const key="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3",version="eterni-freelance-web-v1";
@@ -20,13 +20,13 @@ async function respond(raw,choice=false){
  if(!ready||busy||!String(raw).trim())return;
  const q=qs[index];const result=classify(q||{key:"done",options:[]},raw,choice);$("answer").value="";
  if(result.kind==="salary"){
-  busy=true;try{const r=await api({action:"salary",ref});say("THAY",r.data?.ok===true&&typeof r.data.answer==="string"?r.data.answer:"Por ahora Rubén Martínez deberá confirmarte el sueldo.");}catch{say("THAY","Por ahora Rubén Martínez deberá confirmarte el sueldo.");}finally{busy=false;}
+  busy=true;try{const r=await api({action:"salary",ref});say("THAY",r.data?.ok===true&&typeof r.data.answer==="string"?r.data.answer:"Por ahora CLab360 deberá confirmarte el sueldo.");}catch{say("THAY","Por ahora CLab360 deberá confirmarte el sueldo.");}finally{busy=false;}
  }else if(result.kind==="info"){
-  const topics={benefits:job.confirmedBenefits,shift:job.confirmedShift,requirements:job.confirmedRequirements,activities:job.activities.join(" "),zone:job.zone+", "+job.state,human:"Al terminar puedes autorizar el envío de la postulación para que Rubén Martínez te contacte."};
-  say("THAY",topics[result.topic]||"Rubén Martínez te confirmará ese dato.");
+  const topics={benefits:job.confirmedBenefits,shift:job.confirmedShift,requirements:job.confirmedRequirements,activities:job.activities.join(" "),zone:job.zone+", "+job.state,human:"Al terminar puedes autorizar el envío de la postulación para que CLab360 te contacte."};
+  say("THAY",topics[result.topic]||"CLab360 te confirmará ese dato.");
  }else if(q&&result.kind==="value"){
   answers[q.key]=result.value;say("Tú",q.options.find(x=>x[0]===result.value)[1]);index++;render();
-  say("THAY",qs[index]?"Gracias. "+qs[index].question:"Ya tenemos el resumen. ¿Quieres continuar con tu postulación? Autoriza el registro y el contacto de Rubén Martínez abajo.");
+  say("THAY",qs[index]?"Gracias. "+qs[index].question:"Ya tenemos el resumen. ¿Quieres continuar con tu postulación? Autoriza el registro y el contacto de CLab360 abajo.");
   if(!qs[index]){$("consent").focus({preventScroll:true});$("consent-panel").scrollIntoView({block:"nearest"});}
   return;
  }else say("THAY",q?"Para no interpretar mal tus respuestas, elige una opción.":"Puedes autorizar el envío de tu postulación o cerrar el chat.");
@@ -40,7 +40,7 @@ $("contact").addEventListener("submit",async e=>{
  busy=true;$("send").disabled=true;$("contact-fields").disabled=true;$("consent").disabled=true;$("status").textContent="Enviando tu postulación…";
  try{
   const r=await api(pending);
-  if(r.data?.ok===true&&r.status===202){ready=false;pending=null;$("contact").reset();$("contact").hidden=true;$("consent-panel").hidden=true;$("composer").hidden=true;$("status").textContent="Postulación recibida por Rubén Martínez.";say("THAY","Gracias. Rubén Martínez revisará tu postulación y podrá contactarte para el seguimiento. Enviar la postulación no garantiza contratación.");return;}
+  if(r.data?.ok===true&&r.status===202){ready=false;pending=null;$("contact").reset();$("contact").hidden=true;$("consent-panel").hidden=true;$("composer").hidden=true;$("status").textContent="Postulación recibida por CLab360.";say("THAY","Gracias. CLab360 revisará tu postulación y podrá contactarte para el seguimiento. Enviar la postulación no garantiza contratación.");return;}
   if(r.status===400){pending=null;$("contact-fields").disabled=false;$("consent").disabled=false;$("status").textContent="Revisa tu nombre, teléfono y autorización.";}
   else $("status").textContent=r.status===429?"Recepción temporalmente limitada. Reintenta más tarde con los mismos datos.":"No se pudo confirmar el envío. Reintenta con los mismos datos.";
  }catch{$("status").textContent="No se pudo confirmar el envío. Reintenta con los mismos datos.";}finally{busy=false;$("send").disabled=!ready;}

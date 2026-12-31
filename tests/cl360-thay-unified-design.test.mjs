@@ -24,3 +24,9 @@ test('legacy exact-vacancy guard and specialized availability gates remain; disa
  const legacy=read('asistente/index.html');assert.match(legacy,/resolveThayJob\(await fetchLegacyJobs\(\),requested\)/);assert.match(legacy,/if\(!scoped\)\{await stage\("thayUnavailable"/);assert.match(legacy,/href="\.\.\/vacantes\/#vacantes"/);assert.match(legacy,/selected=scoped;jobs=\[scoped\]/);
  for(const folder of ['qualtia','liverpool']){const s=read('vacantes/'+folder+'/index.html');assert.match(s,/Las postulaciones aún no están habilitadas/);assert.match(s,/<section id="thay-chat"[^>]* hidden>/);assert.match(s,/<form id="qual-form"[^>]* hidden>/);assert.match(s,/id="qual-fields" disabled/);assert.match(s,/name="consent" type="checkbox" required/);}
 });
+
+test('CLab360 is the sole public recruiter label for the two Rubén portfolios; G&C remains separate',()=>{
+ for(const p of ['vacantes/postular/index.html','vacantes/eterni/index.html']){const s=read(p);assert.match(s,/<small>Reclutador asignado<\/small><strong>CLab360<\/strong>/);assert.match(s,/recruiter-initial" aria-hidden="true">CL</);assert.doesNotMatch(s,/Rubén Martínez/);}
+ for(const p of ['vacantes/postular/postular.mjs','vacantes/postular/dialogo.mjs','vacantes/eterni/postulacion.mjs','vacantes/eterni/guided-interview.mjs','assets/cl360-board-eterni-freelance.mjs','assets/cl360-board-conectalen.mjs','assets/cl360-national-board.mjs']){const s=read(p);assert.doesNotMatch(s,/Rubén Martínez/);assert.match(s,/CLab360/);}
+ assert.match(read('asistente/index.html'),/Astrid/);
+});
