@@ -102,3 +102,27 @@ test("board entry reads and clears only public search criteria",async()=>{
  assert.equal(boardSearchFromURL(page.replace("guardia","a".repeat(125))).query.length,120);
  assert.equal(shareURL(page,"guardia-zapopan").search,"?vacante=guardia-zapopan");
 });
+
+
+test("alternatives prioritize exact shared zone and area, do not invent proximity or qualification",async()=>{
+ const {suggestionsFor,suggestedSearchURL,searchRecovery}=await import("../assets/cl360-public-jobs.mjs");
+ const origin={slug:"cl360-vac-103",name:"Auxiliar de limpieza",source:"cl360-confirmed-public",zone:"Zumpango, Estado de México",area:"Servicios"};
+ const local={...origin,slug:"cl360-vac-104",name:"Preparador",area:"Logística"};
+ const both={...origin,slug:"cl360-vac-108",name:"Auxiliar"};
+ const remote={...origin,slug:"remote",zone:"Guadalajara, Jalisco"};
+ const unrelated={...local,slug:"other",zone:"Tijuana, Baja California"};
+ const wrongState={...local,slug:"wrong-state",zone:"Zumpango, Otro estado"};
+ const duplicate={...both,slug:"duplicate"};
+ const catalog=[origin,local,both,remote,unrelated,wrongState,duplicate,{...duplicate}];
+ const found=suggestionsFor(catalog,origin);
+ assert.deepEqual(found.map(x=>x.job.slug),[both.slug,local.slug,remote.slug]);
+ assert.deepEqual(found.map(x=>x.reason),["Misma zona y área","Misma zona","Misma área · revisa ubicación"]);
+ assert.equal(suggestionsFor(catalog,{...origin}).length,0);
+ assert.equal(suggestionsFor(catalog,origin,{limit:1}).length,1);
+ assert.equal(suggestedSearchURL("https://example.test/vacantes/?q=personal#private","cl360-vac-103").href,"https://example.test/vacantes/?similar=cl360-vac-103#vacantes");
+ assert.deepEqual(selectJobs(catalog,{location:"edomex"}).map(j=>j.slug),[origin,local,both,duplicate,duplicate].map(j=>j.slug));
+ const cd={slug:"cdmx",name:"Auxiliar",zone:"Lindavista",state:"Ciudad de México"};
+ assert.deepEqual(selectJobs([cd],{location:"CDMX"}),[cd]);
+ assert.deepEqual(selectJobs([cd],{location:"ciudad de mexico"}),[cd]);
+ assert.deepEqual(searchRecovery([origin,local],{query:"limpieza",location:"Tijuana",area:"Servicios"}).map(x=>[x.label,x.count]),[["Quitar ubicación",1]]);
+});
