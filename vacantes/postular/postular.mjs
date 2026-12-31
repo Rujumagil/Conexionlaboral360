@@ -58,7 +58,7 @@ async function respond(raw,choice=false){
   if(r.kind==="info"){say("Tú","Consulta sobre la vacante.");say("THAY",replyToFaq(r.topic,job));say("THAY",current.question);return;}
   if(r.kind!=="value"){say("THAY","Para entenderte bien, elige la opción que mejor describa tu situación. No necesito datos personales ni documentos.");say("THAY",current.question);return;}
   const selected=current.options.find(x=>x[0]===r.value);if(!selected)return;
-  answers[current.key]=r.value;if(current.key==="traslado"&&r.value==="revisar"){$("candidate-next").hidden=false;}say("Tú",selected[1]);index++;
+  answers[current.key]=r.value;if((current.key==="traslado"&&r.value==="revisar"||current.key==="disponibilidad"&&r.value==="confirmar")){$("candidate-next").hidden=false;}say("Tú",selected[1]);index++;
   if(index<qs.length){say("THAY",current.key==="experiencia"&&r.value==="no"&&/no se requiere experiencia/i.test(job.confirmedRequirements)?"Está bien, esta vacante no requiere experiencia previa.":current.key==="traslado"&&r.value==="revisar"?"Anotado; podrás confirmar el trayecto con reclutamiento.":"Gracias, lo tengo.");question();}else askConsent();return;
  }
  if(phase==="consent"&&choice){if(value==="accept"){consent=true;say("Tú","Sí, autorizo el registro y contacto.");contact("name");}else if(value==="decline"){status("Entrevista cerrada sin envío.");end("De acuerdo. No se ha registrado tu postulación.","closed");}return;}
@@ -74,7 +74,7 @@ async function init(){
  if(!/^CL-1(0[1-9]|1[0-4])$/.test(ref||"")){status("Referencia no válida.",true);return;}
  const catalog=await fetchConectalenBoardListings();job=catalog.find(x=>x.reference===ref);
  if(!job||!conectalenWebFor(job,catalog)){job=null;status("La postulación directa no está disponible por el momento. Consulta la bolsa.",true);return;}
- $("title").textContent=job.name;$("zone").textContent=job.zone;$("duties").textContent=job.activities.join(" ");$("requirements").textContent=job.confirmedRequirements;$("shift").textContent=job.confirmedShift;$("pay").textContent=job.confirmedSalary||"Por confirmar con reclutamiento";$("pay-summary").textContent="Sueldo: "+(job.confirmedSalary||"por confirmar con reclutamiento");$("benefits").textContent=job.confirmedBenefits;$("similar-jobs").href="../?ubicacion="+encodeURIComponent(job.zone)+"#vacantes";$("detail-section").hidden=false;$("details").open=window.matchMedia("(min-width: 900px)").matches;$("back").href="../?vacante="+encodeURIComponent(job.slug)+"#vacantes";
+ $("title").textContent=job.name;$("zone").textContent=job.zone;$("duties").textContent=job.activities.join(" ");$("requirements").textContent=job.confirmedRequirements;$("shift").textContent=job.confirmedShift;$("pay").textContent=job.confirmedSalary||"Por confirmar con reclutamiento";$("pay-summary").textContent="Sueldo: "+(job.confirmedSalary||"por confirmar con reclutamiento");$("benefits").textContent=job.confirmedBenefits;$("similar-jobs").href="../?similar="+encodeURIComponent(job.slug)+"#vacantes";$("detail-section").hidden=false;$("details").open=window.matchMedia("(min-width: 900px)").matches;$("back").href="../?vacante="+encodeURIComponent(job.slug)+"#vacantes";
  qs=questions(job);$("thay-chat").hidden=false;status("La entrevista está disponible.");$("status").dataset.ready="true";start();
 }
 void init();

@@ -1,17 +1,18 @@
 import {fetchConectalenBoardListings,conectalenMessengerFor,conectalenWebFor} from "./cl360-board-conectalen.mjs?v=clab360-1";
 import {fetchEterniFreelanceListings,freelanceMessengerFor,freelanceWebFor} from "./cl360-board-eterni-freelance.mjs?v=clab360-1";
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
-import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch} from "./cl360-public-jobs.mjs?v=eterni-freelance1";
+import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch,placeLabel,suggestionsFor,suggestedSearchURL,searchRecovery} from "./cl360-public-jobs.mjs?v=discovery1";
 import {fetchLegacyJobs,fetchGcThayReady} from "./cl360-board-legacy.mjs?v=thay-routing1";
 import {fetchQualtiaListing} from "./cl360-board-qualtia.mjs?v=qual-facts1";
 const $=id=>document.getElementById(id);
 const board=$("board"), list=$("job-grid"), detail=$("job-detail"), status=$("job-status");
 const form=$("job-filters"), keyword=$("job-search"), locationField=$("job-location"), area=$("job-area");
 let jobs=[], ready=false;
-let selected="";
+let selected="",similar="";
 function restoreSearch(){
  const url=new URL(window.location.href);
  selected=url.searchParams.get("vacante")??"";
+ similar=url.searchParams.get("similar")??"";
  const filters=boardSearchFromURL(url);
  keyword.value=filters.query;
  locationField.value=filters.location;
@@ -38,8 +39,8 @@ function focusDetail(){
 }
 function changeFilters(){
  const url=writeBoardSearch(window.location.href,{query:keyword.value,location:locationField.value,area:area.value});
- url.searchParams.delete("vacante");
- selected="";
+ url.searchParams.delete("vacante");url.searchParams.delete("similar");
+ selected="";similar="";
  if(url.href!==window.location.href)history.replaceState(null,"",url);
  if(ready)render();
 }
@@ -52,6 +53,10 @@ window.addEventListener("popstate",()=>{
  restoreSearch();
  if(ready)render();
 });
+function applyCriteria(criteria){
+ keyword.value=criteria.query||"";locationField.value=criteria.location||"";area.value=criteria.area||"";changeFilters();
+ $("result-heading").focus({preventScroll:true});$("vacantes").scrollIntoView({block:"start"});
+}
 function renderDetail(job,{offerSelection=false}={}){
  detail.replaceChildren();
  detail.hidden=!job&&!offerSelection;
@@ -146,17 +151,49 @@ function renderDetail(job,{offerSelection=false}={}){
  detail.append(meta,conditions);
  if(job.activities?.length)detail.append(activities);
  detail.append(next,actions,announcement);
+ const related=suggestionsFor(jobs,job,{limit:3});
+ if(related.length){
+  const section=make("section","detail-section related-jobs");section.setAttribute("aria-label","Otras vacantes");
+  section.append(make("h3","","Otras vacantes que puedes explorar"),make("p","detail-note","Coincidencias por zona o área. Revisa los requisitos y el trayecto de cada una; cada vacante tiene su propia entrevista."));
+  for(const {job:other,reason} of related){
+   const a=make("a","related-job");a.href=shareURL(window.location.href,other.slug).href;
+   a.append(make("strong","",other.name),make("span","",publicPlace(other)),make("small","",reason));
+   a.onclick=e=>{if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();setSelection(other.slug,{push:true});render();focusDetail();};
+   section.append(a);
+  }
+  const more=make("a","quiet","Ver todas las alternativas");more.href=suggestedSearchURL(window.location.href,job.slug).href;
+  section.append(more);detail.append(section);
+ }
 }
 function render(){
  const criteria={query:keyword.value,location:locationField.value,area:area.value};
  const linked=jobs.find(job=>job.slug===selected);
- const results=selectJobs(jobs,criteria);
+ const origin=similar?jobs.find(job=>job.slug===similar):null;
+ const related=origin?suggestionsFor(jobs,origin):[];
+ const results=origin?related.map(row=>row.job):selectJobs(jobs,criteria);
+ $("result-heading").textContent=origin?"Alternativas para "+origin.name:"Vacantes publicadas";
+ const shortcuts=$("job-shortcuts");shortcuts.replaceChildren();
+ if(origin){const b=make("button","quiet shortcut","Ver todas las vacantes");b.type="button";b.onclick=()=>applyCriteria({});shortcuts.append(b);}
+ if(!origin&&!criteria.location){
+  const counts=new Map();
+  for(const j of selectJobs(jobs,criteria)){const place=placeLabel(j);if(place)counts.set(place,(counts.get(place)||0)+1);}
+  const choices=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"es-MX")).slice(0,5);
+  if(choices.length){shortcuts.append(make("span","shortcut-label","Explora por zona"));
+   for(const [place] of choices){const count=selectJobs(jobs,{...criteria,location:place}).length;const b=make("button","quiet shortcut",place+" · "+count);b.type="button";b.onclick=()=>applyCriteria({...criteria,location:place});shortcuts.append(b);}
+  }
+ }
  const visible=linked&&!results.includes(linked)?[linked,...results]:results;
  list.replaceChildren();
  board.classList.toggle("has-selection",Boolean(linked));
- status.textContent=selected&&!linked?"Esa vacante ya no está publicada. Puedes explorar otras opciones."
+ status.textContent=origin?"Opciones por zona o área; verifica el trayecto y requisitos. "+results.length+" alternativas.":similar&&!origin?"No podemos confirmar la vacante original. Explora las ofertas publicadas.":selected&&!linked?"Esa vacante ya no está publicada. Puedes explorar otras opciones."
   :visible.length===1?"1 vacante disponible.":visible.length+" vacantes disponibles.";
- if(!visible.length)list.append(make("p","empty",jobs.length?"No encontramos coincidencias. Prueba con otra ubicación, por ejemplo una zona cercana.":"Por ahora no hay vacantes publicadas."));
+ if(!visible.length){
+  const empty=make("div","empty");empty.append(make("p","",origin?"No encontramos otras vacantes en esa zona o área.":jobs.length?"No encontramos coincidencias con tus filtros.":"Por ahora no hay vacantes publicadas."));
+  if(jobs.length){const actions=make("div","search-recovery");
+   for(const suggestion of origin?[]:searchRecovery(jobs,criteria)){const b=make("button","quiet",suggestion.label+" · "+suggestion.count);b.type="button";b.onclick=()=>applyCriteria(suggestion.filters);actions.append(b);}
+   const all=make("button","quiet","Ver todas las vacantes");all.type="button";all.onclick=()=>applyCriteria({});actions.append(all);empty.append(actions);
+  }list.append(empty);
+ }
  for(const job of visible){
   const card=make("article","job"), link=make("a","job-link");
   link.href=shareURL(window.location.href,job.slug).href;
@@ -164,6 +201,7 @@ function render(){
   if(linked===job)link.setAttribute("aria-current","true");
   link.append(make("h3","",job.name),make("p","",[job.employer,publicPlace(job),job.municipality?job.zone:null].filter(Boolean).join(" · ")));
   if(job.siteLabel)link.append(make("p","",job.siteLabel));
+  const match=origin?related.find(row=>row.job===job):null;if(match)link.append(make("p","match-label",match.reason));
   link.append(make("p","job-pay",job.confirmedSalary?"Sueldo: "+job.confirmedSalary:"Sueldo por confirmar"));
   const bottom=make("span","job-link-footer");
   if(job.area)bottom.append(make("span","chip",job.area));

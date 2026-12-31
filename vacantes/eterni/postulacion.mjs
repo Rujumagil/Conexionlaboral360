@@ -26,7 +26,7 @@ async function respond(raw,choice=false){
   const topics={benefits:job.confirmedBenefits,shift:job.confirmedShift,requirements:job.confirmedRequirements,activities:job.activities.join(" "),zone:job.zone+", "+job.state,human:"Al terminar puedes autorizar el envío de la postulación para que CLab360 te contacte."};
   say("THAY",topics[result.topic]||"CLab360 te confirmará ese dato.");
  }else if(q&&result.kind==="value"){
-  answers[q.key]=result.value;say("Tú",q.options.find(x=>x[0]===result.value)[1]);index++;render();
+  answers[q.key]=result.value;if(q.key==="traslado"&&result.value==="revisar"||q.key==="disponibilidad"&&result.value==="confirmar")$("legacy-next").hidden=false;say("Tú",q.options.find(x=>x[0]===result.value)[1]);index++;render();
   say("THAY",qs[index]?"Gracias. "+qs[index].question:"Ya tenemos el resumen. ¿Quieres continuar con tu postulación? Autoriza el registro y el contacto de CLab360 abajo.");
   if(!qs[index]){$("consent").focus({preventScroll:true});$("consent-panel").scrollIntoView({block:"nearest"});}
   return;
@@ -51,7 +51,7 @@ async function init(){
  if(!/^ET-[0-9]{3}$/.test(ref||"")){$("status").textContent="La referencia de la vacante no es válida.";return;}
  const jobs=await fetchEterniFreelanceListings();job=jobs.find(j=>j.reference===ref);
  if(!job||job.webReady!==true){$("status").textContent="La postulación web aún no está disponible para esta vacante.";return;}
- $("return-job").href="../?vacante="+encodeURIComponent(job.slug)+"#vacantes";$("job-title").textContent=job.name;$("job-meta").textContent=job.zone+", "+job.state;$("job-reference").textContent=ref;$("job-reference").hidden=false;
+ $("return-job").href="../?vacante="+encodeURIComponent(job.slug)+"#vacantes";$("legacy-next").querySelector("a").href="../?similar="+encodeURIComponent(job.slug)+"#vacantes";$("job-title").textContent=job.name;$("job-meta").textContent=job.zone+", "+job.state;$("job-reference").textContent=ref;$("job-reference").hidden=false;
  for(const duty of job.activities){const li=document.createElement("li");li.textContent=duty;$("job-duties").append(li);}$("job-requirements").textContent=job.confirmedRequirements;$("job-schedule").textContent=job.confirmedShift;$("job-benefits").textContent=job.confirmedBenefits||"Consulta con reclutamiento";$("job-description").hidden=false;$("vacancy-details").open=window.matchMedia("(min-width: 900px)").matches;
  // Default production flow stays available while the new server and retention are staged.
  let resumed=false;try{resumed=/^[a-f0-9]{64}$/.test(sessionStorage.getItem('cl360.guided.v2.'+ref)||'')}catch{}
