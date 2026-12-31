@@ -1,7 +1,27 @@
-<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#eaf2f6"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://qwxydjotwhniahaovrff.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"><title>Mis postulaciones | CLab360</title><link rel="stylesheet" href="./style.css"><script type="module" src="./seguimiento.mjs"></script></head><body>
+<!doctype html>
+<html lang="es-MX"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#eaf2f6">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://qwxydjotwhniahaovrff.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Mis postulaciones | CLab360</title><link rel="stylesheet" href="./style.css?v=next2"><script type="module" src="./seguimiento.mjs?v=next2"></script>
+</head><body>
 <header><a href="../"><img src="../../assets/logo-oficial.svg" alt="" width="44" height="44"> Conexión Laboral 360</a></header>
-<main><a class="back" href="../">‹ Volver a la bolsa de trabajo</a><section class="hero"><span class="eyebrow">TU ESPACIO PRIVADO</span><h1>Mis postulaciones</h1><p>Consulta el avance de una postulación realizada con THAY. No necesitas crear una cuenta.</p></section>
-<section class="card" aria-labelledby="lookup-title"><h2 id="lookup-title">Consulta tu postulación</h2><p>Abre el enlace privado que guardaste al terminar la entrevista o pégalo aquí.</p><form id="lookup"><label for="code">Enlace o código privado</label><input id="code" type="password" maxlength="160" autocomplete="off" spellcheck="false" required placeholder="Pega tu enlace"><button type="submit" id="check">Consultar avance</button></form><p class="note" id="message" role="status" aria-live="polite">No compartas tu enlace ni documentos personales.</p></section>
-<section id="result" class="card result" hidden aria-labelledby="result-title"><span class="eyebrow">ESTADO ACTUAL</span><h2 id="result-title"></h2><p id="ref"></p><p id="description"></p><p class="note" id="expiry"></p><button type="button" id="refresh">Actualizar estado</button><button type="button" id="clear" class="secondary">Cerrar consulta</button></section>
-<p class="note">El seguimiento está disponible por 30 días para nuevas postulaciones web compatibles. Si tu postulación fue por otro canal, continúa con tu reclutador. <a href="../../aviso-candidatos.html">Aviso de privacidad</a></p>
+<main>
+<a class="back" href="../">‹ Volver a la bolsa de trabajo</a>
+<section class="hero"><span class="eyebrow">TU ESPACIO PRIVADO</span><h1>Mis postulaciones</h1><p>Consulta tu proceso, conoce el siguiente paso y vuelve cuando quieras. No necesitas crear una cuenta.</p></section>
+<section class="card" aria-labelledby="lookup-title">
+ <h2 id="lookup-title">Consulta tu postulación</h2><p>Usa el enlace privado que guardaste al terminar la entrevista con THAY. Si ya te postulaste, no tienes que repetir la entrevista.</p>
+ <form id="lookup"><label for="code">Enlace o código privado</label><input id="code" type="password" maxlength="160" autocomplete="off" spellcheck="false" required placeholder="Pega tu enlace"><button type="submit" id="check">Consultar avance</button></form>
+ <p class="note" id="message" role="status" aria-live="polite">No compartas tu enlace ni documentos personales.</p>
+ <div class="controls" id="lookup-actions" hidden><button type="button" id="retry" hidden>Volver a intentar</button><button type="button" id="cancel" class="secondary">Cerrar consulta</button></div>
+</section>
+<section id="result" class="card result" hidden aria-labelledby="result-title">
+ <div class="result-top"><span class="eyebrow">ESTADO REGISTRADO</span><span id="stage-group" class="badge"></span></div>
+ <h2 id="result-title" tabindex="-1"></h2><p id="ref" class="reference"></p><p id="description"></p>
+ <div class="next-action"><span class="eyebrow">¿QUÉ SIGUE?</span><h3 id="action-title"></h3><p id="action-copy"></p></div>
+ <a class="other-jobs" id="other-jobs" href="../" hidden>Explorar más vacantes disponibles ›</a>
+ <dl class="metadata"><div><dt>Última consulta</dt><dd id="checked-at"></dd></div><div><dt>Consulta disponible hasta</dt><dd id="expiry"></dd></div></dl>
+ <p class="note">Este estado refleja lo registrado por reclutamiento; no confirma citas, horarios, contratación ni una fecha de respuesta por sí solo.</p>
+ <div class="controls"><button type="button" id="refresh">Actualizar estado</button><button type="button" id="clear" class="secondary">Cerrar consulta</button></div>
+</section>
+<aside class="privacy-note"><strong>Tu información es privada.</strong><p>El seguimiento está disponible por 30 días para nuevas postulaciones web compatibles. Guarda tu enlace de forma segura. Si te postulaste por otro canal o ya venció tu enlace, continúa con el reclutador por el medio autorizado. Lleva tu documentación a la entrevista; nunca la subas aquí.</p><a href="../../aviso-candidatos.html">Aviso de privacidad</a></aside>
 </main><noscript>Activa JavaScript para consultar tu postulación.</noscript></body></html>
