@@ -185,8 +185,8 @@ const specs=Object.freeze([
   }
 ]);
 const profiles=Object.freeze({
- mantenimiento_general:{area:"Mantenimiento",activities:["Apoyar mantenimiento de inmuebles por proyecto."],requirements:"Disponibilidad para el horario y traslado; confirmar experiencia y habilidades de mantenimiento con reclutamiento.",benefits:"Rubén Martínez confirmará las condiciones y prestaciones."},
- carga_ligera:{area:"Logística",activities:["Operación de vehículo de carga de 3.5 toneladas."],requirements:"Disponibilidad de horario y traslado a la zona AIFA; confirmar experiencia y licencia adecuada con reclutamiento.",benefits:"Rubén Martínez confirmará las condiciones y prestaciones."},
+ mantenimiento_general:{area:"Mantenimiento",activities:["Apoyar mantenimiento de inmuebles por proyecto."],requirements:"Disponibilidad para el horario y traslado; confirmar experiencia y habilidades de mantenimiento con reclutamiento.",benefits:"CLab360 confirmará las condiciones y prestaciones."},
+ carga_ligera:{area:"Logística",activities:["Operación de vehículo de carga de 3.5 toneladas."],requirements:"Disponibilidad de horario y traslado a la zona AIFA; confirmar experiencia y licencia adecuada con reclutamiento.",benefits:"CLab360 confirmará las condiciones y prestaciones."},
  vending:{area:"Logística",activities:["Conducir camioneta de carga ligera, abastecer máquinas expendedoras, registrar inventarios con aplicaciones y reportar incidencias."],requirements:"Experiencia conduciendo vehículos estándar de carga ligera, licencia vigente adecuada al vehículo, uso de aplicaciones y disponibilidad para carga, descarga y recorridos. No requiere experiencia previa en vending."},
  contabilidad:{area:"Administración",activities:["Apoyar registros y pólizas contables, provisiones y conciliaciones.","Apoyar la elaboración de estados financieros."],requirements:"Carrera técnica o licenciatura en Contabilidad o afín; fundamentos contables sólidos. Experiencia de alrededor de un año deseable."},
  ventas:{area:"Ventas",activities:["Atender clientes y realizar seguimiento comercial.","Promover servicios en las sucursales asignadas."],requirements:"Secundaria concluida, seis meses de experiencia en ventas o atención al cliente y disponibilidad de horario y traslado entre sucursales."},
@@ -204,7 +204,7 @@ export function freelanceBoardJobs(rows,readyRefs=[]){
   const row=matches[0];
   if(!Number.isSafeInteger(row.openings)||row.openings<1||row.openings>10000)return [];
   const p=profiles[s.type];
-  return [{slug:"eterni-vac-"+s.ref.slice(3),reference:s.ref,name:s.role,employer:"Rubén Martínez · Reclutamiento",state:s.state,zone:s.zone,area:p.area,source:"eterni-freelance",infoOnly:true,openings:row.openings,shift:s.shift,confirmedShift:s.shift,confirmedBenefits:p.benefits||"Prestaciones de ley.",confirmedRequirements:p.requirements,activities:p.activities,roleType:s.type,contactReady:row.contact_ready===true,webReady:Array.isArray(readyRefs)&&readyRefs.includes(s.ref)}];
+  return [{slug:"eterni-vac-"+s.ref.slice(3),reference:s.ref,name:s.role,employer:"CLab360",state:s.state,zone:s.zone,area:p.area,source:"eterni-freelance",infoOnly:true,openings:row.openings,shift:s.shift,confirmedShift:s.shift,confirmedBenefits:p.benefits||"Prestaciones de ley.",confirmedRequirements:p.requirements,activities:p.activities,roleType:s.type,contactReady:row.contact_ready===true,webReady:Array.isArray(readyRefs)&&readyRefs.includes(s.ref)}];
  });
 }
 export function freelanceMessengerFor(job,catalog){
@@ -215,7 +215,7 @@ export function freelanceMessengerFor(job,catalog){
 export function freelanceWebFor(job,catalog){
  if(!job||!Array.isArray(catalog)||!catalog.includes(job)||catalog.filter(j=>j?.slug===job.slug).length!==1||job.source!=="eterni-freelance"||job.webReady!==true)return null;
  if(!specs.some(s=>s.ref===job.reference&&job.slug==="eterni-vac-"+s.ref.slice(3)))return null;
- return {href:"./eterni/?vacante="+encodeURIComponent(job.reference),team:"Rubén Martínez"};
+ return {href:"./eterni/?vacante="+encodeURIComponent(job.reference),team:"CLab360"};
 }
 export async function fetchEterniFreelanceListings(){
  try{
