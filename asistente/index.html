@@ -2,7 +2,7 @@
 <html lang="es-MX">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#092645"><meta name="description" content="Conoce nuestras vacantes y completa una entrevista inicial guiada antes de hablar con la asesora de reclutamiento.">
+<meta name="theme-color" content="#eaf2f6"><meta name="description" content="Conoce nuestras vacantes y completa una entrevista inicial guiada antes de hablar con la asesora de reclutamiento.">
 <title>Asistente de reclutamiento | Conexión Laboral 360</title>
 <style>
 :root{--navy:#092645;--dark:#05182b;--gold:#ffce35;--ink:#16334d;--muted:#607589;--line:#dce6f1;--bg:#eff5fb;--blue:#0d65a8}
@@ -45,17 +45,18 @@ header{background:var(--dark);color:#fff}.head{max-width:1080px;margin:auto;min-
 @media(max-width:600px){.chat>.question-form{padding:12px 14px}}
 .compact-chat{background:#fff}.compact-chat .container{padding:0;max-width:840px}.compact-chat .chat{border-radius:16px;box-shadow:none}.compact-chat .chat-head{padding:12px 15px}.compact-chat .chat-head strong:before{content:"A";display:inline-grid;place-items:center;background:#ffce35;color:#092645;width:32px;height:32px;border-radius:50%;margin-right:8px}.compact-chat .messages{background:#edf3f7;min-height:180px;max-height:360px;padding:14px}.compact-chat .bubble{padding:10px 13px;margin-bottom:9px}.compact-chat .bubble.assistant{background:#fff}.compact-chat .controls{padding:10px 14px}.compact-chat .question-form{padding:10px 14px}.compact-chat .question-row{flex-direction:row;align-items:center}.compact-chat .question-row .action{width:auto;border-radius:22px}.compact-chat .question-row .field{border-radius:22px}.compact-chat .notice{padding:0 12px;margin:10px auto;font-size:.74rem}.compact-chat .footnote{font-size:.75rem}.compact-chat .choice-label{font-size:.72rem}@media(max-width:600px){.compact-chat .chat{border-radius:0}.compact-chat .messages{max-height:46dvh;min-height:160px}.compact-chat .steps{font-size:.7rem}.compact-chat .chat-head small{font-size:.68rem}}
 </style>
+<link rel="stylesheet" href="../vacantes/eterni/postulacion.css?v=mobile2"><link rel="stylesheet" href="../assets/cl360-thay-chat.css?v=unified1">
 </head>
-<body>
-<header><div class="head"><div class="brand"><img src="../assets/logo-oficial.svg" alt=""><div><b>CONEXIÓN LABORAL 360</b><small>Asistente de reclutamiento</small></div></div><a href="../vacantes/#vacantes">Ver vacantes</a></div></header>
-<main class="container">
-<div class="intro"><h1>Encontremos una oportunidad para ti</h1><p>Cuéntame qué trabajo buscas. Podemos platicar, revisar vacantes y avanzar a tu ritmo.</p></div>
-<section class="chat" aria-label="Entrevista inicial de reclutamiento">
-<div class="chat-head"><div><strong><span class="status-dot"></span>Andy · asistente virtual</strong><small>Atención virtual · Tu postulación tendrá revisión humana</small></div><span class="steps" id="steps">Inicio</span></div>
-<div class="progress"><span id="progress" style="width:0%"></span></div>
-<div class="messages" id="messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+<body class="premium-interview legacy-interview">
+<header class="site-head"><div class="site-head-inner"><a class="brand" href="../"><img src="../assets/logo-oficial.svg" alt="" width="32" height="32"><span>Conexión Laboral <strong>360</strong></span></a><a id="back" class="back-link" href="../vacantes/#vacantes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7-5 5 5 5"/></svg> Vacantes</a></div></header>
+<main class="container interview-shell">
+<aside class="intro vacancy-card"><div class="vacancy-main"><div class="hero-top"><p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Oportunidad laboral</p><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12a19 19 0 0 0 18 0M10 14h4"/></svg></span></div><h1>Encontremos una oportunidad para ti</h1><p class="job-meta">Cuéntame qué trabajo buscas. Podemos platicar, revisar vacantes y avanzar a tu ritmo.</p><div id="legacy-recruiter" class="vacancy-footer" hidden><span class="recruiter"><span class="recruiter-initial" aria-hidden="true">AA</span><span><small>Reclutadora asignada</small><strong>Astrid Araiza</strong></span></span><span class="direct-label">G&amp;C Seguridad Privada</span></div></div></aside>
+<section class="chat chat-card" aria-label="Entrevista inicial de reclutamiento">
+<div class="chat-head thay-chat-header"><span class="thay-avatar" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13a7 7 0 0 1 7-7h8a7 7 0 0 1 7 7v10a7 7 0 0 1-7 7h-4l-6 5v-5a7 7 0 0 1-5-7Z"/><path d="M15 15h10M20 15v11"/><path d="M30 5v5M27.5 7.5h5"/></svg></span><div class="chat-brand"><strong>ANDY</strong><small>Tu asistente de reclutamiento</small></div><span class="online"><span aria-hidden="true"></span><span id="legacy-mode" class="legacy-mode-text">Atención virtual</span></span></div>
+<div class="journey"><span class="steps" id="steps">Inicio</span><div class="progress" aria-hidden="true"><span id="progress" style="width:0%"></span></div></div>
+<div class="messages thay-history" id="messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
 <div id="controls" class="controls"></div>
-<form id="question-form" class="question-form"><label class="label" for="candidate-question">Tu mensaje</label><div class="question-row"><input class="field" id="candidate-question" maxlength="240" placeholder="Escribe un mensaje…" autocomplete="off" aria-describedby="question-help"><button class="action secondary" type="submit">Enviar</button></div><p class="footnote" id="question-help">Puedes escribir como en una conversación. Las opciones son sugerencias, no pasos obligatorios.</p><label class="privacy" id="fly-consent-wrap" hidden style="margin-top:12px"><input type="checkbox" id="fly-consent"><span>Autorizo el procesamiento automatizado de mis preguntas. Si completo mi postulación, autorizo también que se guarden las preguntas y respuestas generadas por el asistente en mi expediente privado para revisión humana. Evitaré compartir documentos o datos sensibles. <a href="../aviso-candidatos.html" target="_blank" rel="noopener noreferrer">Información de privacidad</a>.</span></label><p class="error" id="fly-question-error" role="alert"></p></form>
+<form id="question-form" class="question-form chat-input-area"><label class="label thay-visually-hidden" for="candidate-question">Tu mensaje</label><div class="question-row thay-composer"><input class="field" id="candidate-question" maxlength="240" placeholder="Tu respuesta o pregunta…" autocomplete="off" aria-describedby="question-help"><button type="submit" aria-label="Enviar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19 0-14M6 11l6-6 6 6"/></svg><span>Enviar</span></button></div><p class="footnote" id="question-help">Puedes escribir como en una conversación. Las opciones son sugerencias, no pasos obligatorios.</p><label class="privacy" id="fly-consent-wrap" hidden style="margin-top:12px"><input type="checkbox" id="fly-consent"><span>Autorizo el procesamiento automatizado de mis preguntas. Si completo mi postulación, autorizo también que se guarden las preguntas y respuestas generadas por el asistente en mi expediente privado para revisión humana. Evitaré compartir documentos o datos sensibles. <a href="../aviso-candidatos.html" target="_blank" rel="noopener noreferrer">Información de privacidad</a>.</span></label><p class="error" id="fly-question-error" role="alert"></p></form>
 </section>
 <section class="faq" aria-label="Información general" hidden>
 <h2>¿Te quedó alguna duda? Podemos platicarla</h2>
@@ -77,9 +78,11 @@ const thayMode=routeParams.get("asistente")==="thay";
 let thayConsent=false;
 const assistantName=thayMode?"THAY":"Andy";
 if(thayMode){
- document.querySelector(".chat-head strong").textContent="THAY · Agente de reclutamiento";
+ document.querySelector(".chat-head strong").textContent="THAY";
+ $("legacy-mode").textContent="Entrevista guiada";
+ document.body.classList.add("thay-mode");
  document.querySelector(".intro h1").textContent="Hablemos de tu vacante";
- document.querySelector(".intro p").textContent="Revisa el puesto elegido y completa tu preentrevista. La decisión final la toma el equipo de reclutamiento.";
+ document.querySelector(".intro p.job-meta").textContent="Revisa el puesto elegido y completa tu preentrevista. La decisión final la toma el equipo de reclutamiento.";
  $("question-help").textContent="Puedes preguntar por la vacante elegida. No escribas datos personales en este cuadro.";
  $("fly-consent").checked=false;
  $("fly-consent-wrap").hidden=true;
@@ -96,12 +99,12 @@ let liveChatReady=false,liveChatSeen=new Set(),liveChatTimer=null,liveChatStarte
 const labels={si:"Sí",no:"No",prefiero_comentarlo:"Prefiero comentarlo con Astrid",consultar:"Necesito consultarlo"};
 function scrollChat(){const box=$("messages");box.scrollTop=box.scrollHeight;}
 function bubble(text,who="assistant"){
- const el=document.createElement("div");el.className="bubble "+who;
+ const el=document.createElement("div");el.className="bubble "+who+" thay-turn"+(who==="candidate"?" thay-turn--candidate":"");
  if(!thayMode&&phase!=="done"&&(who==="assistant"||who==="candidate")&&typeof text==="string"&&text.trim()&&browserTranscript.length<40){
   browserTranscript.push({role:who==="assistant"?"fly":"candidate",body:text.trim().slice(0,750)});
  }
  if(thayMode&&who==="assistant")captureThayTurn("fly",text);
- const label=document.createElement("span");label.className="who";label.textContent=who==="assistant"?assistantName:"Tú";
+ const label=document.createElement("span");label.className="who thay-role";label.textContent=who==="assistant"?assistantName:"Tú";
  el.append(label,document.createTextNode(text));$("messages").append(el);scrollChat();return el;
 }
 function captureThayTurn(role,text){
@@ -117,8 +120,8 @@ function setPhase(stage){
  $("progress").style.width=(progress[stage]??0)+"%";$("steps").textContent=titles[stage]||"Conversación";
 }
 function typing(){
- const el=document.createElement("div");el.className="bubble assistant typing";el.setAttribute("aria-label","Escribiendo respuesta");
- const name=document.createElement("span");name.className="who";name.textContent=assistantName;
+ const el=document.createElement("div");el.className="bubble assistant typing thay-turn";el.setAttribute("aria-label","Escribiendo respuesta");
+ const name=document.createElement("span");name.className="who thay-role";name.textContent=assistantName;
  const dots=document.createElement("span");dots.className="typing-dots";
  for(let i=0;i<3;i++){const dot=document.createElement("i");dots.append(dot);}
  el.append(name,dots);$("messages").append(el);scrollChat();return el;
@@ -213,6 +216,9 @@ async function fetchThayJob(){
   const scoped=resolveThayJob(await fetchLegacyJobs(),requested);
   if(!scoped){await stage("thayUnavailable","No puedo confirmar que esa vacante siga disponible. Elige otra en la bolsa para poder ayudarte con esa opción.",()=>option("Volver a la bolsa",showJobs,"gold"));return;}
   selected=scoped;jobs=[scoped];
+  document.querySelector(".intro h1").textContent=scoped.title;
+  document.querySelector(".intro p.job-meta").textContent=scoped.location;
+  $("legacy-recruiter").hidden=false;
   await stage("choose","Hola, soy THAY. Elegiste "+scoped.title+" en "+scoped.location+", con G&C Seguridad Privada. Puedo contarte sobre este puesto o empezar tu preentrevista.",()=>{
    option("Empezar preentrevista",askExperience,"gold");
    option("Conocer las actividades",()=>reply(thayAnswer("actividades")));
