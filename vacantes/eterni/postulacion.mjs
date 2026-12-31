@@ -1,3 +1,4 @@
+import {newToken,trackingApi,showTracking} from "../../assets/cl360-candidate-tracking.mjs?v=folio1";
 import {fetchEterniFreelanceListings} from "../../assets/cl360-board-eterni-freelance.mjs?v=clab360-1";
 import {mountGuided} from "./guided-interview.mjs?v=clab360-1";
 import {steps,classify} from "./dialogo.mjs?v=clab360-1";
@@ -37,11 +38,11 @@ $("composer").addEventListener("submit",e=>{e.preventDefault();if(guided)return;
 $("consent").addEventListener("change",()=>{if(guided)return;const ok=$("consent").checked&&ready&&index===qs.length&&!pending;$("contact").hidden=!ok;$("contact-fields").disabled=!ok;if(!ok)$("contact").reset();});
 $("contact").addEventListener("submit",async e=>{
  e.preventDefault();if(guided)return;if(!ready||busy||!$("consent").checked||index!==qs.length)return;
- if(!pending){if(!$("contact").reportValidity())return;const f=new FormData($("contact"));pending={action:"submit",ref,requestId:crypto.randomUUID(),name:f.get("name"),phone:f.get("phone"),website:f.get("website"),consent:true,version,screening:{...answers}};}
+ if(!pending){if(!$("contact").reportValidity())return;const f=new FormData($("contact"));pending={action:"submit",token:newToken(),ref,requestId:crypto.randomUUID(),name:f.get("name"),phone:f.get("phone"),website:f.get("website"),consent:true,version,screening:{...answers}};}
  busy=true;$("legacy-previous").hidden=true;$("send").disabled=true;$("contact-fields").disabled=true;$("consent").disabled=true;$("status").textContent="Enviando tu postulación…";
  try{
-  const r=await api(pending);
-  if(r.data?.ok===true&&r.status===202){ready=false;pending=null;$("contact").reset();$("contact").hidden=true;$("consent-panel").hidden=true;$("composer").hidden=true;$("legacy-previous").hidden=true;$("legacy-next").hidden=false;$("status").textContent="Postulación recibida por CLab360.";say("THAY","Gracias. CLab360 revisará tu postulación y podrá contactarte para el seguimiento. Enviar la postulación no garantiza contratación.");return;}
+  const r=await trackingApi(pending);
+  if(r.data?.ok===true&&r.status===202){const token=pending.token;ready=false;pending=null;$("contact").reset();$("contact").hidden=true;$("consent-panel").hidden=true;$("composer").hidden=true;$("legacy-previous").hidden=true;$("legacy-next").hidden=false;$("status").textContent="Postulación recibida por CLab360.";say("THAY","Gracias. CLab360 revisará tu postulación y podrá contactarte para el seguimiento. Enviar la postulación no garantiza contratación.");showTracking("tracking-receipt",token,r.data.tracking===true);return;}
   if(r.status===400){pending=null;$("legacy-previous").hidden=false;$("contact-fields").disabled=false;$("consent").disabled=false;$("status").textContent="Revisa tu nombre, teléfono y autorización.";}
   else $("status").textContent=r.status===429?"Recepción temporalmente limitada. Reintenta más tarde con los mismos datos.":"No se pudo confirmar el envío. Reintenta con los mismos datos.";
  }catch{$("status").textContent="No se pudo confirmar el envío. Reintenta con los mismos datos.";}finally{busy=false;$("send").disabled=!ready;}

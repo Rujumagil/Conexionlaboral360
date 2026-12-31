@@ -18,7 +18,7 @@ async function fixture({ready=true,responses=[202],ref='CL-101'}={}){
  const posts=[],mock=async(url,init={})=>{
  if(url.endsWith('cl360_conectalen_board_listings'))return Response.json([listing]);
  if(url.endsWith('cl360_conectalen_web_ready'))return Response.json(ready?['CL-101']:[]);
- assert(url.endsWith('cl360-conectalen-web-intake'),url);posts.push(JSON.parse(init.body));let code=responses.shift()||202;return Response.json({ok:code===202},{status:code});};
+ assert(url.endsWith('cl360-candidate-tracking'),url);posts.push(JSON.parse(init.body));let code=responses.shift()||202;return Response.json({ok:code===202,tracking:code===202},{status:code});};
  globalThis.document={getElementById:$,createElement:()=>new Element(),createTextNode:text=>text};
  globalThis.location={href:base.replace('CL-101',ref)};globalThis.window={matchMedia:()=>({matches:false})};globalThis.fetch=mock;
  await import('../vacantes/postular/postular.mjs?test='+crypto.randomUUID());await delay();await delay();

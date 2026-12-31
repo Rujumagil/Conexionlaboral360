@@ -127,3 +127,7 @@
 .chat-actions{flex-wrap:wrap}.chat-actions .restart{min-height:36px}.candidate-next{margin-top:0}
 #legacy-previous{align-self:start;min-height:40px}
 @media(max-width:360px){.chat-actions{gap:5px 10px}.chat-actions .restart{font-size:.71rem}}
+
+.tracking-receipt:not([hidden]){margin:12px 0;padding:14px;border:1px solid #b8d9dc;border-radius:18px;background:#edf8fa;color:#18353a;font-size:.92rem;line-height:1.5}
+.tracking-receipt p{margin:0 0 12px}.tracking-button,.tracking-copy{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border-radius:12px;font:inherit;font-weight:700;margin:4px;text-decoration:none}
+.tracking-button{background:#075c5a;color:#fff}.tracking-copy{border:1px solid #94b9bc;background:#fff;color:#124947;cursor:pointer}

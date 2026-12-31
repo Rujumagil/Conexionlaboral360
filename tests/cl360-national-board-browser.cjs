@@ -45,6 +45,7 @@ const jobs = [
       if(body.action==='salary'){salaryQuestions++;assert.equal(body.ref,'ET-067');return route.fulfill({json:{ok:true,answer:'Sueldo de prueba $10,000 variable'}});}
       webSubmissions.push(body);return route.fulfill({status:202,json:{ok:true}});
     }
+    if(u.pathname==='/functions/v1/cl360-candidate-tracking'&&route.request().method()==='POST'){webSubmissions.push(route.request().postDataJSON());return route.fulfill({status:202,json:{ok:true,tracking:true}});}
     if(u.pathname==='/rest/v1/rpc/cl360_gc_thay_ready')return route.fulfill({json:true});
     if(u.pathname==='/rest/v1/rpc/cl360_liverpool_intake_ready')return route.fulfill({json:liverpoolAccepts});
     if(u.pathname==='/rest/v1/rpc/cl360_qualtia_board_visible')return route.fulfill({json:qualtiaVisible});
