@@ -1,3 +1,4 @@
+import {mobilitySummary} from "./cl360-mobility.mjs?v=mobility1";
 import {fetchConectalenBoardListings,conectalenMessengerFor,conectalenWebFor} from "./cl360-board-conectalen.mjs?v=clab360-1";
 import {fetchEterniFreelanceListings,freelanceMessengerFor,freelanceWebFor} from "./cl360-board-eterni-freelance.mjs?v=clab360-1";
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
@@ -100,8 +101,11 @@ function renderDetail(job,{offerSelection=false}={}){
  const conditions=make("div","detail-section");
  conditions.append(make("h3","","Condiciones"));
  const terms=make("dl","detail-terms");
+ const mobility=mobilitySummary(job.mobility);
  for(const [label,value] of [
   ["Turno",job.confirmedShift||"Por confirmar con reclutamiento"],
+  ["Transporte",mobility.label],
+  ...(mobility.zones.length?[["Zonas de cobertura",mobility.zones.join(" · ")]]:[]),
   ["Sueldo",salary],
   ["Pago y prestaciones",job.confirmedBenefits||(job.infoOnly?"No publicados":"Consulta las condiciones de esta vacante")],
   ...(job.confirmedRequirements?[["Requisitos",job.confirmedRequirements]]:[])
@@ -205,6 +209,8 @@ function render(){
   link.append(make("p","job-pay",job.confirmedSalary?"Sueldo: "+job.confirmedSalary:"Sueldo por confirmar"));
   const bottom=make("span","job-link-footer");
   if(job.area)bottom.append(make("span","chip",job.area));
+  const mobility=mobilitySummary(job.mobility);
+  if(mobility.mode!=="unknown")bottom.append(make("span","chip",mobility.label));
   if(freelanceWebFor(job,jobs)||conectalenWebFor(job,jobs))bottom.append(make("span","chip","Postulación web"));
   else if(freelanceMessengerFor(job,jobs)||conectalenMessengerFor(job,jobs))bottom.append(make("span","chip","Consulta por Messenger"));
   else if(thayApplicationFor(job,jobs))bottom.append(make("span","chip","Postulación web"));

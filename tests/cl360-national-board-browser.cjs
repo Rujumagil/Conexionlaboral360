@@ -6,7 +6,7 @@ const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
 const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.js','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
-const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/vacantes/eterni/index.html','/vacantes/eterni/postulacion.css','/vacantes/eterni/postulacion.mjs','/vacantes/eterni/guided-interview.mjs','/vacantes/eterni/aviso-preentrevista.html','/vacantes/eterni/dialogo.mjs','/vacantes/eterni/aviso.html','/vacantes/qualtia/entrevista.css','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-conectalen.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
+const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/vacantes/eterni/index.html','/vacantes/eterni/postulacion.css','/vacantes/eterni/postulacion.mjs','/vacantes/eterni/guided-interview.mjs','/vacantes/eterni/aviso-preentrevista.html','/vacantes/eterni/dialogo.mjs','/vacantes/eterni/aviso.html','/vacantes/qualtia/entrevista.css','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-mobility.mjs','/assets/cl360-board-conectalen.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -98,6 +98,7 @@ const jobs = [
    assert.equal(await apply.getAttribute('href'),'../asistente/?vacante=coto-la-cima&asistente=thay');
    assert(!/Preferencia mujer|24 hrs|1234/.test(await page.locator('#job-detail').innerText()));
    assert.match(await page.locator('#job-detail').innerText(),/San Pedro Tlaquepaque, Jalisco/);
+   assert.match(await page.locator('#job-detail').innerText(),/Transporte por confirmar/);
    assert.equal(await page.getByText('Calle privada 1234',{exact:false}).count(),0);
    assert.match(page.url(),/utm_source=prueba.*vacante=coto-la-cima/);
    await page.getByRole('button',{name:'Compartir vacante'}).click();
