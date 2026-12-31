@@ -7,8 +7,8 @@
 <meta name="description" content="Consulta las vacantes publicadas en Conexión Laboral 360. Busca por puesto, empresa o ubicación y postúlate en la ficha de tu interés.">
 <title>Bolsa de empleo en México | Conexión Laboral 360</title>
 <link rel="icon" href="../assets/logo-oficial.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/cl360-national-board.css?v=candidate2-detalle146">
-<script type="module" src="../assets/cl360-national-board.mjs?v=candidate2"></script>
+<link rel="stylesheet" href="../assets/cl360-national-board.css?v=discovery1">
+<script type="module" src="../assets/cl360-national-board.mjs?v=discovery1"></script>
 </head>
 <body>
 <a class="skip" href="#vacantes">Saltar a vacantes</a>
@@ -29,13 +29,14 @@
 </div></section>
 <section class="results container" id="vacantes" aria-labelledby="result-heading">
 <div class="result-head"><div>
-<h2 id="result-heading">Vacantes publicadas</h2><p><a href="empresas/">Consultar vacantes publicadas por empresas</a></p>
+<h2 id="result-heading" tabindex="-1">Vacantes publicadas</h2><p><a href="empresas/">Consultar vacantes publicadas por empresas</a></p>
 <p id="job-status" role="status">Consultando vacantes disponibles…</p>
 </div><div class="secondary-filters">
 <label for="job-area">Área</label>
 <select id="job-area"><option value="">Todas las áreas</option></select>
 <button class="quiet" id="job-reset" type="button">Limpiar filtros</button>
 </div></div>
+<div id="job-shortcuts" class="job-shortcuts" aria-label="Búsquedas sugeridas"></div>
 <div class="board" id="board" aria-busy="true">
 <div id="job-grid" class="job-list"></div>
 <section id="job-detail" class="job-detail" aria-label="Ficha de la vacante" hidden></section>
