@@ -158,7 +158,7 @@ async function loadQualQueue(n,ws,uid,vacancy){
  const valid=()=>n===thaySeq&&ws===workspace&&uid===user&&$('thay-vacancy').value===vacancy;
  const key=vacancies.find(v=>v.id===vacancy)?.code;
  if(!valid())return;
- const config=Object.hasOwn(webVacancies,key)?webVacancies[key]:(typeof key==='string'&&/^SPCE-VAC-[0-9]{3}$/.test(key)?{label:'Rubén Martínez · '+key.slice(5),prefix:'cl360_eterni_web_'}:null);
+ const config=Object.hasOwn(webVacancies,key)?webVacancies[key]:(typeof key==='string'&&/^SPCE-VAC-[0-9]{3}$/.test(key)?{label:'Rubén Martínez · '+key.slice(5),prefix:'cl360_eterni_web_'}:typeof key==='string'&&/^CL-CN-CL-1(0[1-9]|1[0-4])$/.test(key)?{label:'Rubén Martínez · '+key.slice(6),prefix:'cl360_conectalen_web_'}:null);
  if(!config)return;
  const title=document.createElement('h3'),notice=document.createElement('p'),list=document.createElement('ol');
  title.textContent='Bandeja web de '+config.label; notice.setAttribute('role','status');
@@ -184,30 +184,31 @@ async function loadQualQueue(n,ws,uid,vacancy){
     }catch{if(valid()){take.disabled=false;notice.textContent='No se pudo tomar la postulación. Actualiza e inténtalo de nuevo.';}}
    };
    const summary=document.createElement('details'),label=document.createElement('summary');
-   label.textContent='Resumen de entrevista THAY';summary.append(label);
+   label.textContent=config.prefix==='cl360_conectalen_web_'?'Resumen de postulación web':'Resumen de entrevista THAY';summary.append(label);
    const answers=[
     ['Traslado',config.prefix==='cl360_qualtia_intake_'?(commuteModule?.commuteLabel(row.screening?.traslado)??'Traslado por revisar'):(row.screening?.traslado==='si'?'Puede trasladarse':'Necesita revisar el traslado')],
     ['Experiencia',({si:'Tiene experiencia',no:'No tiene experiencia',comentar:'Prefiere comentarlo'})[row.screening?.experiencia]||'Por confirmar'],
     ['Disponibilidad',row.screening?.disponibilidad==='disponible'?'Puede revisar horarios':'Necesita confirmar horario']
    ];
-   if(config.prefix==='cl360_eterni_web_')answers.push(['Documentación',({completa:'Declara tenerla completa',revisar:'Requiere revisión'})[row.screening?.documentacion]||'Por confirmar'],['CV',({si:'Disponible',preparar:'Pendiente de preparar'})[row.screening?.cv]||'Por confirmar'],...(['licencia','estudios'].filter(k=>row.screening?.[k]&&row.screening[k]!=='no_aplica').map(k=>[k==='licencia'?'Licencia/requisitos de conducción':'Certificado de estudios',row.screening[k]==='si'?'Declara contar con él':'Por confirmar'])));
+   if(['cl360_eterni_web_','cl360_conectalen_web_'].includes(config.prefix))answers.push(['Documentación',({completa:'Declara tenerla completa',revisar:'Requiere revisión'})[row.screening?.documentacion]||'Por confirmar'],['CV',({si:'Disponible',preparar:'Pendiente de preparar'})[row.screening?.cv]||'Por confirmar'],...(['licencia','estudios'].filter(k=>row.screening?.[k]&&row.screening[k]!=='no_aplica').map(k=>[k==='licencia'?'Licencia/requisitos de conducción':'Certificado de estudios',row.screening[k]==='si'?'Declara contar con él':'Por confirmar'])));
    for(const [key,value] of answers){const line=document.createElement('p');line.textContent=key+': '+value;summary.append(line);}
    li.append(name);if(window.cl360CandidateTracker){const progress=document.createElement('div');window.cl360CandidateTracker.renderCompact(progress,window.cl360CandidateTracker.webProgress(row));li.append(progress);}li.append(summary);if(!row.taken)li.append(take);list.append(li);
   }
-  notice.textContent=data.length?'Revisa el resumen de THAY y toma las postulaciones pendientes para darles seguimiento.':'No hay nuevas postulaciones web de '+config.label+' por tomar.';
+  notice.textContent=data.length?(config.prefix==='cl360_conectalen_web_'?'Revisa las respuestas y toma las postulaciones pendientes para darles seguimiento.':'Revisa el resumen de THAY y toma las postulaciones pendientes para darles seguimiento.'):'No hay nuevas postulaciones web de '+config.label+' por tomar.';
  }catch{if(valid()){list.replaceChildren();notice.textContent='No se pudo verificar la bandeja web.';}}
 }
 
 function resetThay(){thaySeq++;webPending.hidden=true;webPending.textContent='';qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
 async function readEterniPending(n,ws,uid){
- if(!vacancies.some(v=>/^SPCE-VAC-[0-9]{3}$/.test(v.code||''))){webPending.hidden=true;return;}
+ const legacy=vacancies.filter(v=>/^SPCE-VAC-[0-9]{3}$/.test(v.code||'')),direct=vacancies.filter(v=>/^CL-CN-CL-1(0[1-9]|1[0-4])$/.test(v.code||'')),own=[...legacy,...direct];
+ if(!own.length){webPending.hidden=true;return;}
  webPending.hidden=false;webPending.textContent='Consultando recepciones web…';
  try{
-  const {data,error}=await client.rpc('cl360_eterni_web_pending',{p_workspace:ws});
+  const reqs=[];if(legacy.length)reqs.push(client.rpc('cl360_eterni_web_pending',{p_workspace:ws}));if(direct.length)reqs.push(client.rpc('cl360_conectalen_web_pending',{p_workspace:ws}));
+  const result=await Promise.all(reqs);
   if(n!==thaySeq||workspace!==ws||user!==uid)return;
-  if(error||!Array.isArray(data)||data.length>50||data.some(x=>typeof x.vacancy_id!=='string'||!Number.isSafeInteger(x.pending)||x.pending<0))throw Error('pending');
-  const counts=new Map(data.map(x=>[x.vacancy_id,x.pending]));
-  const own=vacancies.filter(v=>/^SPCE-VAC-[0-9]{3}$/.test(v.code||''));
+  if(result.some(({data,error})=>error||!Array.isArray(data)||data.length>50||data.some(x=>typeof x.vacancy_id!=='string'||!Number.isSafeInteger(x.pending)||x.pending<0)))throw Error('pending');
+  const counts=new Map(result.flatMap(x=>x.data).map(x=>[x.vacancy_id,x.pending]));
   const total=own.reduce((sum,v)=>sum+(counts.get(v.id)||0),0);
   webPending.textContent='Postulaciones web pendientes por tomar: '+total;
   for(const option of $('thay-vacancy').options){const v=own.find(x=>x.id===option.value);if(v)option.textContent=[v.title,v.location,v.code,counts.get(v.id)?counts.get(v.id)+' nuevas':null].filter(Boolean).join(' · ');}
