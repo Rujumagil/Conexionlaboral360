@@ -85,3 +85,6 @@
 .cl360-recruiter #candidatos .candidate-table tbody tr[data-priority=gap]{border-left:4px solid #bf922d}
 .cl360-recruiter #candidatos .candidate-table tr[data-priority=stale] .candidate-next>strong{color:#984715}
 .cl360-recruiter #candidatos .candidate-table tr[data-priority=gap] .candidate-next>strong{color:#78570d}
+
+.candidate-quality-review{display:grid;gap:8px;border:1px solid #d5e2e9;border-radius:14px;padding:12px;margin:10px 0}.candidate-quality-review label{display:flex;gap:8px;align-items:flex-start;white-space:normal;line-height:1.35}.candidate-quality-review label input{width:18px;height:18px;flex:none}.candidate-quality-review button{min-height:44px}
+.candidate-quality-status{display:block;font-size:.78rem;font-weight:600;color:#365c65;margin:5px 0}
