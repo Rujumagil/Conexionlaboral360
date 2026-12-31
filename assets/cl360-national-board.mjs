@@ -108,7 +108,7 @@ function renderDetail(job,{offerSelection=false}={}){
  const next=make("div","detail-section");
  const route=thayApplicationFor(job,jobs)||freelanceWebFor(job,jobs)||conectalenWebFor(job,jobs);
  const messenger=freelanceMessengerFor(job,jobs)||conectalenMessengerFor(job,jobs);
- if(route)next.append(make("h3","","Cómo postularte"),make("p","",job.source==="cl360-confirmed-public"?"Completa el formulario directamente en CL360. Rubén Martínez revisará tu postulación y te contactará; no necesitas iniciar un chat ni enviar documentos.":"Responde una preentrevista breve con THAY. El equipo de "+route.team+" revisará tu postulación y te confirmará los siguientes pasos."));
+ if(route)next.append(make("h3","","Cómo postularte"),make("p","",job.source==="cl360-confirmed-public"?"Conversa con THAY directamente en CL360. Te hará una preentrevista breve; Rubén Martínez revisará tu postulación. No necesitas Messenger ni enviar documentos.":"Responde una preentrevista breve con THAY. El equipo de "+route.team+" revisará tu postulación y te confirmará los siguientes pasos."));
  else if(messenger)next.append(make("h3","",job.source==="cl360-confirmed-public"?"Consultar con reclutamiento":"Cómo postularte"),make("p","","Escribe al Messenger oficial de Conexión Laboral 360 e indica la referencia "+messenger.reference+". Rubén Martínez revisará tu interés. No envíes documentos ni datos sensibles por chat."));
  else next.append(make("h3","","Postulaciones en preparación"),make("p","","La entrevista de THAY todavía no está disponible para esta vacante."));
  const actions=make("div","detail-actions");
@@ -196,3 +196,4 @@ function openLegacyHelp(){
 }
 window.addEventListener("hashchange",openLegacyHelp);
 openLegacyHelp();
+

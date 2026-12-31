@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {questions,interpret,replyToFaq} from '../vacantes/postular/dialogo.mjs';
+const job={reference:'CL-101',name:'Chofer vendedor',zone:'Naucalpan',confirmedRequirements:'Licencia E vigente; primaria; 1 año de experiencia.',confirmedShift:'Lunes a sábado',confirmedBenefits:'Confirmar con reclutamiento',activities:['Reparto']};
+test('all 14 openings exactly match allowed screening keys; license only for CL-101',()=>{
+ for(let n=101;n<=114;n++){
+  const qs=questions({...job,reference:'CL-'+n});assert.equal(qs.length,n===101?7:6);
+  assert.deepEqual(qs.map(q=>q.key),['traslado','experiencia','disponibilidad','estudios',...(n===101?['licencia']:[]),'documentacion','cv']);
+  for(const q of qs){assert.ok(q.question);for(const [v] of q.options)assert.deepEqual(interpret(q,v,true),{kind:'value',value:v});}
+ }
+});
+test('free-language classification, conservative on ambiguity and PII',()=>{
+ const qs=questions(job),[commute,exp,shift,study]=qs;
+ assert.deepEqual(interpret(commute,'Sí, puedo llegar'),{kind:'value',value:'si'});
+ assert.deepEqual(interpret(exp,'No tengo experiencia'),{kind:'value',value:'no'});
+ assert.deepEqual(interpret(shift,'Puedo trabajar'),{kind:'value',value:'disponible'});
+ assert.equal(interpret(commute,'Sí pero me queda lejos').kind,'clarify');
+ assert.equal(interpret(study,'Terminé secundaria').kind,'clarify');
+ assert.equal(interpret(exp,'5500000000').kind,'clarify');assert.equal(interpret(exp,'correo@ejemplo.test').kind,'clarify');
+ assert.equal(interpret(exp,'¿Cuánto es el sueldo?').kind,'salary');
+ assert.deepEqual(interpret(exp,'¿Cuál es el horario?'),{kind:'info',topic:'shift'});
+ assert.equal(replyToFaq('shift',job),job.confirmedShift);
+ assert.equal(replyToFaq('requirements',job),job.confirmedRequirements);
+ assert.equal(replyToFaq('benefits',job),job.confirmedBenefits);
+});
+test('no experience requirement is not turned into a rejection',()=>{
+ const q=questions({...job,reference:'CL-103',name:'Auxiliar de limpieza',confirmedRequirements:'Primaria concluida. No se requiere experiencia.'})[1];
+ assert.match(q.question,/no se requiere experiencia previa/);assert.deepEqual(interpret(q,'No',true),{kind:'clarify'});assert.deepEqual(interpret(q,'No'),{kind:'value',value:'no'});
+});
