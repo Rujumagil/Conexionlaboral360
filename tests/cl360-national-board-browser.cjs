@@ -6,7 +6,7 @@ const {chromium} = require('playwright-core');
 
 const root = path.resolve(__dirname,'..');
 const fileTypes = new Map([['.html','text/html'],['.css','text/css'],['.mjs','text/javascript'],['.js','text/javascript'],['.svg','image/svg+xml'],['.webp','image/webp']]);
-const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/vacantes/eterni/index.html','/vacantes/eterni/postulacion.css','/vacantes/eterni/postulacion.mjs','/vacantes/eterni/guided-interview.mjs','/vacantes/eterni/aviso-preentrevista.html','/vacantes/eterni/dialogo.mjs','/vacantes/eterni/aviso.html','/vacantes/qualtia/entrevista.css','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
+const accepted = new Set(['/index.html','/asistente/index.html','/assets/funnel.js','/assets/cl360-thay-public.mjs','/vacantes/index.html','/vacantes/eterni/index.html','/vacantes/eterni/postulacion.css','/vacantes/eterni/postulacion.mjs','/vacantes/eterni/guided-interview.mjs','/vacantes/eterni/aviso-preentrevista.html','/vacantes/eterni/dialogo.mjs','/vacantes/eterni/aviso.html','/vacantes/qualtia/entrevista.css','/demo-thay/qualtia/index.html','/demo-thay/qualtia/entrevista.mjs','/assets/cl360-commercial.css','/assets/cl360-national-board.css','/assets/cl360-national-board.mjs','/assets/cl360-board-conectalen.mjs','/assets/cl360-board-legacy.mjs','/assets/cl360-board-qualtia.mjs','/assets/cl360-board-liverpool.mjs','/assets/cl360-board-eterni-freelance.mjs','/assets/cl360-liverpool-facts.mjs','/assets/cl360-qualtia-facts.mjs','/assets/cl360-public-jobs.mjs','/assets/logo-oficial.svg','/assets/cl360-employers/gc-seguridad-privada.webp']);
 const jobs = [
  ['coto-la-cima','Coto ficticio A','Calle privada 1234'],['magnolias-demo','Coto ficticio B','San Agustín'],['montero-demo','Coto ficticio C','Cruz Verde'],['obra-sutaj','Servicio ficticio D','Revolución'],['colon-demo','Servicio ficticio E','Colón']
 ].map(([slug,title,location])=>({slug,title,location,area:'Seguridad',details:['Preferencia mujer'],shift:'24 hrs'}));
@@ -28,7 +28,7 @@ const jobs = [
   for (const width of [320,390,1280]){
    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<720,hasTouch:width<720,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
    const page=await ctx.newPage();
-   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false,qualtiaAccepts=false,liverpoolAccepts=false,freelance=[],webReady=[],webSubmissions=[],salaryQuestions=0;
+   let invalidApiQuery,receivedApplication=null,qualtiaVisible=false,qualtiaAccepts=false,liverpoolAccepts=false,freelance=[],webReady=[],webSubmissions=[],salaryQuestions=0,conectalen=[];
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===origin)return route.continue();
@@ -36,6 +36,7 @@ const jobs = [
       receivedApplication=route.request().postDataJSON();
       return route.fulfill({json:{ok:true}});
     }
+    if(u.pathname==='/rest/v1/rpc/cl360_conectalen_board_listings')return route.fulfill({json:conectalen});
     if(u.pathname==='/rest/v1/rpc/cl360_eterni_freelance_public_listings')return route.fulfill({json:freelance});
     if(u.pathname==='/rest/v1/rpc/cl360_eterni_web_ready')return route.fulfill({json:webReady});
     if(u.pathname==='/functions/v1/cl360-eterni-web-intake'&&route.request().method()==='POST'){
@@ -253,6 +254,16 @@ const jobs = [
     assert.equal(await page.locator('#phone').count(),0);
     console.log('PASS THAY: dos fichas exactas, pago no inventado, teléfono tras consentimiento, sin envío');
    }
+   conectalen=[{ref:'CL-101',title:'Chofer QA',location:'Naucalpan, Estado de México',area:'Logística',shift:'Consultar turno',requirements:'Licencia vigente',duties:'Distribuir mercancía',contact_ready:true}];
+   await page.goto(url+'?vacante=cl360-vac-101#vacantes');
+   const cnDetail=page.locator('#job-detail');
+   await cnDetail.getByRole('heading',{name:'Chofer QA',exact:true}).waitFor();
+   await cnDetail.getByRole('heading',{name:'Consultar con reclutamiento',exact:true}).waitFor();
+   assert.equal(await cnDetail.getByRole('link',{name:'Consultar por Messenger'}).getAttribute('href'),'https://m.me/1265671229952551');
+   assert.equal(await cnDetail.getByRole('link',{name:'Postularme',exact:true}).count(),0);
+   assert(!/plazas disponibles|Calle privada|commission/.test(await cnDetail.innerText()));
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+   conectalen=[];await page.reload();await page.getByText('Esa vacante ya no está publicada.',{exact:false}).waitFor();
    await ctx.close();
    console.log('PASS buscador, ficha, destino, compartir, vacante retirada y retorno · '+width+' px');
   }
