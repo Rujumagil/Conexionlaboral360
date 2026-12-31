@@ -5,7 +5,7 @@ export function questions(job){
  const noExperience=/no se requiere experiencia|experiencia no necesaria/i.test(job.confirmedRequirements);
  return [
  q("traslado","Para empezar, ¿puedes trasladarte a "+job.zone+"?",[["si","Sí, puedo trasladarme"],["revisar","Necesito revisar el traslado"]]),
- q("experiencia",(noExperience?"Aquí no se requiere experiencia previa. Aun así, ":"")+ "¿Tienes experiencia relacionada con el puesto de "+job.name.toLocaleLowerCase("es-MX")+"?",[["si","Sí, tengo experiencia"],["no","Aún no tengo experiencia"],["comentar","Prefiero comentarlo con Rubén"]]),
+ q("experiencia",(noExperience?"Aquí no se requiere experiencia previa. Aun así, ":"")+ "¿Tienes experiencia relacionada con el puesto de "+job.name.toLocaleLowerCase("es-MX")+"?",[["si","Sí, tengo experiencia"],["no","Aún no tengo experiencia"],["comentar","Prefiero comentarlo con CLab360"]]),
  q("disponibilidad","El horario publicado es: "+job.confirmedShift+" ¿Puedes cubrirlo?",[["disponible","Tengo disponibilidad"],["confirmar","Necesito confirmar el horario"]]),
  q("estudios","Estos son los requisitos publicados: "+job.confirmedRequirements+" ¿Cumples con la escolaridad indicada?",[["si","Sí, cumplo la escolaridad"],["revisar","Necesito confirmarla"]]),
  ...(job.reference==="CL-101"?[q("licencia","¿Cuentas con la licencia E vigente y la antigüedad indicada? Solo confirma si la tienes; no compartas números ni documentos.",[["si","Sí, cumplo"],["revisar","Necesito confirmarlo"]])]:[]),
@@ -24,5 +24,5 @@ export function interpret(question,raw,choice=false){
  return result;
 }
 export function replyToFaq(topic,job){
- return ({benefits:job.confirmedBenefits,shift:job.confirmedShift,requirements:job.confirmedRequirements,activities:job.activities.join(" "),zone:job.zone,human:"Al finalizar, puedes autorizar que Rubén Martínez te contacte. Él revisará la postulación."})[topic]||"Rubén Martínez te confirmará ese dato.";
+ return ({benefits:job.confirmedBenefits,shift:job.confirmedShift,requirements:job.confirmedRequirements,activities:job.activities.join(" "),zone:job.zone,human:"Al finalizar, puedes autorizar que CLab360 te contacte. El equipo revisará la postulación."})[topic]||"CLab360 te confirmará ese dato.";
 }
