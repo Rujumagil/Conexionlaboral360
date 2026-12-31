@@ -121,3 +121,9 @@
 /* Same visual family, distinct agent identity in general ANDY mode. */
 .legacy-interview:not(.thay-mode) .thay-avatar svg{display:none}
 .legacy-interview:not(.thay-mode) .thay-avatar::before{content:"A";font-size:1.4rem;font-weight:800;color:#103c4a}
+
+/* Candidate journey: pay summary and error-recovery controls remain readable on small phones. */
+.vacancy-main > .job-meta:last-child{margin:10px 0 0;font-weight:650;font-size:.77rem;color:#e1f4f5}
+.chat-actions{flex-wrap:wrap}.chat-actions .restart{min-height:36px}.candidate-next{margin-top:0}
+#legacy-previous{align-self:start;min-height:40px}
+@media(max-width:360px){.chat-actions{gap:5px 10px}.chat-actions .restart{font-size:.71rem}}

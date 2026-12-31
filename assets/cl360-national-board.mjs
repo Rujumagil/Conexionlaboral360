@@ -77,6 +77,13 @@ function renderDetail(job,{offerSelection=false}={}){
  identity.append(make("p","detail-employer-name",job.employer),make("p","muted",publicPlace(job)));
  employer.append(identity);
  detail.append(back,make("span","chip",job.area||"Vacante"),title,employer);
+ const route=thayApplicationFor(job,jobs)||freelanceWebFor(job,jobs)||conectalenWebFor(job,jobs);
+ const salary=job.confirmedSalary||(job.source==="gc-board"?"Se informa en entrevista":"Por confirmar con reclutamiento");
+ const quick=make("div","candidate-quick");
+ const pay=make("div","candidate-pay");pay.append(make("span","","Sueldo"),make("strong","",salary));
+ const quickShift=make("div","candidate-pay");quickShift.append(make("span","","Horario"),make("strong","",job.confirmedShift||"Por confirmar"));
+ quick.append(pay,quickShift);detail.append(quick);
+ if(route){const topApply=make("a","button apply candidate-apply","Postularme con THAY");topApply.href=route.href;detail.append(topApply,make("p","detail-note","Sin cuenta ni carga de documentos. Preentrevista breve y revisión humana."));}
  const meta=make("div","detail-section");
  meta.append(make("h3","","Sobre la vacante"));
  if(job.infoOnly)meta.append(make("p","",(job.source==="eterni-freelance"||job.source==="cl360-confirmed-public")?"Reclutamiento gestionado por CLab360.":"Reclutamiento gestionado por Eterni."));
@@ -90,7 +97,7 @@ function renderDetail(job,{offerSelection=false}={}){
  const terms=make("dl","detail-terms");
  for(const [label,value] of [
   ["Turno",job.confirmedShift||"Por confirmar con reclutamiento"],
-  ...((job.source==="eterni-freelance"||job.source==="cl360-confirmed-public")?[]:[["Sueldo",job.confirmedSalary||(job.infoOnly?"No publicado":"Astrid te confirma el sueldo")]]),
+  ["Sueldo",salary],
   ["Pago y prestaciones",job.confirmedBenefits||(job.infoOnly?"No publicados":"Consulta las condiciones de esta vacante")],
   ...(job.confirmedRequirements?[["Requisitos",job.confirmedRequirements]]:[])
  ]){
@@ -106,7 +113,6 @@ function renderDetail(job,{offerSelection=false}={}){
   activities.append(duties);
  }
  const next=make("div","detail-section");
- const route=thayApplicationFor(job,jobs)||freelanceWebFor(job,jobs)||conectalenWebFor(job,jobs);
  const messenger=freelanceMessengerFor(job,jobs)||conectalenMessengerFor(job,jobs);
  if(route)next.append(make("h3","","Cómo postularte"),make("p","",job.source==="cl360-confirmed-public"?"Conversa con THAY directamente en CL360. Te hará una preentrevista breve; CLab360 revisará tu postulación. No necesitas Messenger ni enviar documentos.":"Responde una preentrevista breve con THAY. El equipo de "+route.team+" revisará tu postulación y te confirmará los siguientes pasos."));
  else if(messenger)next.append(make("h3","",job.source==="cl360-confirmed-public"?"Consultar con reclutamiento":"Cómo postularte"),make("p","","Escribe al Messenger oficial de Conexión Laboral 360 e indica la referencia "+messenger.reference+". CLab360 revisará tu interés. No envíes documentos ni datos sensibles por chat."));
@@ -158,11 +164,13 @@ function render(){
   if(linked===job)link.setAttribute("aria-current","true");
   link.append(make("h3","",job.name),make("p","",[job.employer,publicPlace(job),job.municipality?job.zone:null].filter(Boolean).join(" · ")));
   if(job.siteLabel)link.append(make("p","",job.siteLabel));
+  link.append(make("p","job-pay",job.confirmedSalary?"Sueldo: "+job.confirmedSalary:"Sueldo por confirmar"));
   const bottom=make("span","job-link-footer");
   if(job.area)bottom.append(make("span","chip",job.area));
   if(freelanceWebFor(job,jobs)||conectalenWebFor(job,jobs))bottom.append(make("span","chip","Postulación web"));
   else if(freelanceMessengerFor(job,jobs)||conectalenMessengerFor(job,jobs))bottom.append(make("span","chip","Consulta por Messenger"));
-  else if(!thayApplicationFor(job,jobs))bottom.append(make("span","chip","Postulaciones en preparación"));
+  else if(thayApplicationFor(job,jobs))bottom.append(make("span","chip","Postulación web"));
+  else bottom.append(make("span","chip","Postulaciones en preparación"));
   bottom.append(make("span","job-detail-label","Ver detalles"));
   link.append(bottom);
   link.onclick=event=>{

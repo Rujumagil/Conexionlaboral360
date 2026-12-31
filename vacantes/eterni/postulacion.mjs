@@ -10,7 +10,7 @@ function say(who,copy){const li=document.createElement("li"),span=document.creat
 function render(){
  const q=qs[index];$("options").replaceChildren();$("options").hidden=!q;$("progress").textContent=q?"Pregunta "+(index+1)+" de "+qs.length:"Entrevista lista";$("progress-bar").max=Math.max(1,qs.length);$("progress-bar").value=Math.min(qs.length,index+1);
  if(q)for(const [v,label] of q.options){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>respond(v,true);$("options").append(b);}
- $("consent-panel").hidden=!!q;
+ $("consent-panel").hidden=!!q;$("legacy-previous").hidden=busy||guided||index===0;
 }
 async function api(payload){
  const r=await fetch(endpoint,{method:"POST",credentials:"omit",cache:"no-store",headers:{apikey:key,"Content-Type":"application/json"},signal:AbortSignal.timeout(12000),body:JSON.stringify(payload)});
@@ -32,16 +32,17 @@ async function respond(raw,choice=false){
  }else say("THAY",q?"Para no interpretar mal tus respuestas, elige una opción.":"Puedes autorizar el envío de tu postulación o cerrar el chat.");
  if(q)say("THAY",q.question);
 }
+$("legacy-previous").addEventListener("click",()=>{if(guided||busy||pending||!ready||index<=0)return;index--;delete answers[qs[index].key];$("consent").checked=false;$("contact").hidden=true;$("contact-fields").disabled=true;$("contact").reset();render();say("THAY","Vamos a corregir esa respuesta. "+qs[index].question);});
 $("composer").addEventListener("submit",e=>{e.preventDefault();if(guided)return;void respond($("answer").value);});
 $("consent").addEventListener("change",()=>{if(guided)return;const ok=$("consent").checked&&ready&&index===qs.length&&!pending;$("contact").hidden=!ok;$("contact-fields").disabled=!ok;if(!ok)$("contact").reset();});
 $("contact").addEventListener("submit",async e=>{
  e.preventDefault();if(guided)return;if(!ready||busy||!$("consent").checked||index!==qs.length)return;
  if(!pending){if(!$("contact").reportValidity())return;const f=new FormData($("contact"));pending={action:"submit",ref,requestId:crypto.randomUUID(),name:f.get("name"),phone:f.get("phone"),website:f.get("website"),consent:true,version,screening:{...answers}};}
- busy=true;$("send").disabled=true;$("contact-fields").disabled=true;$("consent").disabled=true;$("status").textContent="Enviando tu postulación…";
+ busy=true;$("legacy-previous").hidden=true;$("send").disabled=true;$("contact-fields").disabled=true;$("consent").disabled=true;$("status").textContent="Enviando tu postulación…";
  try{
   const r=await api(pending);
-  if(r.data?.ok===true&&r.status===202){ready=false;pending=null;$("contact").reset();$("contact").hidden=true;$("consent-panel").hidden=true;$("composer").hidden=true;$("status").textContent="Postulación recibida por CLab360.";say("THAY","Gracias. CLab360 revisará tu postulación y podrá contactarte para el seguimiento. Enviar la postulación no garantiza contratación.");return;}
-  if(r.status===400){pending=null;$("contact-fields").disabled=false;$("consent").disabled=false;$("status").textContent="Revisa tu nombre, teléfono y autorización.";}
+  if(r.data?.ok===true&&r.status===202){ready=false;pending=null;$("contact").reset();$("contact").hidden=true;$("consent-panel").hidden=true;$("composer").hidden=true;$("legacy-previous").hidden=true;$("legacy-next").hidden=false;$("status").textContent="Postulación recibida por CLab360.";say("THAY","Gracias. CLab360 revisará tu postulación y podrá contactarte para el seguimiento. Enviar la postulación no garantiza contratación.");return;}
+  if(r.status===400){pending=null;$("legacy-previous").hidden=false;$("contact-fields").disabled=false;$("consent").disabled=false;$("status").textContent="Revisa tu nombre, teléfono y autorización.";}
   else $("status").textContent=r.status===429?"Recepción temporalmente limitada. Reintenta más tarde con los mismos datos.":"No se pudo confirmar el envío. Reintenta con los mismos datos.";
  }catch{$("status").textContent="No se pudo confirmar el envío. Reintenta con los mismos datos.";}finally{busy=false;$("send").disabled=!ready;}
 });
@@ -50,7 +51,7 @@ async function init(){
  const jobs=await fetchEterniFreelanceListings();job=jobs.find(j=>j.reference===ref);
  if(!job||job.webReady!==true){$("status").textContent="La postulación web aún no está disponible para esta vacante.";return;}
  $("return-job").href="../?vacante="+encodeURIComponent(job.slug)+"#vacantes";$("job-title").textContent=job.name;$("job-meta").textContent=job.zone+", "+job.state;$("job-reference").textContent=ref;$("job-reference").hidden=false;
- for(const duty of job.activities){const li=document.createElement("li");li.textContent=duty;$("job-duties").append(li);}$("job-requirements").textContent=job.confirmedRequirements;$("job-schedule").textContent=job.confirmedShift;$("job-description").hidden=false;$("vacancy-details").open=window.matchMedia("(min-width: 900px)").matches;
+ for(const duty of job.activities){const li=document.createElement("li");li.textContent=duty;$("job-duties").append(li);}$("job-requirements").textContent=job.confirmedRequirements;$("job-schedule").textContent=job.confirmedShift;$("job-benefits").textContent=job.confirmedBenefits||"Consulta con reclutamiento";$("job-description").hidden=false;$("vacancy-details").open=window.matchMedia("(min-width: 900px)").matches;
  // Default production flow stays available while the new server and retention are staged.
  let resumed=false;try{resumed=/^[a-f0-9]{64}$/.test(sessionStorage.getItem('cl360.guided.v2.'+ref)||'')}catch{}
  if(resumed){guided=true;await mountGuided({job,api,say,steps,classify});return;}
@@ -64,6 +65,6 @@ async function init(){
    await mountGuided({job,api,say,steps,classify,invite});
   });
  }}catch{/* ordinary non-pilot intake remains available */}
- qs=steps(job);ready=true;$("status").textContent="La entrevista está disponible.";$("status").dataset.ready="true";$("thay-chat").hidden=false;render();say("THAY","Hola, soy THAY, asistente virtual de reclutamiento. Te acompaño para conocer tu interés en esta vacante. "+qs[0].question);
+ qs=steps(job);ready=true;$("status").textContent="La entrevista está disponible.";$("status").dataset.ready="true";$("thay-chat").hidden=false;render();say("THAY","Hola, soy THAY, asistente virtual de reclutamiento. Te haré "+qs.length+" preguntas y podrás revisar tus respuestas antes de enviar. "+qs[0].question);
 }
 void init();
