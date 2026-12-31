@@ -56,7 +56,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
  const canon=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-MX').trim();
  const initial=name=>Array.from(String(name||'Contacto').trim()).slice(0,1).join('').toLocaleUpperCase('es-MX')||'?';
  function renderChannel(){const available=channel==='all'||channel==='messenger';for(const b of document.querySelectorAll('[data-inbox-channel]')){b.setAttribute('aria-pressed',String(b.dataset.inboxChannel===channel));if(b.dataset.inboxChannel==='messenger')b.textContent='Messenger · '+threads.length;if(b.dataset.inboxChannel==='whatsapp')b.textContent=waReady?'WhatsApp · '+waRows.length:'WhatsApp';}
-  $('inbox-channel-state').textContent=available?'Messenger: conversaciones asignadas y autorizadas. Consulta WhatsApp en su pestaña.':channel==='whatsapp'?'WhatsApp · Solo lectura. Únicamente conversaciones autorizadas y asignadas.':'Web: el formulario recibe postulaciones privadas, no conversaciones de chat. Revisa las postulaciones por vacante en Candidatos.';
+  $('inbox-channel-state').textContent=available?'Messenger: conversaciones asignadas y autorizadas. Consulta WhatsApp en su pestaña.':channel==='whatsapp'?'WhatsApp · Solo lectura. Únicamente conversaciones autorizadas y asignadas.':'Web: THAY realiza entrevistas guiadas en la bolsa; sus resúmenes privados aparecen por vacante en Candidatos.';
   labelFilter.disabled=!labelsReady||!available;
  }
  function controls(){
@@ -86,7 +86,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
    if(labelsReady&&labelValue(r)){const t=text('small',tags[labelValue(r)]);t.className='inbox-tag';t.dataset.tag=labelValue(r);badges.append(t);}
    body.append(title,preview,badges);row.append(avatar,body);b.append(row);b.addEventListener('click',()=>{if(!busy&&!labelBusy&&context())void open(r);});const item=text('div','');item.setAttribute('role','listitem');item.append(b);list.append(item);
   }
-  if(channel==='web'){const note=text('p','Las postulaciones enviadas desde la bolsa aparecen en la recepción por vacante. No se guardan chats web aquí.'),go=text('a','Ver postulaciones web');go.href='#thay';go.className='inbox-thread';list.append(note,go);}else if(!list.children.length)list.append(text('p',!available?'Canal no habilitado.':q||tag!=='all'?'Sin coincidencias.':'Sin conversaciones habilitadas.'));
+  if(channel==='web'){const note=text('p','Las entrevistas web completadas con THAY aparecen en la recepción por vacante. No se almacenan mensajes libres ni chats completos.'),go=text('a','Ver postulaciones web');go.href='#thay';go.className='inbox-thread';list.append(note,go);}else if(!list.children.length)list.append(text('p',!available?'Canal no habilitado.':q||tag!=='all'?'Sin coincidencias.':'Sin conversaciones habilitadas.'));
   controls();
  }
  function renderWhatsAppList(){
@@ -247,6 +247,7 @@ function mount(scope,rpc,applications,openCandidate,sendTransport=null,onUpdated
 }
 window.cl360SaasMessenger={mount};
 })();
+
 
 
 
