@@ -3,18 +3,18 @@ import {questions,interpret,replyToFaq} from "./dialogo.mjs?v=chat2";
 const $=id=>document.getElementById(id);
 const ref=new URL(location.href).searchParams.get("vacante"),endpoint="https://qwxydjotwhniahaovrff.supabase.co/functions/v1/cl360-conectalen-web-intake",key="sb_publishable_17NekbDHp_ssL_Pf-CnqPg_v0acxqn3",version="cl360-conectalen-web-v1";
 let job=null,qs=[],index=0,phase="loading",answers={},consent=false,name="",phone="",pending=null,busy=false,epoch=0;
-const status=(text,error=false)=>{$("status").textContent=text;$("status").classList.toggle("error",error)};
+const status=(text,error=false)=>{$("status").textContent=text;$("status").classList.toggle("error",error);$("status").dataset.ready=(!error&&text==="La entrevista está disponible.")?"true":"false";};
 function say(who,copy){
  const li=document.createElement("li"),tag=document.createElement("span");li.className="thay-turn"+(who==="Tú"?" thay-turn--candidate":"");tag.className="thay-role";tag.textContent=who;li.append(tag,document.createTextNode(copy));$("history").append(li);while($("history").children.length>32)$("history").firstElementChild.remove();$("history").scrollTop=$("history").scrollHeight;
 }
-function configure({options=[],input=false,label="Tu respuesta para THAY",placeholder="Escribe tu respuesta o pregunta",type="text",max=160,progress="",tip="",primary=false}={}){
+function configure({options=[],input=false,label="Tu respuesta para THAY",placeholder="Tu respuesta o pregunta…",type="text",max=160,progress="",tip="",primary=false}={}){
  const generation=++epoch;$("options").replaceChildren();$("options").hidden=!options.length;$("composer").hidden=!input;$("consent-link").hidden=phase!=="consent";$("restart").hidden=["loading","done","closed","uncertain","sending"].includes(phase);$("restart").disabled=busy;
- $("progress").textContent=progress;$("answer-label").textContent=label;$("answer").type=type;$("answer").maxLength=max;$("answer").placeholder=placeholder;$("answer").autocomplete=phase==="name"?"name":phase==="phone"?"tel":"off";$("answer").inputMode=phase==="phone"?"tel":"text";$("answer").value="";$("privacy-tip").textContent=tip;
+ $("progress").textContent=progress;const bar=$("progress-bar"),total=Math.max(1,qs.length+4);bar.max=total;bar.value=phase==="done"?total:phase==="consent"?qs.length:phase==="name"?qs.length+1:phase==="phone"?qs.length+2:["review","sending","uncertain"].includes(phase)?qs.length+3:Math.min(index,qs.length);$("answer-label").textContent=label;$("answer").type=type;$("answer").maxLength=max;$("answer").placeholder=placeholder;$("answer").autocomplete=phase==="name"?"name":phase==="phone"?"tel":"off";$("answer").inputMode=phase==="phone"?"tel":"text";$("answer").value="";$("privacy-tip").textContent=tip;
  for(const [v,copy] of options){const b=document.createElement("button");b.type="button";b.textContent=copy;b.dataset.choice=v;if(primary&&v==="submit")b.classList.add("primary");b.addEventListener("click",()=>{if(generation===epoch&&!busy)void respond(v,true)});$("options").append(b);}
 }
 function question(){
  phase="questions";const q=qs[index];
- configure({options:q.options,input:true,progress:"Pregunta "+(index+1)+" de "+qs.length,tip:"Puedes escribir o elegir una respuesta. No compartas documentos ni datos personales; los mensajes libres no se guardan ni se envían."});
+ configure({options:q.options,input:true,progress:"Pregunta "+(index+1)+" de "+qs.length,tip:"Escribe o elige una respuesta. No compartas datos ni documentos; los mensajes libres no se guardan ni se envían."});
  say("THAY",q.question);
 }
 function askConsent(){
@@ -34,7 +34,7 @@ function clear(){name="";phone="";answers={};consent=false;pending=null;$("answe
 function end(copy,kind="done"){clear();phase=kind;configure({progress:kind==="done"?"Entrevista finalizada":"Entrevista cerrada"});say("THAY",copy);$("input-area").hidden=true;}
 function start(){
  clear();index=0;answers={licencia:"no_aplica"};$("input-area").hidden=false;$("history").replaceChildren();
- say("THAY","¡Hola! Soy THAY, asistente virtual de reclutamiento. Te acompaño en una preentrevista para "+job.name+". Puedes hacerme preguntas sobre la vacante. No necesitas cumplir todo para conversar; Rubén revisará personalmente tu postulación.");question();
+ say("THAY","¡Hola! Soy THAY. Te acompaño en tu preentrevista para "+job.name+". Puedes preguntarme sobre la vacante. Rubén revisará tu postulación personalmente.");question();
 }
 async function send(){
  if(!consent||!name||!phone||busy||!["review","uncertain"].includes(phase))return;

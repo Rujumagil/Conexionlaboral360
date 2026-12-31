@@ -29,17 +29,17 @@ async function fixture({ready=true,responses=[202],ref='CL-101'}={}){
 }
 test('actual production module: seven turns, FAQs, consent, one-name/phone turn, no PII in conversation, safe retry',async()=>{
  const f=await fixture({responses:[503,202]});
- assert.match(f.history(),/Soy THAY/);assert.match(f.$('progress').textContent,/Pregunta 1/);
+ assert.match(f.history(),/Soy THAY/);assert.match(f.$('progress').textContent,/Pregunta 1/);assert.equal(f.$('progress-bar').value,0);assert.equal(f.$('progress-bar').max,11);assert.equal(f.$('status').dataset.ready,'true');
  await f.answer('¿Cuánto es el sueldo?');assert.match(f.history(),/confirmará el sueldo/);assert.match(f.$('progress').textContent,/Pregunta 1/);
  await f.answer('sí pero no puedo');assert.match(f.$('progress').textContent,/Pregunta 1/);
  await f.answer('Sí, puedo llegar');await f.answer('No tengo experiencia');
  for(const v of ['confirmar','revisar','si','revisar','preparar'])await f.choice(v);
- assert.equal(f.$('composer').hidden,true);assert.equal(f.posts.length,0);
+ assert.equal(f.$('composer').hidden,true);assert.equal(f.posts.length,0);assert.equal(f.$('progress-bar').value,7);
  await f.choice('accept');assert.equal(f.$('answer').autocomplete,'name');await f.answer('Persona QA');assert.equal(f.$('answer').type,'tel');
  await f.answer('0000000000');assert.equal(f.posts.length,0);assert(!f.history().includes('Persona QA'));assert(!f.history().includes('0000000000'));
  await f.choice('submit');assert.equal(f.posts.length,1);assert.match(f.history(),/reintentar/);await f.choice('retry');
  assert.equal(f.posts.length,2);assert.deepEqual(f.posts[0],f.posts[1]);assert.deepEqual(f.posts[0].screening,{traslado:'si',experiencia:'no',disponibilidad:'confirmar',estudios:'revisar',licencia:'si',documentacion:'revisar',cv:'preparar'});
- assert.equal(f.posts[0].consent,true);assert.equal(f.posts[0].ref,'CL-101');assert(!JSON.stringify(f.posts).includes('sueldo'));assert(!('workspace_id' in f.posts[0]));assert.match(f.history(),/postulación fue recibida/);
+ assert.equal(f.posts[0].consent,true);assert.equal(f.posts[0].ref,'CL-101');assert(!JSON.stringify(f.posts).includes('sueldo'));assert(!('workspace_id' in f.posts[0]));assert.match(f.history(),/postulación fue recibida/);assert.equal(f.$('progress-bar').value,11);assert.equal(f.$('status').dataset.ready,'false');
 });
 test('consent refusal, restart, and closed vacancy never submit',async()=>{
  const f=await fixture();for(const v of ['si','no','confirmar','revisar','revisar','revisar','preparar'])await f.choice(v);
