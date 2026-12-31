@@ -52,3 +52,16 @@ test('400 correction and 409 closure; no retries without user',async()=>{
  assert.equal(f.$('answer').autocomplete,'name');await f.answer('Persona QA');await f.answer('0000000001');await f.choice('submit');assert.equal(f.posts.length,2);
  assert.notEqual(f.posts[0].requestId,f.posts[1].requestId);assert.match(f.history(),/ya no recibe postulaciones/);
 });
+
+test('correct previous answer, review summary, reopen screening without posting or retaining contact',async()=>{
+ const f=await fixture();await f.choice('si');await f.choice('si');assert.match(f.$('progress').textContent,/Pregunta 3/);
+ f.$('previous').events.click();assert.match(f.$('progress').textContent,/Pregunta 2/);await f.choice('no');
+ for(const v of ['disponible','si','si','completa','preparar'])await f.choice(v);
+ assert.match(f.$('progress').textContent,/Autorización/);f.$('previous').events.click();assert.match(f.$('progress').textContent,/Pregunta 7/);
+ await f.choice('si');await f.choice('accept');await f.answer('Persona QA');await f.answer('0000000000');
+ assert.match(f.history(),/Aún no/);assert.match(f.history(),/Sí, lo tengo/);assert.equal(f.posts.length,0);
+ await f.choice('edit_questions');assert.match(f.$('progress').textContent,/Pregunta 1/);assert.equal(f.posts.length,0);
+ for(const v of ['si','si','disponible','si','si','completa','si'])await f.choice(v);
+ await f.choice('accept');await f.answer('Persona QA');await f.answer('0000000001');await f.choice('submit');assert.equal(f.posts.length,1);
+ assert.equal(f.posts[0].phone,'0000000001');assert.equal(f.posts[0].screening.experiencia,'si');assert.equal(f.$('candidate-next').hidden,false);
+});
