@@ -2,8 +2,8 @@
 <html lang="es-MX"><head>
 <meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#eaf2f6"><title>Postulación web con THAY | CLab360</title>
-<link rel="stylesheet" href="./postulacion.css?v=mobile2"><link rel="stylesheet" href="../../assets/cl360-thay-chat.css?v=unified1">
-<script src="./postulacion.mjs?v=clab360-1" type="module"></script></head>
+<link rel="stylesheet" href="./postulacion.css?v=mobile2"><link rel="stylesheet" href="../../assets/cl360-thay-chat.css?v=candidate2">
+<script src="./postulacion.mjs?v=candidate2" type="module"></script></head>
 <body class="premium-interview">
 <header class="site-head"><div class="site-head-inner"><a class="brand" href="../../"><img src="../../assets/logo-oficial.svg" alt="" width="32" height="32"><span>Conexión Laboral <strong>360</strong></span></a><a id="return-job" class="back-link" href="../#vacantes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7-5 5 5 5"/></svg> Vacantes</a></div></header>
 <main class="interview-shell">
@@ -12,13 +12,13 @@
    <div class="hero-top"><p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Oportunidad laboral</p><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12a19 19 0 0 0 18 0M10 14h4"/></svg></span></div>
    <h1 id="job-title">Postulación con THAY</h1>
    <p class="job-meta"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="job-meta"></span></p>
-   <div class="vacancy-footer"><span class="recruiter"><span class="recruiter-initial" aria-hidden="true">CL</span><span><small>Reclutador asignado</small><strong>CLab360</strong></span></span><span id="job-reference" class="reference" hidden></span></div>
+   <div class="vacancy-footer"><span class="recruiter"><span class="recruiter-initial" aria-hidden="true">CL</span><span><small>Reclutador asignado</small><strong>CLab360</strong></span></span><span id="job-reference" class="reference" hidden></span></div><p class="job-meta">Sueldo: por confirmar con reclutamiento</p>
   </div>
   <section id="job-description" hidden class="vacancy-description">
    <details id="vacancy-details">
-    <summary><span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2M8 11h8M8 15h5"/></svg></span><span><strong>Detalles de la vacante</strong><small>Funciones, requisitos y turno</small></span><span class="chevron" aria-hidden="true"></span></summary>
+    <summary><span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2M8 11h8M8 15h5"/></svg></span><span><strong>Detalles de la vacante</strong><small>Sueldo, horario y requisitos</small></span><span class="chevron" aria-hidden="true"></span></summary>
     <div class="detail-content">
-      <h2>Qué harás en el puesto</h2><ul id="job-duties"></ul>
+      <h2>Sueldo</h2><p>Por confirmar con reclutamiento</p><div class="detail-row"><h3>Prestaciones</h3><p id="job-benefits"></p></div><h2>Qué harás en el puesto</h2><ul id="job-duties"></ul>
       <div class="detail-row"><h3>Requisitos</h3><p id="job-requirements"></p></div>
       <div class="detail-row"><h3>Turno</h3><p id="job-schedule"></p></div>
       <div class="cv-note"><strong>Prepara tu CV</strong><p>Ten tu CV y documentación laboral listos para mostrarlos al reclutador en la entrevista presencial. CL360 no recibe ni almacena archivos, fotos, copias ni números de documentos. Solo registraremos si están listos o pendientes.</p></div>
@@ -40,12 +40,13 @@
     <div class="chat-input-area">
       <div id="options" class="thay-options" aria-label="Respuestas sugeridas"></div>
       <form id="composer" class="thay-composer"><label for="answer" class="thay-visually-hidden">Tu respuesta para THAY</label><input id="answer" maxlength="160" autocomplete="off" placeholder="Tu respuesta o pregunta…" aria-describedby="privacy-tip"><button type="submit" aria-label="Responder"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19 0-14M6 11l6-6 6 6"/></svg><span>Responder</span></button></form>
-      <p id="privacy-tip" class="thay-tip"><span aria-hidden="true">ⓘ</span><span>No envíes datos personales ni documentos por este cuadro. Las respuestas libres no se guardan ni se transmiten.</span></p>
+      <button id="legacy-previous" type="button" class="restart" hidden>Corregir respuesta anterior</button><p id="privacy-tip" class="thay-tip"><span aria-hidden="true">ⓘ</span><span>No envíes datos personales ni documentos por este cuadro. Las respuestas libres no se guardan ni se transmiten.</span></p>
     </div>
   </section>
   <details id="guided-pilot" hidden><summary>Acceso de prueba autorizado</summary><form id="guided-pilot-form"><label for="guided-pilot-code">Código de invitación</label><input id="guided-pilot-code" type="password" autocomplete="off" inputmode="text" maxlength="64" pattern="[a-f0-9]{64}"><button type="submit">Iniciar piloto</button></form></details>
   <section id="consent-panel" class="consent-card" hidden><h2>Continuar tu postulación</h2><p id="legacy-consent-copy">Tu nombre, teléfono, vacante y respuestas se usarán únicamente para revisar tu postulación con CLab360. Consulta el aviso de privacidad de esta página. Si no deseas autorizar, puedes cerrar la entrevista.</p><a id="legacy-privacy" href="./aviso.html" class="privacy-inline">Consultar aviso de privacidad</a><p id="guided-consent-copy" hidden>Al autorizar, tus respuestas se guardan temporalmente durante la sesión de hasta 24 horas. Si concluyes, se anexan a tu postulación para revisión de CLab360. Puedes retirar la autorización o elegir atención humana.</p><a id="guided-privacy" href="./aviso-preentrevista.html" class="privacy-inline" hidden>Consultar aviso específico de preentrevista</a><label class="consent"><input id="consent" type="checkbox"> <span>Autorizo el registro de mis respuestas y el contacto de CLab360 sobre esta vacante.</span></label></section>
   <form id="contact" class="contact-card" hidden><fieldset id="contact-fields" disabled><legend>Datos de contacto</legend><label>Nombre y apellido<input name="name" required minlength="3" maxlength="120" autocomplete="name"></label><label>Teléfono de contacto en México<input name="phone" type="tel" required maxlength="24" inputmode="tel" autocomplete="tel"></label><label class="trap" aria-hidden="true">Dejar en blanco<input name="website" tabindex="-1" autocomplete="off"></label></fieldset><button id="send" type="submit">Enviar postulación</button></form>
+  <p id="legacy-next" hidden><a class="privacy-inline" href="../#vacantes">Explorar otras vacantes</a></p>
  </div>
  <noscript>Habilita JavaScript para conversar con THAY.</noscript>
 </main>
