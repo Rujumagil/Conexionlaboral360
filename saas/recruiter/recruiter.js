@@ -150,7 +150,18 @@ async function readWorkbenchToday(n,ws,uid,data){
 }
 let thaySeq=0;
 const webVacancies=Object.freeze({'QUALTIA-PROD':{label:'Qualtia',prefix:'cl360_qualtia_intake_'},'LIVERPOOL-AYUDANTE-CHOFER':{label:'Liverpool',prefix:'cl360_liverpool_intake_'}});
-const webPending=document.createElement('p');webPending.hidden=true;webPending.setAttribute('role','status');$('thay-vacancy').after(webPending);
+const webPending=document.createElement('section');webPending.hidden=true;webPending.className='web-attention';webPending.setAttribute('aria-label','Postulaciones web pendientes por vacante');$('thay-vacancy').after(webPending);
+const webAttention=window.cl360WebAttention?.create([$('web-attention-home'),webPending],()=>({user,workspace,role:workspaceRoles.get(workspace),catalog:vacancies,active:!$('content').hidden&&!$('recruiter-nav').hidden}),(name,args)=>client.rpc(name,args),id=>{
+ if(!user||!workspace||workspaceRoles.get(workspace)!=='recruiter'||$('content').hidden||$('recruiter-nav').hidden)return;
+ if(id&&!vacancies.some(v=>v.id===id))return;
+ showWorkbench('thay',false,true);if(id)$('thay-vacancy').value=id;void readThay();
+},entries=>{
+ const counts=new Map(entries.map(row=>[row.id,row]));
+ for(const option of $('thay-vacancy').options){const v=vacancies.find(x=>x.id===option.value);if(v&&window.cl360WebAttention.routes.some(r=>r.matches(v))){const row=counts.get(v.id);option.textContent=[v.title,v.location,v.code,row?row.pending+' por tomar':null,row?.overdue>0?row.overdue+' con 24 h o más':null].filter(Boolean).join(' · ');}}
+});
+function refreshWebAttention(){if(['inicio','thay'].includes(activeWorkbench)&&!document.hidden)void webAttention?.refresh();}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWebAttention();});
+setInterval(refreshWebAttention,120000);
 const qualQueue=document.createElement('section');
 qualQueue.hidden=true;
 $('thay-queue').after(qualQueue);
@@ -192,34 +203,19 @@ async function loadQualQueue(n,ws,uid,vacancy){
    ];
    if(['cl360_eterni_web_','cl360_conectalen_web_'].includes(config.prefix))answers.push(['Documentación',({completa:'Declara tenerla completa',revisar:'Requiere revisión'})[row.screening?.documentacion]||'Por confirmar'],['CV',({si:'Disponible',preparar:'Pendiente de preparar'})[row.screening?.cv]||'Por confirmar'],...(['licencia','estudios'].filter(k=>row.screening?.[k]&&row.screening[k]!=='no_aplica').map(k=>[k==='licencia'?'Licencia/requisitos de conducción':'Certificado de estudios',row.screening[k]==='si'?'Declara contar con él':'Por confirmar'])));
    for(const [key,value] of answers){const line=document.createElement('p');line.textContent=key+': '+value;summary.append(line);}
-   li.append(name);if(window.cl360CandidateTracker){const progress=document.createElement('div');window.cl360CandidateTracker.renderCompact(progress,window.cl360CandidateTracker.webProgress(row));li.append(progress);}li.append(summary);if(!row.taken)li.append(take);list.append(li);
+   li.append(name);if(!row.taken&&window.cl360WebAttention){const waiting=window.cl360WebAttention.age(row.received_at),badge=document.createElement('span');badge.className='web-queue-age';badge.dataset.urgent=String(waiting.urgent);badge.textContent=(waiting.urgent?'Prioridad · ':'')+waiting.text;li.append(badge);}if(window.cl360CandidateTracker){const progress=document.createElement('div');window.cl360CandidateTracker.renderCompact(progress,window.cl360CandidateTracker.webProgress(row));li.append(progress);}li.append(summary);if(!row.taken)li.append(take);list.append(li);
   }
-  notice.textContent=data.length?(config.prefix==='cl360_conectalen_web_'?'Revisa las respuestas y toma las postulaciones pendientes para darles seguimiento.':'Revisa el resumen de THAY y toma las postulaciones pendientes para darles seguimiento.'):'No hay nuevas postulaciones web de '+config.label+' por tomar.';
+  notice.textContent=data.length?(config.prefix==='cl360_conectalen_web_'?'Revisa las respuestas y toma las postulaciones pendientes para darles seguimiento.':'Revisa el resumen de THAY y toma las postulaciones pendientes para darles seguimiento.'):'No hay nuevas postulaciones web de '+config.label+' por tomar.';if(data.length===40&&['cl360_eterni_web_','cl360_conectalen_web_'].includes(config.prefix))notice.textContent+=' Se muestran hasta 40 registros, con pendientes más antiguas primero; toma las postulaciones para continuar.';
  }catch{if(valid()){list.replaceChildren();notice.textContent='No se pudo verificar la bandeja web.';}}
 }
 
-function resetThay(){thaySeq++;webPending.hidden=true;webPending.textContent='';qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
-async function readEterniPending(n,ws,uid){
- const legacy=vacancies.filter(v=>/^SPCE-VAC-[0-9]{3}$/.test(v.code||'')),direct=vacancies.filter(v=>/^CL-CN-CL-1(0[1-9]|1[0-4])$/.test(v.code||'')),own=[...legacy,...direct];
- if(!own.length){webPending.hidden=true;return;}
- webPending.hidden=false;webPending.textContent='Consultando recepciones web…';
- try{
-  const reqs=[];if(legacy.length)reqs.push(client.rpc('cl360_eterni_web_pending',{p_workspace:ws}));if(direct.length)reqs.push(client.rpc('cl360_conectalen_web_pending',{p_workspace:ws}));
-  const result=await Promise.all(reqs);
-  if(n!==thaySeq||workspace!==ws||user!==uid)return;
-  if(result.some(({data,error})=>error||!Array.isArray(data)||data.length>50||data.some(x=>typeof x.vacancy_id!=='string'||!Number.isSafeInteger(x.pending)||x.pending<0)))throw Error('pending');
-  const counts=new Map(result.flatMap(x=>x.data).map(x=>[x.vacancy_id,x.pending]));
-  const total=own.reduce((sum,v)=>sum+(counts.get(v.id)||0),0);
-  webPending.textContent='Postulaciones web pendientes por tomar: '+total;
-  for(const option of $('thay-vacancy').options){const v=own.find(x=>x.id===option.value);if(v)option.textContent=[v.title,v.location,v.code,counts.get(v.id)?counts.get(v.id)+' nuevas':null].filter(Boolean).join(' · ');}
- }catch{if(n===thaySeq&&workspace===ws&&user===uid)webPending.textContent='Total de postulaciones web no disponible.';}
-}
+function resetThay(){thaySeq++;webAttention?.reset();qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-vacancy').replaceChildren();$('thay-queue').replaceChildren();$('thay-status').textContent='Selecciona una vacante.';}
 async function readThay(){
  const ws=workspace,uid=user,vacancy=$('thay-vacancy').value,n=++thaySeq;
  qualQueue.hidden=true;qualQueue.replaceChildren();$('thay-queue').replaceChildren();
  if(!uid||!ws||!vacancies.some(v=>v.id===vacancy)){$('thay-status').textContent='No hay una vacante activa asignada.';return;}
  $('thay-status').textContent='Consultando postulaciones asignadas…';
- void loadQualQueue(n,ws,uid,vacancy);void readEterniPending(n,ws,uid);
+ void loadQualQueue(n,ws,uid,vacancy);refreshWebAttention();
  try{
   const {data,error}=await client.rpc('cl360_saas_thay_queue',{p_workspace:ws,p_vacancy:vacancy});
   if(n!==thaySeq||ws!==workspace||uid!==user||$('thay-vacancy').value!==vacancy)return;
@@ -233,6 +229,7 @@ async function readThay(){
  }catch{if(n===thaySeq){$('thay-queue').replaceChildren();$('thay-status').textContent='No se pudo verificar la recepción de esta vacante.';}}
 }
 $('thay-vacancy').addEventListener('change',()=>void readThay());
+$('thay-refresh')?.addEventListener('click',()=>{if(activeWorkbench==='thay'&&user&&workspace)void readThay();});
 for(const [v,label] of Object.entries(labels))$('executive-stage').add(new Option(label,v));
 function renderWorkbench(){
  const root=$('workbench-vacancies-list');root.replaceChildren();
@@ -285,6 +282,7 @@ function syncWorkbench(){
  if(activeWorkbench==='reportes')void gcCampaign?.load();else gcCampaign?.reset();
  gcLegacyWork?.enter();
  if(activeWorkbench==='inicio')dashboard?.open();else dashboard?.leave();
+ if(['inicio','thay'].includes(activeWorkbench))refreshWebAttention();
  andyBubble?.sync();
  if(['inicio','candidatos','agenda'].includes(activeWorkbench))void thayIntake?.enter();else thayIntake?.reset();
  if(activeWorkbench==='candidatos')commonThayReview?.enter();else commonThayReview?.reset();
@@ -363,7 +361,7 @@ async function verifyLegacyOperations(n,ws,uid){
   bridge.hidden=!recruiterEntry.historyAllowed({workspace:ws,role:workspaceRoles.get(ws),member});
  }catch{/* Historical link stays hidden when identity/membership cannot be verified. */}
 }
-async function snapshot(){const n=++seq,ws=workspace,uid=user;clear();if(!ws||!uid)return;msg('Consultando postulaciones…');try{const [{data,error},catalog,shared]=await Promise.all([client.rpc('cl360_saas_recruiter_snapshot',{p_workspace:ws}),client.rpc('cl360_saas_my_vacancies',{p_workspace:ws}),Promise.resolve().then(()=>client.rpc('cl360_saas_messenger_shared_scope',{p_workspace:ws})).catch(()=>null)]);if(n!==seq||ws!==workspace||uid!==user)return;if(error||!data||data.workspace_id!==ws||!Array.isArray(data.applications)||!Number.isSafeInteger(data.total)||data.total<0||data.applications.length>data.total||!data.counts||!Object.values(data.counts).every(x=>Number.isSafeInteger(x)&&x>=0)||catalog.error||!Array.isArray(catalog.data))throw Error();sharedMessenger=window.cl360SharedMessenger?.resolve(shared,{user:uid,workspace:ws,role:workspaceRoles.get(ws)},workspaceRoles)??null;showInboxSource();vacancies=catalog.data;for(const v of vacancies){const o=document.createElement('option');o.value=v.id;o.textContent=v.code+' · '+v.title+' · '+v.location;$('vacancy').append(o);}$('vacancy-info').textContent=vacancies.length?'':'No tienes vacantes activas asignadas. Solicita una asignación a tu administrador.';rows=data.applications;executiveTotal=data.total;addVacancyFilters();stats(data);renderWorkbench();$('content').hidden=false;$('recruiter-nav').hidden=false;syncWorkbench();toolbar.activate(data);void recruiterPush?.sync();void privacyAdmin?.probe();void readWorkbenchToday(n,ws,uid,data);if(activeWorkbench==='thay')void readThay();render();if(workspaceRoles.get(ws)==='supervisor')supervisor.enable();msg('Información autorizada actualizada.');void verifyLegacyOperations(n,ws,uid);void weeklyHireGoal?.load();if(activeWorkbench!=='pipeline-freelance')void freelancePipeline?.load();}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();msg('No se pudo verificar tu acceso o cargar las postulaciones.',true);}}}
+async function snapshot(){const n=++seq,ws=workspace,uid=user,priorThay=$('thay-vacancy').value;clear();if(!ws||!uid)return;msg('Consultando postulaciones…');try{const [{data,error},catalog,shared]=await Promise.all([client.rpc('cl360_saas_recruiter_snapshot',{p_workspace:ws}),client.rpc('cl360_saas_my_vacancies',{p_workspace:ws}),Promise.resolve().then(()=>client.rpc('cl360_saas_messenger_shared_scope',{p_workspace:ws})).catch(()=>null)]);if(n!==seq||ws!==workspace||uid!==user)return;if(error||!data||data.workspace_id!==ws||!Array.isArray(data.applications)||!Number.isSafeInteger(data.total)||data.total<0||data.applications.length>data.total||!data.counts||!Object.values(data.counts).every(x=>Number.isSafeInteger(x)&&x>=0)||catalog.error||!Array.isArray(catalog.data))throw Error();sharedMessenger=window.cl360SharedMessenger?.resolve(shared,{user:uid,workspace:ws,role:workspaceRoles.get(ws)},workspaceRoles)??null;showInboxSource();vacancies=catalog.data;for(const v of vacancies){const o=document.createElement('option');o.value=v.id;o.textContent=v.code+' · '+v.title+' · '+v.location;$('vacancy').append(o);}$('vacancy-info').textContent=vacancies.length?'':'No tienes vacantes activas asignadas. Solicita una asignación a tu administrador.';rows=data.applications;executiveTotal=data.total;addVacancyFilters();stats(data);renderWorkbench();if(vacancies.some(v=>v.id===priorThay))$('thay-vacancy').value=priorThay;$('content').hidden=false;$('recruiter-nav').hidden=false;syncWorkbench();toolbar.activate(data);void recruiterPush?.sync();void privacyAdmin?.probe();void readWorkbenchToday(n,ws,uid,data);if(activeWorkbench==='thay')void readThay();render();if(workspaceRoles.get(ws)==='supervisor')supervisor.enable();msg('Información autorizada actualizada.');void verifyLegacyOperations(n,ws,uid);void weeklyHireGoal?.load();if(activeWorkbench!=='pipeline-freelance')void freelancePipeline?.load();}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();msg('No se pudo verificar tu acceso o cargar las postulaciones.',true);}}}
 async function spaces(uid){const n=++seq,prior=workspace;workspace=null;clear();$('workspace').replaceChildren();msg('Consultando espacios…');try{const {data,error}=await client.rpc('cl360_saas_my_workspaces');if(n!==seq||uid!==user)return;if(error||!Array.isArray(data))throw Error();const allowed=data.filter(x=>x.role==='recruiter'||x.role==='supervisor');workspaceRoles=new Map(allowed.map(x=>[x.id,x.role]));for(const x of allowed){const o=document.createElement('option');o.value=x.id;o.textContent=x.organization+' · '+x.name;o.dataset.organization=x.organization;o.dataset.spaceName=x.name;$('workspace').append(o);}if(!allowed.length){resetForm();msg('No tienes un espacio activo como reclutador CL360.');return;}workspace=recruiterEntry?.selectWorkspace(allowed,prior,new URLSearchParams(location.search).get("workspace"))??(allowed.some(x=>x.id===prior)?prior:allowed[0].id);if(prior!==workspace)resetForm();$('workspace').value=workspace;await snapshot();}catch{if(n===seq){executivePrevious=null;kpiPrevious=null;clear();resetForm();msg('Servicio no disponible o acceso no verificado.',true);}}}
 function session(s){const uid=s?.user?.id;if(!uid){resetAuth();msg('Inicia sesión con tu cuenta autorizada.');return;}if(uid===user)return;resetAuth();user=uid;$('login').hidden=true;$('logout').hidden=false;$('app').hidden=false;void spaces(uid);}
 async function history(r){const n=++hseq,ws=workspace,uid=user;$('history-name').textContent=r.full_name;$('events').replaceChildren();$('history').hidden=false;try{const {data,error}=await client.rpc('cl360_saas_application_history',{p_workspace:ws,p_application:r.id});if(n!==hseq||ws!==workspace||uid!==user)return;if(error||!Array.isArray(data))throw Error();for(const e of data){const li=document.createElement('li');li.textContent=(e.before_stage?labels[e.before_stage]+' → ':'Alta · ')+labels[e.after_stage]+' · '+new Date(e.occurred_at).toLocaleString('es-MX');$('events').append(li);}if(!data.length){const li=document.createElement('li');li.textContent='Sin registros visibles.';$('events').append(li);}}catch{if(n===hseq){hideHistory();msg('No se pudo consultar el historial.',true);}}}
@@ -599,6 +597,7 @@ let googleMessage='';const googleAuth=window.cl360GoogleAuth?.mount({client,serv
 void googleAuth?.check();
 (async()=>{await googleAuth?.finish();client.auth.onAuthStateChange((event,s)=>{if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(event))setTimeout(()=>session(s),0);});const {data,error}=await client.auth.getSession();if(error)throw Error();session(data.session);if(!data.session&&googleMessage)msg(googleMessage,true);})().catch(()=>{resetAuth();msg('Sesión no verificable.',true);});
 })();
+
 
 
 
