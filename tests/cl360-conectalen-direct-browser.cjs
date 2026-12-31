@@ -8,7 +8,7 @@ const listing={ref:'CL-101',title:'Chofer QA',location:'Naucalpan, Estado de Mé
  assert.equal(await p.locator('#answer').getAttribute('autocomplete'),'off');
  const answer=async raw=>{await p.locator('#answer').fill(raw);await p.locator('#respond').click();};
  const option=async value=>{await p.locator('[data-choice="'+value+'"]').click();};
- await answer('¿Cuánto es el sueldo?');await p.getByText('Rubén Martínez te confirmará el sueldo',{exact:false}).waitFor();assert.match(await p.locator('#progress').innerText(),/Pregunta 1/);
+ await answer('¿Cuánto es el sueldo?');await p.getByText('CLab360 te confirmará el sueldo',{exact:false}).waitFor();assert.match(await p.locator('#progress').innerText(),/Pregunta 1/);
  await answer('sí pero no puedo');await p.getByText('Para entenderte bien',{exact:false}).waitFor();assert.match(await p.locator('#progress').innerText(),/Pregunta 1/);
  await answer('Sí, puedo trasladarme');await p.getByText('¿Tienes experiencia relacionada',{exact:false}).waitFor();
  await answer('No tengo experiencia');await p.getByText('El horario publicado es:',{exact:false}).waitFor();
