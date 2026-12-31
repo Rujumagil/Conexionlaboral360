@@ -1,4 +1,4 @@
-import {fetchConectalenBoardListings,conectalenMessengerFor} from "./cl360-board-conectalen.mjs?v=1";
+import {fetchConectalenBoardListings,conectalenMessengerFor,conectalenWebFor} from "./cl360-board-conectalen.mjs?v=direct2";
 import {fetchEterniFreelanceListings,freelanceMessengerFor,freelanceWebFor} from "./cl360-board-eterni-freelance.mjs?v=eterni-8-v1";
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
 import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch} from "./cl360-public-jobs.mjs?v=eterni-freelance1";
@@ -106,9 +106,9 @@ function renderDetail(job,{offerSelection=false}={}){
   activities.append(duties);
  }
  const next=make("div","detail-section");
- const route=thayApplicationFor(job,jobs)||freelanceWebFor(job,jobs);
+ const route=thayApplicationFor(job,jobs)||freelanceWebFor(job,jobs)||conectalenWebFor(job,jobs);
  const messenger=freelanceMessengerFor(job,jobs)||conectalenMessengerFor(job,jobs);
- if(route)next.append(make("h3","","Cómo postularte"),make("p","","Responde una preentrevista breve con THAY. El equipo de "+route.team+" revisará tu postulación y te confirmará los siguientes pasos."));
+ if(route)next.append(make("h3","","Cómo postularte"),make("p","",job.source==="cl360-confirmed-public"?"Completa el formulario directamente en CL360. Rubén Martínez revisará tu postulación y te contactará; no necesitas iniciar un chat ni enviar documentos.":"Responde una preentrevista breve con THAY. El equipo de "+route.team+" revisará tu postulación y te confirmará los siguientes pasos."));
  else if(messenger)next.append(make("h3","",job.source==="cl360-confirmed-public"?"Consultar con reclutamiento":"Cómo postularte"),make("p","","Escribe al Messenger oficial de Conexión Laboral 360 e indica la referencia "+messenger.reference+". Rubén Martínez revisará tu interés. No envíes documentos ni datos sensibles por chat."));
  else next.append(make("h3","","Postulaciones en preparación"),make("p","","La entrevista de THAY todavía no está disponible para esta vacante."));
  const actions=make("div","detail-actions");
@@ -160,7 +160,7 @@ function render(){
   if(job.siteLabel)link.append(make("p","",job.siteLabel));
   const bottom=make("span","job-link-footer");
   if(job.area)bottom.append(make("span","chip",job.area));
-  if(freelanceWebFor(job,jobs))bottom.append(make("span","chip","Postulación web"));
+  if(freelanceWebFor(job,jobs)||conectalenWebFor(job,jobs))bottom.append(make("span","chip","Postulación web"));
   else if(freelanceMessengerFor(job,jobs)||conectalenMessengerFor(job,jobs))bottom.append(make("span","chip","Consulta por Messenger"));
   else if(!thayApplicationFor(job,jobs))bottom.append(make("span","chip","Postulaciones en preparación"));
   bottom.append(make("span","job-detail-label","Ver detalles"));
