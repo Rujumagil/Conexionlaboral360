@@ -177,7 +177,7 @@ const jobs = [
    const webApply=freelanceDetail.getByRole('link',{name:'Postularme',exact:true});await webApply.waitFor();
    assert.equal(await webApply.getAttribute('href'),'./eterni/?vacante=ET-067');
    assert.equal(await freelanceDetail.getByRole('link',{name:'Consultar por Messenger'}).count(),1);
-   assert.match(await freelanceDetail.innerText(),/Rubén Martínez/);assert(!/Reclutamiento Eterni|gestionado por Eterni/.test(await freelanceDetail.innerText()));
+   assert.match(await freelanceDetail.innerText(),/CLab360/);assert(!/Reclutamiento Eterni|gestionado por Eterni/.test(await freelanceDetail.innerText()));
    await webApply.click();await page.getByText('La entrevista está disponible.',{exact:true}).waitFor();assert.equal(await page.locator('#guided-pilot').isVisible(),false);
    const details=page.locator('#vacancy-details');
    assert.equal(await details.evaluate(el=>el.open),width>=900);
@@ -196,7 +196,7 @@ const jobs = [
    for(let q=0;q<7;q++){await page.locator('#options button').nth(q===1||q===5||q===6?1:0).click();}
    await page.locator('#consent-panel').waitFor();assert.equal(await page.locator('#progress-bar').evaluate(el=>el.value),7);assert.equal(await page.locator('#contact').isVisible(),false);assert.equal(webSubmissions.length,0);
    await page.locator('#consent').check();await page.getByLabel('Nombre y apellido').fill('Persona Ficticia');await page.getByLabel('Teléfono de contacto en México').fill('5550100010');
-   await page.getByRole('button',{name:'Enviar postulación',exact:true}).click();await page.getByText('Postulación recibida por Rubén Martínez.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Enviar postulación',exact:true}).click();await page.getByText('Postulación recibida por CLab360.',{exact:true}).waitFor();
    assert.equal(webSubmissions.length,1);assert.equal(webSubmissions[0].ref,'ET-067');assert.equal(webSubmissions[0].consent,true);
    assert.equal(webSubmissions[0].screening.documentacion,'revisar');assert.equal(webSubmissions[0].screening.cv,'preparar');assert.equal(webSubmissions[0].screening.experiencia,'no');assert(!('workspace' in webSubmissions[0]));
    webReady=[];await page.goto(url+'?vacante=eterni-vac-067#vacantes');
