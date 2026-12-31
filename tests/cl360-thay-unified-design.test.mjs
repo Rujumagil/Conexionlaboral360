@@ -15,7 +15,7 @@ const required={
 const read=p=>readFileSync(resolve(root,p),'utf8');
 test('five real public conversation entry points use the same premium asset and avatar, not duplicate themes',()=>{
  let avatar;
- for(const path of pages){const s=read(path);assert.match(s,/class="premium-interview/);assert.match(s,/href="[^"]*assets\/cl360-thay-chat\.css\?v=candidate2"/);const href=s.match(/href="([^"]*cl360-thay-chat\.css)\?v=candidate2"/)[1];assert.equal(resolve(root,dirname(path),href),resolve(root,'assets/cl360-thay-chat.css'));assert(existsSync(resolve(root,dirname(path),href)));
+ for(const path of pages){const s=read(path);assert.match(s,/class="premium-interview/);assert.match(s,/href="[^"]*assets\/cl360-thay-chat\.css\?v=folio1"/);const href=s.match(/href="([^"]*cl360-thay-chat\.css)\?v=folio1"/)[1];assert.equal(resolve(root,dirname(path),href),resolve(root,'assets/cl360-thay-chat.css'));assert(existsSync(resolve(root,dirname(path),href)));
  const image=s.match(/<span class="thay-avatar"[^>]*>.*?<\/span>/s)?.[0];assert(image,path);if(!avatar)avatar=image;else assert.equal(image,avatar,path);
  const markup=s.replace(/<script[^>]*>[\s\S]*?<\/script>/g,"").replace(/<style[^>]*>[\s\S]*?<\/style>/g,"");const ids=[...markup.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length,path);for(const id of required[path])assert(ids.includes(id),path+' lost '+id);
  }
