@@ -3,7 +3,7 @@
 const allowed=new Set(['yes','no','unknown']);
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').trim().toLocaleLowerCase('es-MX');
 const text=(s,max=100)=>typeof s==='string'&&s.trim()===s&&s.length>0&&s.length<=max&&!/[\x00-\x1f\x7f]/.test(s);
-const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s));
+const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 function fresh(record,today){
  return validDate(record?.verified_on)&&validDate(record?.valid_until)&&validDate(today)&&record.verified_on<=today&&today<=record.valid_until;
 }
@@ -11,7 +11,7 @@ export function mobilitySummary(mobility,today=new Date().toISOString().slice(0,
  const mode=allowed.has(mobility?.transport)?mobility.transport:'unknown';
  const verified=fresh(mobility,today);
  const zones=verified&&mode==='yes'&&Array.isArray(mobility.zones)?[...new Set(mobility.zones.filter(x=>text(x)))].slice(0,20):[];
- return {mode:verified?mode:'unknown',label:verified&&mode==='yes'?'Transporte de empresa':verified&&mode==='no'?'Sin transporte de empresa':'Transporte por confirmar',zones,own:verified&&typeof mobility.own_transport==='boolean'?mobility.own_transport:null,verified};
+ return {mode:verified?mode:'unknown',label:verified&&mode==='yes'?'Transporte de empresa':verified&&mode==='no'?'Sin transporte de empresa':'Transporte por confirmar',zones,own:verified&&typeof mobility.own_transport==='boolean'?mobility.own_transport:null,verified,ownReview:verified&&mobility?.own_transport_review===true,thursdayReview:verified&&mobility?.thursday_review===true};
 }
 export function assessMobility(profile,selection,today=new Date().toISOString().slice(0,10)){
  const summary=mobilitySummary(profile,today);
@@ -19,6 +19,7 @@ export function assessMobility(profile,selection,today=new Date().toISOString().
  const review=reason=>({status:'review',reason,screening:'revisar'});
  if(!selection||selection.method==='unknown')return review('Traslado por confirmar con reclutamiento.');
  if(!summary.verified)return review('La información de movilidad requiere actualización.');
+ if(summary.thursdayReview)return review('El horario del jueves se valida en entrevista presencial.');
  if(selection.method==='own')return summary.own===true&&selection.can_commute===true
   ?{status:'confirmed',reason:'Traslado propio permitido y confirmado por el candidato.',screening:'si'}
   :review('Verificar si se permite el traslado por cuenta propia.');
@@ -40,7 +41,7 @@ export function routeSuggestions(profile,zone,today=new Date().toISOString().sli
 export function mobilityQuestion(job,today){
  const s=mobilitySummary(job?.mobility,today);
  // Maintain the existing screening contract; absent evidence never becomes a positive result.
- if(s.mode==='yes')return 'Esta vacante cuenta con transporte de empresa'+(s.zones.length?' en '+s.zones.join(', '):'')+'. ¿Puedes llegar al trabajo en un horario compatible? Si necesitas confirmar una ruta, selecciona revisar.';
+ if(s.mode==='yes')return 'Esta vacante cuenta con transporte de empresa'+(s.zones.length?' en '+s.zones.join(', '):'')+'. '+(s.thursdayReview?'Las rutas del jueves se validan en entrevista presencial. ':'')+(s.ownReview?'El transporte por cuenta propia está sujeto a validación presencial. ':'')+'¿Puedes llegar al trabajo en un horario compatible? Si necesitas confirmar una ruta, selecciona revisar.';
  if(s.mode==='no')return 'Esta vacante no cuenta con transporte de empresa. ¿Puedes trasladarte por tus propios medios en un horario compatible?';
  return 'Para empezar, ¿puedes trasladarte a '+job.zone+'?';
 }

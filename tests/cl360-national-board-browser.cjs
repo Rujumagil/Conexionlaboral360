@@ -148,13 +148,13 @@ const jobs = [
    const vor=page.getByRole('link',{name:'Postularme',exact:true});
    await vor.waitFor();
    assert.equal(await vor.getAttribute('href'),'./qualtia/');
-   await page.locator('#job-detail').getByText(/\$2,730 MXN semanales antes de impuestos/).waitFor();
+   await page.locator('#job-detail .candidate-pay').getByText(/\$2,730 MXN semanales antes de impuestos/).waitFor();
    await page.locator('#job-detail').getByText(/Escolaridad mínima: primaria/).waitFor();
    assert.match(await page.locator('#job-detail').innerText(),/El equipo de Eterni revisará/);
    qualtiaAccepts=false;
    liverpoolAccepts=true;
    await page.goto(url+'?vacante=liverpool-ayudante-chofer#vacantes');
-   await page.locator('#job-detail').getByText(/San Pedro Tlaquepaque, Jalisco/).waitFor();
+   await page.locator('#job-detail .detail-employer').getByText(/San Pedro Tlaquepaque, Jalisco/).waitFor();
    const lvp=page.locator('#job-detail').getByRole('link',{name:'Postularme',exact:true});
    assert.equal(await lvp.getAttribute('href'),'./liverpool/');
    assert.match(await page.locator('#job-detail').innerText(),/10,400 MXN/);
@@ -170,7 +170,7 @@ const jobs = [
    const freelanceDetail=page.locator('#job-detail');
    await freelanceDetail.getByRole('heading',{name:'Operador de quinta rueda',exact:true}).waitFor();
    assert.match(await freelanceDetail.innerText(),/ET-067 · 19 plazas disponibles/);
-   assert(!/Sueldo|\$|GRIP|Selene/.test(await freelanceDetail.innerText()));
+   assert(!/\$|GRIP|Selene/.test(await freelanceDetail.innerText()));assert.match(await freelanceDetail.innerText(),/Sueldo[\s\S]*Por confirmar con reclutamiento/i);
    assert.equal(await freelanceDetail.getByRole('link',{name:'Consultar por Messenger'}).getAttribute('href'),'https://m.me/1265671229952551');
    assert.equal(await freelanceDetail.getByRole('link',{name:'Postularme',exact:true}).count(),0);
    assert.equal(await page.locator('[data-slug="eterni-vac-999"]').count(),0);

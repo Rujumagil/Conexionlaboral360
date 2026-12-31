@@ -35,3 +35,8 @@ test('explicit higher education gets a conversational confirmation only for an u
  assert.equal(interpret({...q,requirements:'Primaria concluida con certificado'},'Terminé la secundaria').kind,'clarify');
  assert.equal(interpret({...q,requirements:'Preparatoria concluida'},'Terminé la secundaria').kind,'clarify');
 });
+test('confirmed catalog with interview policy always produces review, no automatic rejection',()=>{
+ const today=new Date().toISOString().slice(0,10),future=new Date(Date.now()+7*86400e3).toISOString().slice(0,10);
+ const q=questions({...job,mobility:{transport:'yes',verified_on:today,valid_until:future,zones:[],own_transport:null,own_transport_review:true,thursday_review:true}})[0];
+ assert.match(q.question,/jueves se validan en entrevista presencial/);assert.equal(q.options.length,1);assert.equal(q.options[0][0],'revisar');assert.deepEqual(interpret(q,'Sí, puedo llegar'),{kind:'value',value:'revisar'});assert.deepEqual(interpret(q,'revisar',true),{kind:'value',value:'revisar'});assert.equal(interpret(q,'si',true).kind,'clarify');
+});

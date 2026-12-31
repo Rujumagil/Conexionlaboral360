@@ -1,5 +1,5 @@
-import {mobilitySummary} from "./cl360-mobility.mjs?v=mobility1";
-import {fetchConectalenBoardListings,conectalenMessengerFor,conectalenWebFor} from "./cl360-board-conectalen.mjs?v=clab360-1";
+import {mobilitySummary} from "./cl360-mobility.mjs?v=mobility2";
+import {fetchConectalenBoardListings,conectalenMessengerFor,conectalenWebFor} from "./cl360-board-conectalen.mjs?v=mobility2";
 import {fetchEterniFreelanceListings,freelanceMessengerFor,freelanceWebFor} from "./cl360-board-eterni-freelance.mjs?v=clab360-1";
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
 import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch,placeLabel,suggestionsFor,suggestedSearchURL,searchRecovery} from "./cl360-public-jobs.mjs?v=discovery1";
@@ -105,6 +105,8 @@ function renderDetail(job,{offerSelection=false}={}){
  for(const [label,value] of [
   ["Turno",job.confirmedShift||"Por confirmar con reclutamiento"],
   ["Transporte",mobility.label],
+  ...(mobility.thursdayReview?[["Jueves","Ruta por confirmar en entrevista presencial"]]:[]),
+  ...(mobility.ownReview?[["Traslado propio","Sujeto a validación presencial"]]:[]),
   ...(mobility.zones.length?[["Zonas de cobertura",mobility.zones.join(" · ")]]:[]),
   ["Sueldo",salary],
   ["Pago y prestaciones",job.confirmedBenefits||(job.infoOnly?"No publicados":"Consulta las condiciones de esta vacante")],

@@ -31,3 +31,9 @@ test('public copy truthful and does not reveal stale coverage',()=>{
  assert.match(mobilityQuestion({zone:'Zona QA',mobility:{...profile,transport:'no'}},today),/no cuenta/);
  assert.match(mobilityQuestion({zone:'Zona QA',mobility:{...profile,valid_until:'2026-12-30'}},today),/trasladarte a Zona QA/);
 });
+test('Thursday and own transport interview policy cannot turn into confirmed qualification',()=>{
+ const p={...profile,thursday_review:true,own_transport_review:true,own_transport:null};
+ assert.equal(assessMobility(p,selected,today).screening,'revisar');
+ assert.equal(assessMobility(p,{method:'own',can_commute:true},today).screening,'revisar');
+ assert.match(mobilityQuestion({zone:'QA',mobility:p},today),/jueves se validan en entrevista presencial/);
+});

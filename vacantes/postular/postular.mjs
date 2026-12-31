@@ -1,6 +1,6 @@
 import {newToken,trackingApi,showTracking} from "../../assets/cl360-candidate-tracking.mjs?v=folio1";
-import {fetchConectalenBoardListings,conectalenWebFor} from "../../assets/cl360-board-conectalen.mjs?v=clab360-1";
-import {questions,interpret,replyToFaq} from "./dialogo.mjs?v=mobility1";
+import {fetchConectalenBoardListings,conectalenWebFor} from "../../assets/cl360-board-conectalen.mjs?v=mobility2";
+import {questions,interpret,replyToFaq} from "./dialogo.mjs?v=mobility2";
 const $=id=>document.getElementById(id);
 const ref=new URL(location.href).searchParams.get("vacante"),version="cl360-conectalen-web-v1";
 let job=null,qs=[],index=0,phase="loading",answers={},consent=false,name="",phone="",pending=null,busy=false,epoch=0;
