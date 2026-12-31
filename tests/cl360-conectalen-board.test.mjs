@@ -8,3 +8,5 @@ test('RPC fails closed without fallback',async()=>{const before=global.fetch;try
  assert.equal(conectalenBoardJobs([sample],[],[{...m,salary:100}])[0].mobility,undefined);
  assert.equal(conectalenBoardJobs([sample],[],[m,m])[0].mobility,undefined);
 });
+
+test('new native refs display without leaked salary or cupos and only server-confirmed direct route',()=>{const refs=Array.from({length:27},(_,i)=>'CL-'+(115+i));const native=refs.map(ref=>({...sample,ref,area:'Producción'}));const jobs=conectalenBoardJobs(native);assert.equal(jobs.length,27);for(const job of jobs){assert.ok(conectalenMessengerFor(job,jobs));assert.equal(job.openings,undefined);assert.equal(job.confirmedSalary,undefined);assert.equal(job.webReady,false);}assert.deepEqual(conectalenBoardJobs([{...sample,ref:'CL-142'}]),[]);assert.deepEqual(conectalenBoardJobs([{...sample,ref:'CL-121',salary:300}]),[]);});
