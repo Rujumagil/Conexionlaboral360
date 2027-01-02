@@ -1,5 +1,5 @@
 import {newToken,trackingApi,showTracking} from "../../assets/cl360-candidate-tracking.mjs?v=folio1";
-import {fetchConectalenBoardListings,conectalenWebFor} from "../../assets/cl360-board-conectalen.mjs?v=nl1";
+import {fetchConectalenBoardListings,conectalenWebFor} from "../../assets/cl360-board-conectalen.mjs?v=nl3";
 import {questions,interpret,replyToFaq} from "./dialogo.mjs?v=nl2";
 const $=id=>document.getElementById(id);
 const ref=new URL(location.href).searchParams.get("vacante"),version="cl360-conectalen-web-v1";
@@ -71,7 +71,7 @@ $("composer").addEventListener("submit",e=>{e.preventDefault();void respond($("a
 $("previous").addEventListener("click",()=>{if(!busy&&!pending&&(phase==="questions"&&index>0||phase==="consent")){index=Math.max(0,index-1);delete answers[qs[index].key];say("THAY","Claro, puedes corregir esta respuesta antes de continuar.");question();}});
 $("restart").addEventListener("click",()=>{if(!busy&&!pending&&job){status("La entrevista está disponible.");start();}});
 async function init(){
- if(!/^CL-1(0[1-9]|[1-3][0-9]|4[01])$/.test(ref||"")){status("Referencia no válida.",true);return;}
+ if(!/^CL-1(0[1-9]|[1-3][0-9]|4[0-4])$/.test(ref||"")){status("Referencia no válida.",true);return;}
  const catalog=await fetchConectalenBoardListings();job=catalog.find(x=>x.reference===ref);
  if(!job||!conectalenWebFor(job,catalog)){job=null;status("La postulación directa no está disponible por el momento. Consulta la bolsa.",true);return;}
  $("title").textContent=job.name;$("zone").textContent=job.zone;$("duties").textContent=job.activities.join(" ");$("requirements").textContent=job.confirmedRequirements;$("shift").textContent=job.confirmedShift;$("pay").textContent=job.confirmedSalary||"Por confirmar con reclutamiento";$("pay-summary").textContent="Sueldo: "+(job.confirmedSalary||"por confirmar con reclutamiento");$("benefits").textContent=job.confirmedBenefits;$("similar-jobs").href="../?similar="+encodeURIComponent(job.slug)+"#vacantes";$("detail-section").hidden=false;$("details").open=window.matchMedia("(min-width: 900px)").matches;$("back").href="../?vacante="+encodeURIComponent(job.slug)+"#vacantes";
