@@ -16,8 +16,8 @@ async function fixture({ready=true,responses=[202],ref='CL-101'}={}){
  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))nodes.set(id,new Element());
  const $=id=>{assert(nodes.has(id),id);return nodes.get(id)};
  const posts=[],mock=async(url,init={})=>{
- if(url.endsWith('cl360_conectalen_board_listings'))return Response.json([listing]);
- if(url.endsWith('cl360_conectalen_web_ready'))return Response.json(ready?['CL-101']:[]);
+ if(url.endsWith('cl360_conectalen_board_listings'))return Response.json([{...listing,ref}]);
+ if(url.endsWith('cl360_conectalen_web_ready'))return Response.json(ready?[ref]:[]);
  assert(url.endsWith('cl360-candidate-tracking'),url);posts.push(JSON.parse(init.body));let code=responses.shift()||202;return Response.json({ok:code===202,tracking:code===202},{status:code});};
  globalThis.document={getElementById:$,createElement:()=>new Element(),createTextNode:text=>text};
  globalThis.location={href:base.replace('CL-101',ref)};globalThis.window={matchMedia:()=>({matches:false})};globalThis.fetch=mock;
@@ -65,3 +65,5 @@ test('correct previous answer, review summary, reopen screening without posting 
  await f.choice('accept');await f.answer('Persona QA');await f.answer('0000000001');await f.choice('submit');assert.equal(f.posts.length,1);
  assert.equal(f.posts[0].phone,'0000000001');assert.equal(f.posts[0].screening.experiencia,'si');assert.equal(f.$('candidate-next').hidden,false);
 });
+
+test('each Apodaca reference opens conversational intake with no driver-license prompt and no submission before consent',async()=>{for(const ref of ['CL-142','CL-143','CL-144']){const f=await fixture({ref});assert.equal(f.$('status').dataset.ready,'true');assert.match(f.history(),/Soy THAY/);assert.equal(f.$('progress-bar').max,10);assert.equal(f.posts.length,0);for(const v of ['si','si','disponible','si','completa','si'])await f.choice(v);assert.equal(f.posts.length,0);await f.choice('accept');await f.answer('Persona QA');await f.answer('0000000000');await f.choice('submit');assert.equal(f.posts.length,1);assert.equal(f.posts[0].ref,ref);assert.equal(f.posts[0].screening.licencia,'no_aplica');assert.equal(f.posts[0].consent,true);assert.match(f.history(),/postulación fue recibida/);const closed=await fixture({ref,ready:false});assert.match(closed.$('status').textContent,/no está disponible/);assert.equal(closed.posts.length,0)}const unknown=await fixture({ref:'CL-145'});assert.match(unknown.$('status').textContent,/Referencia no válida/);assert.equal(unknown.posts.length,0)});
