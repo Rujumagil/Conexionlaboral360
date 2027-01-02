@@ -1,5 +1,5 @@
 // Public allowlist of approved references, not customer identities or private source records.
-const known=new Set(Array.from({length:41},(_,i)=>'CL-'+(101+i)));
+const known=new Set(Array.from({length:44},(_,i)=>'CL-'+(101+i)));
 const fields=['ref','title','location','area','shift','requirements','duties','contact_ready'];
 const areas=new Set(['Logística','Almacén','Servicios','Administración','Mantenimiento','Seguridad','Atención a clientes','Producción']);
 const validText=(s,max)=>typeof s==='string'&&s.trim()===s&&s.length>=2&&s.length<=max&&!/[\x00-\x1f\x7f]/.test(s);
