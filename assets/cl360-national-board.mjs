@@ -1,5 +1,5 @@
 import {mobilitySummary} from "./cl360-mobility.mjs?v=mobility2";
-import {fetchConectalenBoardListings,conectalenMessengerFor,conectalenWebFor} from "./cl360-board-conectalen.mjs?v=nl1";
+import {fetchConectalenBoardListings,conectalenMessengerFor,conectalenWebFor} from "./cl360-board-conectalen.mjs?v=nl3";
 import {fetchEterniFreelanceListings,freelanceMessengerFor,freelanceWebFor} from "./cl360-board-eterni-freelance.mjs?v=clab360-1";
 import {fetchLiverpoolListing} from "./cl360-board-liverpool.mjs?v=1";
 import {selectJobs,shareURL,publicPlace,legacyBoardJobs,thayApplicationFor,boardSearchFromURL,writeBoardSearch,placeLabel,suggestionsFor,suggestedSearchURL,searchRecovery} from "./cl360-public-jobs.mjs?v=discovery1";
